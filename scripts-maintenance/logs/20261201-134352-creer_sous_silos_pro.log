@@ -1,0 +1,20 @@
+# Execution du 2026-12-01T13:43:52Z
+# Script    : scripts-maintenance/creer_sous_silos_pro.py
+# Arguments : 
+
+ℹ️  45 catégories déjà présentes sur le site
+
+Mode : DRY-RUN
+
+➕ [dry-run] créerait 'Contrat Gaz Pro' (slug=contrat-gaz-pro, parent=45)
+➕ [dry-run] créerait 'Facture Gaz Pro' (slug=facture-gaz-pro, parent=45)
+➕ [dry-run] créerait 'Compteur Gaz Pro' (slug=compteur-gaz-pro, parent=45)
+➕ [dry-run] créerait 'Fournisseur Gaz Pro' (slug=fournisseur-gaz-pro, parent=45)
+➕ [dry-run] créerait 'Marché de Gros Gaz' (slug=marche-gros-gaz, parent=45)
+➕ [dry-run] créerait 'Contrat Électricité Pro' (slug=contrat-electricite-pro, parent=46)
+➕ [dry-run] créerait 'Facture Électricité Pro' (slug=facture-electricite-pro, parent=46)
+➕ [dry-run] créerait 'Compteur Électricité Pro' (slug=compteur-electricite-pro, parent=46)
+➕ [dry-run] créerait 'Fournisseur Électricité Pro' (slug=fournisseur-electricite-pro, parent=46)
+➕ [dry-run] créerait 'Multi-sites Électricité' (slug=multi-sites-electricite, parent=46)
+
+Résumé : 10 créée(s)/à créer, 0 déjà existante(s), 0 bloquée(s) (collision slug), 0 erreur(s)
