@@ -4725,3 +4725,71 @@ rechargee depuis l'activation reste proche de son temps d'avant (le
 temps que le cache se peuple une premiere fois), ce qui est le
 fonctionnement normal de n'importe quel cache de page, pas un signe
 d'echec du correctif.
+
+## Pause de la publication quotidienne depuis le 23/11/2026 (documentee a posteriori le 01/12/2026)
+
+**Decouvert en creusant un "etat des lieux" demande par l'operateur le
+01/12/2026** : `publication-quotidienne.yml` n'avait plus tourne depuis le
+23/11/2026 (6 jours ouvres manquants au 01/12 inclus). Ce n'etait **pas
+un incident** -- un commit du 23/11/2026 (`4d9de28`, meme jour, sur
+demande operateur) avait commente le declencheur `schedule:` du workflow
+pour le mettre en pause temporaire, sans que cette decision ne soit
+jamais recopiee dans ce fichier (contrairement a la convention habituelle
+de ce projet de tout historiser ici) -- d'ou la confusion au premier
+abord lors de la verification du 01/12.
+
+**Etat exact** : seul le bloc `schedule:`/`cron: '0 3 * * 1-5'` est
+commente -- `workflow_dispatch:` reste actif (un run manuel, y compris
+`--force`, reste possible pendant la pause) et le garde-fou pipeline
+`CONFIG["JOURS_PUBLICATION"]` (`pipeline/pipeline.py`) n'a pas ete
+touche, il redevient simplement pertinent de lui-meme des que le cron
+sera reactive.
+
+**Pour reprendre** (sur signal explicite de l'operateur, pas de date
+prevue a ce jour) : decommenter le bloc `- cron: '0 3 * * 1-5'` dans
+`.github/workflows/publication-quotidienne.yml`, exactement comme
+indique en commentaire dans le fichier lui-meme.
+
+## Audit mensuel du 01/12/2026 — declenchement cron absent, pas de blocage identifie (01/12/2026)
+
+Suite directe de la section precedente : en verifiant l'etat des lieux du
+01/12/2026 (une des 4 dates fixes de `audit-mensuel.yml`, cron
+`'0 3 1,8,15,22 * *'`), **aucun run -- meme pas en file d'attente -- n'a
+ete cree pour cette occurrence**, verifie a 12h10 UTC (9h10 apres l'heure
+du cron) via `gh run list` ET l'API GitHub brute
+(`/repos/.../actions/workflows/{id}/runs`) -- les deux donnent exactement
+le meme dernier run (22/11). Diagnostic d'ecartement des causes cote
+repo, toutes negatives :
+- Repo ni archive ni desactive (`archived:false, disabled:false`).
+- Workflow actif dans `gh workflow list --all` (pas desactive par
+  l'auto-disable GitHub a 60 jours d'inactivite -- de toute facon non
+  applicable, ce repo est tres actif).
+- Quota d'API GitHub largement disponible (14956/15000 restants) --
+  pas une histoire de credentials/permissions epuises.
+- Aucune modification recente du bloc `on:`/`schedule:` de ce fichier
+  qui aurait pu casser le declencheur (verifie par `git log` sur le
+  fichier).
+- **Aucun autre workflow recurrent du repo n'est touche** au meme
+  moment : `sync-clarity`, `sync-clarity-par-page`, `sync-leads-app`,
+  `audit-liens-hebdomadaire` ont tous tourne normalement le 29-30/11 --
+  exclut une panne generale de GitHub Actions sur ce repo.
+
+**Conclusion la plus probable, pas prouvable avec certitude depuis ce
+sandbox (aucun acces au statut interne du scheduler GitHub)** : le cron
+`'0 3 1,8,15,22 * *'` tombe exactement sur l'un des creneaux les plus
+demandes de toute la plateforme GitHub Actions -- minuit/3h UTC pile, le
+1er du mois, un motif que des millions de repos utilisent. GitHub
+documente lui-meme que l'evenement `schedule` **peut etre retarde, voire
+silencieusement abandonne (pas seulement mis en file), en periode de
+forte charge**, notamment "au debut de chaque heure" -- un cron a la
+minute 0 est donc structurellement le plus expose a ce risque. L'absence
+totale d'entree de run (meme `queued`) est coherente avec un
+abandon silencieux plutot qu'avec un simple retard qui finirait par
+se resoudre de lui-meme.
+
+**Pas un blocage de notre cote** (code, permissions, configuration du
+repo) -- une limite connue de la plateforme sur les creneaux cron trop
+ronds/trop demandes. **Mitigation recommandee pour l'avenir** : decaler
+la minute du cron hors de 0 (ex. `'7 3 1,8,15,22 * *'`) pour reduire le
+risque de retomber dans le crenau le plus sature -- pas encore applique,
+a faire si l'operateur valide.
