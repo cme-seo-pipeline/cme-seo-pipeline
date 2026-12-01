@@ -4866,3 +4866,179 @@ quotidien à ce stade ("il n'est pas encore le moment d'industrialiser").
 23/11/2026 (section plus haut). Ces 10 catégories existent mais ne
 recevront aucun article tant qu'aucune décision de quota/calendrier n'est
 prise — prochaine étape si l'opérateur relance ce chantier.
+
+## Personnalisation des messages CTA — Niveau 1 étendu (Aide/Rénovation) + Niveau 2 activé + design du mini-formulaire reskinné (01/12/2026)
+
+Suite directe du chantier "Personnalisation des messages CTA" du
+12/11/2026 (Niveau 1 par sous-silo, déjà en prod) et du "Bilan de la
+campagne des formulaires de conversion" du 01/12/2026 (même jour,
+diagnostic BigQuery read-only sur `interactions_contenu`/`leads_convertis`
+— data encore trop éparse sur les complétions pour trancher par la donnée
+seule, mais suffisante sur vues/abandons). Demande opérateur, en réponse à
+ce bilan : **"on ne touche ni le nombre de formulaire par article, ni les
+autres"** — contrainte de périmètre explicite et absolue pour ce chantier :
+aucun changement de cadence/emplacement/nombre de formulaires (mécanisme
+`creer(n, variante)`/`demarrer()` toutes les ~230-400 mots, plafonné à 7
+occurrences, inchangé depuis le 04/11/2026) — uniquement le design visuel
+et le texte d'accroche.
+
+**Exploration visuelle d'abord** (convention établie de ce projet :
+jamais de code de prod sans aperçu visuel validé au préalable pour un
+changement non testable en navigateur depuis ce sandbox) : canvas Design
+à 3 pistes (`https://claude.ai/artifact/EySEo62y6E7N8fSNKT8pf9`,
+"Confiance chiffrée" / "Chaleureux conversationnel" / "Minimaliste
+premium"). Opérateur a choisi la piste 1, puis demandé explicitement :
+personnalisation par sous-silo (couleur + icône), format mobile-first,
+sensation "jeu léger", conscience SEO/performance, meilleure conversion —
+affiné en 6 mockups mobile (360×660) : Gaz, Électricité, Solaire, puis
+cette session, en réponse à la demande explicite de ne pas oublier Aide
+Énergétique et Rénovation Énergétique, et de trancher la question
+Pro/grand public.
+
+**Décision Pro vs grand public** (question posée explicitement par
+l'opérateur) : **même design, même identité de couleur que le silo
+parent** — pas de skin distinct. Cohérent avec et renforce la décision
+architecturale déjà prise le 01/12/2026 (section "Sous-silos pro B2B"
+plus haut) de garder les sous-silos Pro SOUS les silos existants plutôt
+que de créer des silos parallèles, précisément pour consolider l'autorité
+SEO plutôt que la disperser — un design différent aurait réintroduit une
+fragmentation visuelle que l'architecture venait d'éviter côté URL/
+maillage. Seule différence : un petit badge "Entreprise" (icône mallette)
+au-dessus de la carte + un ton de copie B2B (`Votre entreprise paie trop
+cher son gaz ?` plutôt que l'équivalent grand public), prouvé par mockup
+(`GazProMobile.dc.html`, note explicite dans le mockup : "Même design,
+même moteur que le grand public — seul le ton change.").
+
+**Aide Énergétique / Rénovation Énergétique — constat avant correctif** :
+`PAR_PREFIXE` (fallback silo, `cme-cta-progressifs.php`) mappait jusqu'ici
+**'aide-energetique' ET 'renovation-energetique' sur le MÊME objet
+`AIDES`** — aucune distinction visuelle entre les deux silos, malgré
+Rénovation ayant sa propre identité éditoriale (voir CLAUDE.md,
+distinction déjà actée ailleurs entre les deux). Corrigé dans le nouveau
+`COULEUR_PAR_PREFIXE` (violet `#A78BFA` icône bouclier pour Aide
+Énergétique, teal `#2DD4BF` icône maison pour Rénovation Énergétique) —
+chacun son identité désormais. **Rénovation Énergétique n'est dans aucun
+quota de production quotidienne** (`QUOTAS_SOUS_SILO` ne la couvre pas,
+voir historique des quotas plus haut) mais possède des articles déjà
+publiés sur lesquels le mu-plugin s'applique rétroactivement (même
+mécanisme que toutes les personnalisations CTA précédentes, sitewide côté
+client) — d'où l'importance de ne pas l'oublier malgré son absence du
+quota actif, exactement la précision demandée par l'opérateur.
+
+### Implémentation réelle (pas un mockup), en deux niveaux
+
+**Niveau 1 étendu + reskin visuel complet** (`wordpress-mu-plugins/cme-cta-progressifs.php`) :
+- Nouvel objet `COULEUR_PAR_PREFIXE` (accent/accentClair/nom/icône SVG
+  inline par silo — 5 entrées : Gaz orange, Électricité bleu, Aide
+  Énergétique violet, Rénovation Énergétique teal, Solaire jaune/ambre)
+  et `PRO_SOUS_SILOS` (10 slugs des sous-silos B2B créés le même jour,
+  section précédente) — badge "Entreprise" affiché uniquement pour ces
+  10, aucune autre différence.
+- Icônes en **SVG inline** (flamme/éclair/bouclier/maison/soleil), pas de
+  "logo" par silo — zéro requête HTTP supplémentaire, cohérent avec le
+  chantier de performance venant d'être clos le 27/11/2026 ("Slow page").
+- Reskin complet de la carte : fond deux tons (header clair + corps
+  bleu clair) remplacé par un dégradé navy plein (`#0f172a → #1e3a8a`,
+  même identité que le fond déjà choisi le 22/10/2026) sur toute la
+  carte ; badges "Gratuit"/silo/"Entreprise" en haut ; champs, labels,
+  boutons de choix, case RGPD, erreurs inline et écran "Merci" tous
+  recolorés pour rester lisibles sur fond sombre (texte blanc/translucide,
+  bordures `rgba(255,255,255,.18-.22)`) ; accent ambre conservé pour le
+  focus-ring et le bouton d'action (cohérent avec la décision du
+  22/10/2026 sur le contraste chaud/bouton qui "ressort").
+- Progression "jeu léger" demandée par l'opérateur : le point d'étape
+  actif reçoit désormais une pulsation CSS pure (`@keyframes
+  cmeMfPulse`, classe `.cme-mf-point-actif`) — aucune librairie, aucun
+  timer JS, poids additionnel nul (même philosophie zéro-dépendance que
+  le reste de ce fichier).
+- Aucun changement de `demarrer()`/cadence/nombre d'occurrences — respect
+  strict de la contrainte opérateur ("on ne touche ni le nombre de
+  formulaire par article, ni les autres").
+
+**Niveau 2 — promesse personnalisée PAR ARTICLE, activé** (demande
+explicite "on active maintenant la personnalisation") :
+- `pipeline/pipeline.py`, `generer_brief_silo()` : nouveau champ de brief
+  `promesse_cta` (accroche 40-85 caractères, spécifique au sujet réel de
+  l'article — mot_cle_principal/angle, jamais générique, jamais
+  interchangeable avec un autre article du même sous-silo ; interdiction
+  explicite de chiffre/pourcentage/urgence inventés, doit être une
+  promesse honnête réellement tenue par l'article).
+- `publier_article()` : `"_cme_cta_promesse":
+  tronquer_proprement(brief.get('promesse_cta', ''), 90)` ajouté au
+  payload `meta` envoyé à la création du post — réutilise
+  `tronquer_proprement()` existante (jamais de troncature brutale
+  mi-mot), même garde-fou de sécurité que tous les autres champs tronqués
+  de ce fichier.
+- `cme-cta-progressifs.php` : nouveau `register_post_meta('post',
+  '_cme_cta_promesse', ['show_in_rest' => true, 'type' => 'string',
+  'single' => true, 'sanitize_callback' => 'sanitize_text_field',
+  'auth_callback' => fn() => current_user_can('edit_posts')])` sur
+  `init`. `wp_footer` expose désormais `window.CME_CTA_PROMESSE` (en plus
+  de `window.CME_POST_ID` déjà existant) via `get_post_meta()` +
+  `wp_json_encode()`. Chaîne de repli dans `creer()` pour la variante
+  'contact' (la variante 'appel' garde `TEXTE_APPEL`, inchangée) :
+  `texteArticle || texteSousSilo || offre.texte` — Niveau 2 (par
+  article) en priorité, repli Niveau 1 (par sous-silo, 12/11/2026) si
+  absent, repli silo générique en dernier recours. **Aucune régression
+  possible** : un article sans encore de promesse (tous les articles
+  déjà publiés, jusqu'au rétroactif ci-dessous) se comporte exactement
+  comme avant ce chantier.
+
+**⚠️ DÉPENDANCE D'ORDRE DE DÉPLOIEMENT, CRITIQUE** (même famille de piège
+que documentée ailleurs dans ce fichier pour une colonne BigQuery devant
+exister avant qu'un relais n'y écrive) : `register_post_meta()` DOIT être
+déployé et actif en production (cPanel) **AVANT** que `pipeline.py` ou le
+script rétroactif ci-dessous n'envoient la clé `_cme_cta_promesse` à
+l'API REST WordPress — sans ce registre, WordPress **ignore
+silencieusement** la clé meta inconnue (réponse HTTP 200, écriture
+réelle nulle, aucune erreur visible côté appelant). Ordre de déploiement
+impératif :
+1. Déployer `cme-cta-progressifs.php` en cPanel en premier (`cloudshell
+   download`, `.bak` horodaté, upload dans `/wp-content/mu-plugins/`,
+   purge des 2 caches LiteSpeed) et **confirmer visuellement** le
+   nouveau design + les couleurs par silo sur un article réel de chaque
+   silo (`?t=$RANDOM`).
+2. Une fois (1) confirmé actif : `pipeline.py` commence à envoyer
+   `_cme_cta_promesse` dès le prochain article publié automatiquement
+   (aucune action supplémentaire nécessaire, modification pure de
+   `publier_article()`).
+3. Seulement ensuite, lancer le script rétroactif ci-dessous — jamais
+   avant.
+
+**Script rétroactif** (`scripts-maintenance/retrofit_promesse_cta_articles.py`,
+nouveau) : dry-run par défaut, `--apply` pour écrire, `--limite=N` pour un
+canari, pont GitHub Actions — même convention que tout script
+d'écriture de ce projet. Lit `post_id`/`titre`/`mot_cle`/`silo`/
+`sous_silo_strategique` déjà en base dans `historique_publications` (un
+seul article par `post_id`, le plus récent en cas de doublon de ligne),
+génère la promesse via l'API Anthropic (Haiku, mêmes contraintes EXACTES
+que le nouveau champ de brief, pour une cohérence totale entre articles
+neufs et rétrofittés — aucune duplication de la logique, prompt dédié
+mais mêmes règles), puis `PATCH /wp-json/wp/v2/posts/{post_id}` avec
+`{"meta": {"_cme_cta_promesse": "..."}}`. Réutilise directement
+`tronquer_proprement()`/`CONFIG`/`WP_CONFIG`/`PROJECT_ID`/`DATASET_ID`/
+`init_bigquery()` importés depuis `pipeline/pipeline.py` (même pattern
+d'import que `ajouter_images_articles_solaire_transactionnels.py`,
+26/10/2026) — jamais de réimplémentation divergente de la troncature ou
+des accès BigQuery/WordPress. Pas de filtre "déjà traité" : un re-run
+écrase la promesse précédente par une nouvelle (à ajouter explicitement
+si un sous-ensemble doit un jour être protégé d'une re-génération).
+
+**Validation** : `php -l` + extraction et `node --check` du bloc JS de
+`cme-cta-progressifs.php`, tous deux OK. `python3 -m py_compile` sur
+`pipeline.py` et sur le nouveau script, tous deux OK (seul le
+`SyntaxWarning` préexistant non lié, ligne ~2314). Script rétroactif
+testé en local avec BigQuery/Anthropic/WordPress intégralement mockés
+(même limite déjà documentée ailleurs dans ce fichier — pas d'accès
+réseau direct ni `google-cloud-bigquery` installé dans ce sandbox) : un
+dry-run liste les 2 articles factices sans écrire, un `--apply
+--limite=1` appelle bien l'API Anthropic puis PATCH exactement le
+premier article avec le bon payload `meta` — logique de bout en bout
+confirmée avant tout run réel.
+
+**Pas encore déployé en cPanel, pas encore exécuté en conditions
+réelles** — aucune des deux pièces de ce chantier (reskin visuel +
+promesse par article) n'est visible en production tant que l'opérateur
+n'a pas effectué l'étape 1 de la séquence de déploiement ci-dessus. Le
+script rétroactif ne doit être lancé qu'après confirmation explicite de
+cette étape.

@@ -295,19 +295,99 @@
  *    ci-dessus (BigQuery -> Cloud Run -> Apps Script -> cPanel, dans cet
  *    ordre precis pour qu'aucun relais n'ecrive vers une colonne/un onglet
  *    qui n'existe pas encore).
+ *
+ * CHANTIER DU 01/12/2026 (refonte visuelle + personnalisation par
+ * ARTICLE/SILO, demande operateur explicite -- voir CLAUDE.md, "Bilan de la
+ * campagne des formulaires de conversion" puis "Design du mini-formulaire") :
+ * perimetre VOLONTAIREMENT limite au design/couleur/icone/accroche -- le
+ * nombre de formulaires par article, la cadence (prochainSeuilContact), le
+ * nombre de champs et d'ecrans (PAGES_CONTACT/ETAPES_APPEL) restent
+ * STRICTEMENT inchanges (demande explicite : "on ne touche ni le nombre de
+ * formulaire par article, ni les autres").
+ *  - Carte entierement repeinte dans l'esprit "Confiance chiffree" valide en
+ *    mockup (fond navy degrade sur toute la carte, champs translucides,
+ *    libelles clairs) -- avant ce chantier, seul le bandeau d'entete etait
+ *    navy, le corps du formulaire restait sur fond bleu clair (#eff6ff) avec
+ *    des champs blancs/bordure grise.
+ *  - Identite couleur + icone (SVG inline, zero requete HTTP) par SILO (pas
+ *    par sous-silo) : nouvelle table COULEUR_PAR_PREFIXE, 5 entrees (gaz
+ *    orange/flamme, electricite bleu/eclair, aide-energetique violet/
+ *    bouclier, renovation-energetique turquoise/maison, solaire or/soleil).
+ *    Rajoute une identite PROPRE a "aide-energetique" et "renovation-
+ *    energetique", qui partageaient jusqu'ici le meme texte generique
+ *    (objet AIDES, voir PAR_PREFIXE) -- Renovation Energetique n'est pas
+ *    industrialisee au quota quotidien (QUOTAS_SOUS_SILO ne la couvre pas),
+ *    mais ce mu-plugin s'applique retroactivement a TOUS les articles deja
+ *    publies, donc ses articles existants affichent deja ce formulaire.
+ *  - Sous-silos "Pro" (B2B, silo Gaz/Electricite, voir CLAUDE.md "Sous-silos
+ *    pro B2B", 01/12/2026) : MEME design/MEME couleur que le grand public du
+ *    meme silo (coherent avec la decision architecturale du meme jour de les
+ *    garder sous le silo existant plutot qu'un silo parallele) -- seule
+ *    difference, un petit badge "Entreprise" en plus (PRO_SOUS_SILOS) et un
+ *    ton de copie B2B deja porte par PAR_SOUS_SILO (aucune mecanique
+ *    supplementaire necessaire pour ce dernier point).
+ *  - Barre de progression (variante 'contact', 3 ecrans) : le segment actif
+ *    reçoit desormais une pulsation CSS pure (@keyframes, zero JS/lib) --
+ *    volonte operateur explicite d'un rendu "comme un jeu". Couleurs des
+ *    segments inactifs eclaircies (etaient en navy a 15% d'opacite, donc
+ *    quasi invisibles sur le nouveau fond entierement navy).
+ *  - Personnalisation par ARTICLE ("Niveau 2", deja prevu dans CLAUDE.md
+ *    comme chantier separe "dans quelques semaines" -- active maintenant a
+ *    la demande explicite de l'operateur, en meme temps que la couleur/
+ *    icone) : nouveau champ pipeline `promesse_cta` (genere par le LLM a
+ *    partir du mot-cle/angle REEL de chaque article, voir generer_brief_silo()
+ *    dans pipeline.py), stocke en post meta WordPress `_cme_cta_promesse`
+ *    (register_post_meta ci-dessous, show_in_rest -- necessaire pour que
+ *    pipeline.py puisse l'ecrire via l'API REST au moment de la publication).
+ *    Lu cote client exactement comme CME_POST_ID (interpolation PHP unique en
+ *    tete de script), avec repli en cascade si absent : promesse de l'article
+ *    -> texte du sous-silo (PAR_SOUS_SILO, Niveau 1 du 12/11/2026) -> texte du
+ *    silo (PAR_PREFIXE) -- jamais d'erreur ni de formulaire sans accroche.
+ *    Variante 'appel' NON concernee (TEXTE_APPEL reste un message d'urgence
+ *    universel, volontairement non personnalise par article).
+ *  - ORDRE DE DEPLOIEMENT OBLIGATOIRE (meme logique que toute colonne
+ *    BigQuery devant exister avant qu'un relais n'y ecrive, voir CLAUDE.md) :
+ *    ce fichier (register_post_meta) DOIT etre deploye en cPanel AVANT que
+ *    pipeline.py n'envoie `_cme_cta_promesse` dans le payload `meta` d'un
+ *    POST /wp/v2/posts -- WordPress ignore silencieusement (sans erreur) une
+ *    cle de meta non enregistree via register_post_meta/show_in_rest. Meme
+ *    contrainte pour le script retroactif
+ *    (scripts-maintenance/retrofit_promesse_cta_articles.py) : a ne lancer
+ *    qu'une fois ce fichier deploye.
  */
 if (!defined('ABSPATH')) {
     exit;
 }
 
+// Post meta `_cme_cta_promesse` (01/12/2026, voir docblock) -- promesse
+// courte generee par article, lue cote client plus bas. show_in_rest est
+// necessaire pour que pipeline.py (publication) et le script retroactif de
+// maintenance puissent l'ecrire via l'API REST WordPress standard (meme
+// authentification Application Password que le reste du pipeline).
+add_action('init', function () {
+    register_post_meta('post', '_cme_cta_promesse', [
+        'type' => 'string',
+        'single' => true,
+        'show_in_rest' => true,
+        'sanitize_callback' => 'sanitize_text_field',
+        'auth_callback' => function () {
+            return current_user_can('edit_posts');
+        },
+    ]);
+});
+
 add_action('wp_footer', function () {
     if (!is_singular('post')) {
         return;
     }
-    // Identifiant de l'article courant, pour l'attribution du lead cote
-    // BigQuery (source_post_id) -- seule valeur interpolee cote PHP, le
-    // reste du script est un bloc JS statique (nowdoc) plus bas.
-    echo "<script id=\"cme-cta-progressifs-data\">var CME_POST_ID=" . (int) get_the_ID() . ";</script>\n";
+    // Identifiant de l'article courant (attribution du lead cote BigQuery,
+    // source_post_id) + promesse personnalisee par article (01/12/2026,
+    // voir docblock) -- seules valeurs interpolees cote PHP, le reste du
+    // script est un bloc JS statique (nowdoc) plus bas. wp_json_encode gere
+    // l'echappement (accents, apostrophes, guillemets) sans risque -- meme
+    // precaution que partout ailleurs dans ce projet pour les apostrophes.
+    $promesse_article = (string) get_post_meta(get_the_ID(), '_cme_cta_promesse', true);
+    echo "<script id=\"cme-cta-progressifs-data\">var CME_POST_ID=" . (int) get_the_ID() . ";var CME_CTA_PROMESSE=" . wp_json_encode($promesse_article) . ";</script>\n";
     echo "<script id=\"cme-cta-progressifs\">\n";
     echo <<<'JS'
 (function () {
@@ -361,6 +441,57 @@ add_action('wp_footer', function () {
   // integre (voir creer() plus bas) : plus de lien sortant du tout non plus. Code
   // retire reste dans l'historique git si l'un ou l'autre devait reprendre un jour.
   var PAR_PREFIXE = { 'gaz': [GAZ], 'electricite': [ELEC], 'aide-energetique': [AIDES], 'renovation-energetique': [AIDES], 'solaire': [SOLAIRE] };
+
+  // Identite couleur + icone PAR SILO (01/12/2026, demande operateur :
+  // "design personnalise couleur et logo par sous-silos" -- interprete au
+  // niveau SILO plutot que sous-silo : une icone/couleur par sous-silo
+  // serait ~40 entrees a maintenir pour un gain visuel marginal, et romprait
+  // la coherence visuelle au sein d'un meme silo). Icones = pictogrammes
+  // generiques du secteur (flamme, eclair, soleil...), pas un logo de marque
+  // -- inline SVG, donc zero requete HTTP supplementaire, conforme a la
+  // contrainte de legerete/performance demandee. accent = couleur pleine
+  // (pastille/segment actif), accentClair = variante eclaircie pour le texte
+  // sur fond navy (lisibilite). Renovation Energetique recoit ici sa PROPRE
+  // identite (turquoise) -- elle partageait jusqu'ici le texte generique
+  // d'Aide Energetique (objet AIDES) sans aucune distinction visuelle.
+  var COULEUR_PAR_PREFIXE = {
+    'gaz': {
+      accent: '#F97316', accentClair: '#fdba74', nom: 'Gaz',
+      icone: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c2 4-2 5-2 9a4 4 0 0 0 8 0c0-3-2-4-2-7 3 2 4 6 4 9a6 6 0 0 1-12 0c0-5 3-7 4-11z"></path></svg>'
+    },
+    'electricite': {
+      accent: '#38BDF8', accentClair: '#7dd3fc', nom: 'Électricité',
+      icone: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"></path></svg>'
+    },
+    'aide-energetique': {
+      accent: '#A78BFA', accentClair: '#c4b5fd', nom: 'Aide Énergétique',
+      icone: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 4v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6l8-4z"></path><path d="m9 12 2 2 4-4"></path></svg>'
+    },
+    'renovation-energetique': {
+      accent: '#2DD4BF', accentClair: '#5eead4', nom: 'Rénovation',
+      icone: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"></path><path d="M5.5 10v9.5h13V10"></path><path d="M10 19.5v-6h4v6"></path></svg>'
+    },
+    'solaire': {
+      accent: '#FACC15', accentClair: '#fde047', nom: 'Solaire',
+      icone: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"></path></svg>'
+    }
+  };
+
+  // Sous-silos "Pro" (B2B, silo Gaz/Electricite -- voir CLAUDE.md, "Sous-silos
+  // pro B2B", 01/12/2026) : MEME design/MEME couleur que le grand public du
+  // meme silo (COULEUR_PAR_PREFIXE lookup par `prefixe`, inchange) -- cette
+  // liste sert uniquement a afficher un petit badge "Entreprise" en plus. Les
+  // 10 sous-silos n'ont encore AUCUN article publie au 01/12/2026 (categories
+  // WordPress tout juste creees, pas encore au quota quotidien) : sans effet
+  // visible aujourd'hui, prepare simplement le terrain pour quand ils seront
+  // industrialises.
+  var PRO_SOUS_SILOS = [
+    'gaz/contrat-gaz-pro', 'gaz/facture-gaz-pro', 'gaz/compteur-gaz-pro',
+    'gaz/fournisseur-gaz-pro', 'gaz/marche-gros-gaz',
+    'electricite/contrat-electricite-pro', 'electricite/facture-electricite-pro',
+    'electricite/compteur-electricite-pro', 'electricite/fournisseur-electricite-pro',
+    'electricite/multi-sites-electricite'
+  ];
 
   // Personnalisation par SOUS-SILO (12/11/2026, demande operateur : messages
   // plus "frappants", avec une promesse de prise en charge specifique au
@@ -524,13 +655,26 @@ add_action('wp_footer', function () {
     var style = document.createElement('style');
     style.id = 'cme-mf-styles';
     style.textContent =
-      '.cme-mf-input:focus{border-color:' + FORMULAIRE_FOND2 + '!important;box-shadow:0 0 0 3px rgba(30,58,138,.15)!important;}' +
+      // Carte entierement navy depuis le 01/12/2026 (voir docblock) -- le
+      // focus doit desormais ressortir sur fond sombre, d'ou un halo ambre
+      // (meme couleur que le bouton d'action) plutot que le halo navy
+      // d'origine, invisible sur un fond de la meme famille de couleur.
+      '.cme-mf-input:focus{border-color:' + FORMULAIRE_ACCENT + '!important;box-shadow:0 0 0 3px rgba(245,158,11,.25)!important;}' +
+      // Placeholder clair (01/12/2026) : indispensable depuis le passage des
+      // champs a un fond translucide sombre -- un placeholder par defaut du
+      // navigateur (gris moyen) serait quasi illisible sur ce fond.
+      '.cme-mf-input::placeholder{color:rgba(255,255,255,.35);}' +
       '.cme-mf-suiv:hover{background:#d97706!important;}' +
-      '.cme-mf-rgpd-case{accent-color:' + FORMULAIRE_FOND2 + ';width:16px;height:16px;}' +
+      '.cme-mf-rgpd-case{accent-color:' + FORMULAIRE_ACCENT + ';width:16px;height:16px;}' +
       // Boutons de choix (24/11/2026, variante 'contact' -- appartement/
       // maison, proprietaire/locataire) : etat hover, meme esprit que les
       // autres etats interactifs de ce fichier.
-      '.cme-mf-choix-btn:hover{border-color:' + FORMULAIRE_ACCENT + '!important;}';
+      '.cme-mf-choix-btn:hover{border-color:' + FORMULAIRE_ACCENT + '!important;}' +
+      // Pulsation CSS pure du segment de progression actif (01/12/2026,
+      // demande operateur : rendu "comme un jeu") -- @keyframes uniquement,
+      // aucun JS/minuteur/librairie, donc aucun poids supplementaire.
+      '@keyframes cmeMfPulse{0%{box-shadow:0 0 0 0 rgba(245,158,11,.5);}70%{box-shadow:0 0 0 6px rgba(245,158,11,0);}100%{box-shadow:0 0 0 0 rgba(245,158,11,0);}}' +
+      '.cme-mf-point-actif{animation:cmeMfPulse 1.8s ease-out infinite;}';
     document.head.appendChild(style);
   }
 
@@ -671,6 +815,17 @@ add_action('wp_footer', function () {
       // PAR_SOUS_SILO ; sinon repli silencieux sur le message de silo
       // (comportement identique a avant cette date).
       var texteSousSilo = PAR_SOUS_SILO[prefixe + '/' + segments[1]];
+      // Personnalisation par ARTICLE (01/12/2026, "Niveau 2" -- voir
+      // docblock) : promesse ecrite pour CET article precis par le pipeline,
+      // lue via le post meta interpole cote PHP en tete de script. Repli en
+      // cascade gere dans creer() : promesse article -> texte sous-silo ->
+      // texte silo generique, jamais vide.
+      var texteArticle = (window.CME_CTA_PROMESSE || '').trim();
+      // Identite couleur/icone du silo (01/12/2026) + detection d'un
+      // sous-silo "Pro" (badge supplementaire, meme couleur que le grand
+      // public -- voir docblock).
+      var coul = COULEUR_PAR_PREFIXE[prefixe];
+      var estSousSiloPro = PRO_SOUS_SILOS.indexOf(prefixe + '/' + segments[1]) !== -1;
       zone.setAttribute('data-cta60', '1');
       injecterStyles();
 
@@ -681,7 +836,11 @@ add_action('wp_footer', function () {
         variante = variante || 'contact';
         var estAppel = variante === 'appel';
         var offre = offres[(n - 1) % offres.length];
-        var texteIntro = estAppel ? TEXTE_APPEL : (texteSousSilo || offre.texte);
+        // Repli en cascade (01/12/2026) : promesse de l'article precis ->
+        // texte du sous-silo (Niveau 1, 12/11/2026) -> texte generique du
+        // silo (origine, 22/10/2026). La variante 'appel' garde son message
+        // d'urgence universel, volontairement non personnalise (voir docblock).
+        var texteIntro = estAppel ? TEXTE_APPEL : (texteArticle || texteSousSilo || offre.texte);
         var texteReassurance = estAppel
           ? '🔒 Vos données restent confidentielles · un conseiller vous répond immédiatement au téléphone'
           : '🔒 Vos données restent confidentielles · un conseiller vous recontacte sous 24h';
@@ -691,30 +850,34 @@ add_action('wp_footer', function () {
         d.style.cssText = 'background:linear-gradient(135deg,' + FORMULAIRE_FOND1 + ',' + FORMULAIRE_FOND2 + ');border-radius:16px;margin:26px 0;overflow:hidden;clear:both;max-width:100%;box-sizing:border-box;';
 
         var rgpdHtml =
-          '<label class="cme-mf-rgpd" style="display:flex;align-items:flex-start;gap:8px;margin:2px 0 14px;font-size:12px;color:#6b7280;line-height:1.5;cursor:pointer;">' +
+          '<label class="cme-mf-rgpd" style="display:flex;align-items:flex-start;gap:8px;margin:2px 0 14px;font-size:12px;color:rgba(255,255,255,.65);line-height:1.5;cursor:pointer;">' +
             '<input type="checkbox" class="cme-mf-rgpd-case" style="margin-top:2px;flex-shrink:0;">' +
-            '<span>J’accepte d’être recontacté(e) par un conseiller et le traitement de mes données, conformément à notre <a href="' + URL_CADRE_LEGAL + '" target="_blank" rel="noopener" style="color:' + FORMULAIRE_FOND2 + ';text-decoration:underline;">politique de confidentialité</a>.</span>' +
+            '<span>J’accepte d’être recontacté(e) par un conseiller et le traitement de mes données, conformément à notre <a href="' + URL_CADRE_LEGAL + '" target="_blank" rel="noopener" style="color:#93c5fd;text-decoration:underline;">politique de confidentialité</a>.</span>' +
           '</label>';
 
         function champHtml(e) {
           if (e.type === 'choix') {
             var boutonsHtml = e.options.map(function (opt) {
-              return '<button type="button" class="cme-mf-choix-btn" data-champ="' + e.champ + '" data-valeur="' + opt.valeur + '" style="flex:1;padding:12px 10px;border:2px solid #e5e7eb;border-radius:10px;background:#fff;font-size:14px;font-weight:600;color:#374151;cursor:pointer;transition:border-color .15s,background .15s,color .15s;">' + opt.texte + '</button>';
+              return '<button type="button" class="cme-mf-choix-btn" data-champ="' + e.champ + '" data-valeur="' + opt.valeur + '" style="flex:1;padding:12px 10px;border:1.5px solid rgba(255,255,255,.22);border-radius:10px;background:rgba(255,255,255,.06);font-size:14px;font-weight:600;color:#fff;cursor:pointer;transition:border-color .15s,background .15s,color .15s;">' + opt.texte + '</button>';
             }).join('');
             return '<div class="cme-mf-champ" style="margin-bottom:12px;">' +
-              '<label style="display:block;font-weight:700;font-size:14px;color:#111827;margin-bottom:6px;"><span style="font-size:18px;margin-right:6px;">' + e.icone + '</span>' + e.label + '</label>' +
+              '<label style="display:block;font-weight:600;font-size:12px;color:rgba(255,255,255,.85);margin-bottom:6px;"><span style="font-size:16px;margin-right:6px;">' + e.icone + '</span>' + e.label + '</label>' +
               '<div class="cme-mf-choix-groupe" style="display:flex;gap:10px;">' + boutonsHtml + '</div>' +
             '</div>';
           }
           return '<div class="cme-mf-champ" style="margin-bottom:12px;">' +
-            '<label style="display:block;font-weight:700;font-size:14px;color:#111827;margin-bottom:6px;"><span style="font-size:18px;margin-right:6px;">' + e.icone + '</span>' + e.label + '</label>' +
-            '<input type="' + e.type + '" class="cme-mf-input" data-champ="' + e.champ + '" placeholder="' + e.placeholder + '"' + (e.inputmode ? ' inputmode="' + e.inputmode + '"' : '') + ' style="width:100%;box-sizing:border-box;padding:12px 14px;border:2px solid #e5e7eb;border-radius:10px;font-size:16px;outline:none;transition:border-color .15s,box-shadow .15s;">' +
+            '<label style="display:block;font-weight:600;font-size:12px;color:rgba(255,255,255,.85);margin-bottom:6px;"><span style="font-size:16px;margin-right:6px;">' + e.icone + '</span>' + e.label + '</label>' +
+            '<input type="' + e.type + '" class="cme-mf-input" data-champ="' + e.champ + '" placeholder="' + e.placeholder + '"' + (e.inputmode ? ' inputmode="' + e.inputmode + '"' : '') + ' style="width:100%;box-sizing:border-box;padding:12px 13px;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:rgba(255,255,255,.06);color:#fff;font-size:16px;outline:none;transition:border-color .15s,box-shadow .15s;">' +
           '</div>';
         }
 
         var corpsWrap = document.createElement('div');
         corpsWrap.className = 'cme-mf-corps';
-        corpsWrap.style.cssText = 'background:#eff6ff;padding:20px;';
+        // Fond transparent depuis le 01/12/2026 (voir docblock) : laisse le
+        // degrade navy de la carte `d` courir sur toute sa hauteur, au lieu
+        // du bloc bleu clair (#eff6ff) d'origine qui ne couvrait que le corps
+        // du formulaire sous un bandeau navy separe.
+        corpsWrap.style.cssText = 'background:transparent;padding:4px 20px 20px;';
 
         if (estAppel) {
           // ── VARIANTE 'appel' : INCHANGEE depuis le 04/11/2026 (2 champs, 1 seul ecran) ──
@@ -722,7 +885,7 @@ add_action('wp_footer', function () {
           corpsWrap.innerHTML =
             '<div class="cme-mf-formulaire">' +
               champsHtmlAppel + rgpdHtml +
-              '<div class="cme-mf-erreur" style="color:#dc2626;font-size:13px;margin-bottom:10px;display:none;"></div>' +
+              '<div class="cme-mf-erreur" style="color:#fca5a5;font-size:13px;margin-bottom:10px;display:none;"></div>' +
               '<button type="button" class="cme-mf-suiv" style="width:100%;background:' + FORMULAIRE_ACCENT + ';color:#1f2937;font-weight:700;font-size:16px;padding:13px 24px;border:none;border-radius:9px;cursor:pointer;">📞 Appeler maintenant</button>' +
             '</div>';
 
@@ -769,9 +932,15 @@ add_action('wp_footer', function () {
           });
         } else {
           // ── VARIANTE 'contact' (24/11/2026) : 3 ecrans de 2 champs ("2 -> 2 -> 2") ──
+          // Segments inactifs eclaircis (01/12/2026) -- etaient en navy a 15%
+          // d'opacite, quasi invisibles depuis que toute la carte est passee
+          // au fond navy (avant, le bandeau d'entete seul etait navy, le
+          // corps etait bleu clair). Le segment ACTIF recoit en plus la
+          // classe de pulsation CSS (cme-mf-point-actif, voir injecterStyles) --
+          // rendu "comme un jeu" demande par l'operateur.
           var pointsHtml = '<div class="cme-mf-progression" style="display:flex;gap:6px;margin-bottom:14px;">' +
             PAGES_CONTACT.map(function (_, idx) {
-              return '<span class="cme-mf-point" data-idx="' + idx + '" style="height:5px;flex:1;border-radius:3px;background:rgba(15,23,42,.15);transition:background .2s;"></span>';
+              return '<span class="cme-mf-point' + (idx === 0 ? ' cme-mf-point-actif' : '') + '" data-idx="' + idx + '" style="height:5px;flex:1;border-radius:3px;background:' + (idx === 0 ? FORMULAIRE_ACCENT : 'rgba(255,255,255,.18)') + ';transition:background .2s;"></span>';
             }).join('') +
           '</div>';
           corpsWrap.innerHTML = pointsHtml + PAGES_CONTACT.map(function (page, idx) {
@@ -781,7 +950,7 @@ add_action('wp_footer', function () {
             var texteBtn = estDerniere ? 'Envoyer →' : 'Suivant →';
             return '<div class="cme-mf-page" style="display:' + (idx === 0 ? '' : 'none') + ';">' +
               champsHtml + piedHtml +
-              '<div class="cme-mf-erreur" style="color:#dc2626;font-size:13px;margin-bottom:10px;display:none;"></div>' +
+              '<div class="cme-mf-erreur" style="color:#fca5a5;font-size:13px;margin-bottom:10px;display:none;"></div>' +
               '<button type="button" class="cme-mf-suiv" style="width:100%;background:' + FORMULAIRE_ACCENT + ';color:#1f2937;font-weight:700;font-size:16px;padding:13px 24px;border:none;border-radius:9px;cursor:pointer;">' + texteBtn + '</button>' +
             '</div>';
           }).join('');
@@ -793,7 +962,10 @@ add_action('wp_footer', function () {
           function majProgression() {
             var points = corpsWrap.querySelectorAll('.cme-mf-point');
             for (var k = 0; k < points.length; k++) {
-              points[k].style.background = k <= pageActuelle ? FORMULAIRE_ACCENT : 'rgba(15,23,42,.15)';
+              points[k].style.background = k <= pageActuelle ? FORMULAIRE_ACCENT : 'rgba(255,255,255,.18)';
+              // Seul le segment de l'etape EN COURS pulse (pas les precedents,
+              // deja valides -- pas les suivants, pas encore atteints).
+              points[k].classList.toggle('cme-mf-point-actif', k === pageActuelle);
             }
           }
           majProgression();
@@ -802,9 +974,9 @@ add_action('wp_footer', function () {
             var boutons = groupeEl.querySelectorAll('.cme-mf-choix-btn');
             for (var k = 0; k < boutons.length; k++) {
               var actif = boutons[k].getAttribute('data-valeur') === valeur;
-              boutons[k].style.borderColor = actif ? FORMULAIRE_ACCENT : '#e5e7eb';
-              boutons[k].style.background = actif ? '#fffbeb' : '#fff';
-              boutons[k].style.color = actif ? '#92400e' : '#374151';
+              boutons[k].style.borderColor = actif ? FORMULAIRE_ACCENT : 'rgba(255,255,255,.22)';
+              boutons[k].style.background = actif ? 'rgba(245,158,11,.18)' : 'rgba(255,255,255,.06)';
+              boutons[k].style.color = actif ? '#fde68a' : '#fff';
             }
           }
           corpsWrap.addEventListener('click', function (evt) {
@@ -833,7 +1005,7 @@ add_action('wp_footer', function () {
             corpsWrap.innerHTML =
               '<div style="text-align:center;padding:6px 0;">' +
                 '<div style="font-size:28px;">✅</div>' +
-                '<div style="font-weight:700;font-size:15px;color:#111827;margin-top:8px;">Merci, un expert vous recontacte rapidement.</div>' +
+                '<div style="font-weight:700;font-size:15px;color:#fff;margin-top:8px;">Merci, un expert vous recontacte rapidement.</div>' +
               '</div>';
           }
           function validerPageActuelle() {
@@ -887,10 +1059,35 @@ add_action('wp_footer', function () {
           });
         }
 
+        // Rangee de badges (01/12/2026, voir docblock) : "Gratuit" (universel,
+        // inchange) + badge couleur/icone du silo + "Entreprise" optionnel
+        // pour les sous-silos Pro -- purement decoratif, aucun impact sur la
+        // logique de soumission/validation ci-dessus.
+        var badgeGratuitHtml =
+          '<div style="display:inline-flex;align-items:center;gap:6px;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.35);border-radius:999px;padding:4px 10px;">' +
+            '<span style="width:7px;height:7px;border-radius:50%;background:#22c55e;display:inline-block;"></span>' +
+            '<span style="font-size:11px;font-weight:600;color:#86efac;">Gratuit</span>' +
+          '</div>';
+        var badgeProHtml = estSousSiloPro
+          ? '<div style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:4px 10px;">' +
+              '<span style="font-size:11px;font-weight:600;color:#e5e7eb;">Entreprise</span>' +
+            '</div>'
+          : '';
+        var badgeSiloHtml = coul
+          ? '<div style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:4px 10px;color:' + coul.accentClair + ';">' +
+              coul.icone +
+              '<span style="font-size:11px;font-weight:700;">' + coul.nom + '</span>' +
+            '</div>'
+          : '';
+        var rangeeBadgesHtml = (badgeGratuitHtml || badgeProHtml || badgeSiloHtml)
+          ? '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' + badgeGratuitHtml + badgeProHtml + badgeSiloHtml + '</div>'
+          : '';
+
         d.innerHTML =
-          '<div style="padding:18px 20px 10px;">' +
-            '<div style="color:#fff;font-weight:700;font-size:16px;margin-bottom:6px;">' + texteIntro + '</div>' +
-            '<div style="color:rgba(255,255,255,.8);font-size:12px;">' + texteReassurance + '</div>' +
+          '<div style="padding:20px 20px 8px;">' +
+            rangeeBadgesHtml +
+            '<div style="color:#fff;font-weight:800;font-size:17px;line-height:1.3;margin-bottom:6px;">' + texteIntro + '</div>' +
+            '<div style="color:rgba(255,255,255,.7);font-size:12px;">' + texteReassurance + '</div>' +
           '</div>';
         d.appendChild(corpsWrap);
 

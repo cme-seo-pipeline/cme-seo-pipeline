@@ -1235,6 +1235,7 @@ Génère un brief en JSON STRICT :
   "slug_article": "slug-article-uniquement",
   "slug_complet": "/{slug_silo}/{slug_sous_silo}/[slug-article]/",
   "mot_cle_principal": "mot-clé principal",
+  "promesse_cta": "accroche COURTE et FRAPPANTE pour le mini-formulaire de contact inline (pas pour le titre_seo ni la meta_description) -- doit donner envie de remplir le formulaire tout de suite. ENTRE 40 ET 85 CARACTERES (phrase complete, jamais coupee). Directement liee au sujet REEL de CET article (mot_cle_principal/angle_choisi) -- jamais generique, jamais interchangeable avec un autre article du meme sous-silo. Formulee comme une question ou une affirmation qui parle au lecteur de CET article precis (ex. si l'article traite d'une hausse de tarif : 'Votre facture a encore grimpé ? Vérifions ensemble.' ; si l'article traite d'une aide : 'Droit à cette aide sans le savoir ?'). INTERDIT : chiffre inventé, pourcentage ou montant non present dans le brief, urgence fabriquee ('plus que 3 places', 'offre limitee'), promesse que l'article ne tient pas reellement -- la promesse doit etre une aide honnete, jamais un clickbait.",
   "mots_cles_secondaires": ["mc1","mc2","mc3","mc4","mc5"],
   "volume_recommande": 2000,
   "ton_recommande": "ton recommandé",
@@ -5096,7 +5097,15 @@ def publier_article(brief, silo_name, sous_silo_val, contenu_html,
         "meta": {
             "rank_math_focus_keyword": brief.get('mot_cle_principal', ''),
             "rank_math_description": meta_desc,
-            "rank_math_title": titre_seo
+            "rank_math_title": titre_seo,
+            # Personnalisation par article du mini-formulaire CTA (01/12/2026,
+            # "Niveau 2" -- voir CLAUDE.md et cme-cta-progressifs.php). Cle
+            # DOIT etre enregistree cote WordPress via register_post_meta()
+            # (show_in_rest) avant que ce payload ne soit envoye, sinon
+            # WordPress ignore silencieusement cette cle (pas d'erreur, pas
+            # d'ecriture) -- meme precaution d'ordre que toute colonne
+            # BigQuery devant exister avant qu'un relais n'y ecrive.
+            "_cme_cta_promesse": tronquer_proprement(brief.get('promesse_cta', ''), 90)
         }
     }
     try:
