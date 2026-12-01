@@ -38,16 +38,31 @@ historique_publications -- pas besoin de relire le contenu complet de
 chaque article. Réutilise directement tronquer_proprement() de
 pipeline/pipeline.py (jamais une réimplémentation qui pourrait diverger).
 
-Pas de filtre "déjà traité" : ce script ne vérifie pas si un article a
-déjà une promesse existante avant de la régénérer -- un re-run écrase la
-promesse précédente par une nouvelle. Si un sous-ensemble doit un jour
-être protégé d'une re-génération (ex. un article déjà ajusté à la main),
-ajouter ce filtre avant de relancer plutôt que de le deviner ici.
+FILTRE "DÉJÀ TRAITÉ" (ajouté le 01/12/2026, après coup -- voir CLAUDE.md) :
+le run complet du 01/12/2026 a été interrompu par le timeout de 30 min du
+job GitHub Actions (maintenance-a-la-demande.yml) après 545/1106 articles
+traités (0 erreur) -- exactement le même type de coupure déjà documenté le
+26/10/2026 pour nettoyer_anciens_cta_statiques.py, mais CE script n'avait,
+contrairement à celui-là, aucun mécanisme pour reprendre proprement là où
+il s'était arrêté (sa sélection ne dépend pas de l'état déjà écrit). Plutôt
+que de deviner un post_id de reprise (fragile : l'ordre vient de
+`ORDER BY date_publication DESC`, pas du post_id), chaque article passe
+désormais par `meta_promesse_deja_presente()` avant tout appel LLM : une
+lecture `?context=edit` de `_cme_cta_promesse` qui, si elle trouve déjà une
+valeur non vide, saute l'article (ni appel Anthropic, ni écriture) --
+un re-run après une coupure ne refait donc plus le travail déjà fait, et
+ça rend aussi le script sûr à relancer tel quel en cas de nouvelle coupure
+future. Coût : un GET supplémentaire par article (rapide, sans commune
+mesure avec l'appel LLM qu'il permet d'éviter), actif en dry-run comme en
+--apply (le dry-run reste ainsi un aperçu fidèle de ce qu'un --apply ferait
+réellement). Si un sous-ensemble doit un jour être EXCLU de cette
+régénération pour une autre raison (ex. un article ajusté à la main), le
+traiter séparément plutôt que de contourner ce filtre.
 
 USAGE :
   python3 retrofit_promesse_cta_articles.py                     # dry-run (défaut) : génère et affiche, n'écrit rien
   python3 retrofit_promesse_cta_articles.py --limite=5 --apply  # écrit réellement, 5 premiers articles seulement (canari)
-  python3 retrofit_promesse_cta_articles.py --apply             # écrit réellement, TOUS les articles publiés
+  python3 retrofit_promesse_cta_articles.py --apply             # écrit réellement, TOUS les articles publiés (saute ceux déjà traités)
 
 Nécessite WP_APP_PASSWORD, ANTHROPIC_API_KEY et GOOGLE_APPLICATION_CREDENTIALS
 dans l'environnement (fournis automatiquement par le pont GitHub Actions,
@@ -126,6 +141,28 @@ def recuperer_articles_publies(client_bq):
     return list(client_bq.query(query).result())
 
 
+def meta_promesse_deja_presente(post_id):
+    """Lit directement _cme_cta_promesse via l'API REST (?context=edit) --
+    permet de reprendre un run interrompu (ex. timeout GitHub Actions a 30
+    min, voir docstring/CLAUDE.md) sans jamais regenerer un article deja
+    fait, et sans avoir a deviner un post_id de reprise. Fail-open sur toute
+    erreur reseau/HTTP (renvoie False) : par prudence, un article qu'on n'a
+    pas pu verifier est traite comme "pas encore fait" plutot que saute a
+    tort."""
+    try:
+        r = requests.get(
+            f"{WP_CONFIG['url']}/wp-json/wp/v2/posts/{post_id}",
+            params={"context": "edit"},
+            auth=AUTH,
+            timeout=15,
+        )
+        if r.status_code != 200:
+            return False
+        return bool((r.json().get("meta") or {}).get("_cme_cta_promesse"))
+    except Exception:
+        return False
+
+
 def ecrire_post_meta(post_id, promesse):
     return requests.post(
         f"{WP_CONFIG['url']}/wp-json/wp/v2/posts/{post_id}",
@@ -161,9 +198,15 @@ def main():
     if limite:
         lignes = lignes[:limite]
 
-    n_ok, n_erreur = 0, 0
+    n_ok, n_erreur, n_deja_fait = 0, 0, 0
     for i, ligne in enumerate(lignes, 1):
         post_id = ligne.post_id
+
+        if meta_promesse_deja_presente(post_id):
+            print(f"  ⏭️  [{i}/{len(lignes)}] post_id={post_id} -- deja fait, ignore")
+            n_deja_fait += 1
+            continue
+
         try:
             promesse = generer_promesse(ligne.titre, ligne.mot_cle, ligne.silo, ligne.sous_silo_strategique)
         except Exception as e:
@@ -188,7 +231,7 @@ def main():
         else:
             n_ok += 1
 
-    print(f"\nTermine : {n_ok} ok, {n_erreur} erreur(s) sur {len(lignes)} article(s).")
+    print(f"\nTermine : {n_ok} ok, {n_erreur} erreur(s), {n_deja_fait} deja fait(s)/ignore(s) sur {len(lignes)} article(s).")
     if not apply_mode:
         print(
             "Dry-run -- rien n'a ete ecrit. Relancer avec --apply pour ecrire reellement "
