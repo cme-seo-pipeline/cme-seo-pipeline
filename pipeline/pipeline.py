@@ -5667,6 +5667,42 @@ def ajuster_texte_svg(texte, taille_px, gras, largeur_max_px, marge=SVG_MARGE_SE
 SVG_FOND_GRADIENT_1 = "#0f172a"
 SVG_FOND_GRADIENT_2 = "#1e3a8a"
 
+# Logo de marque dans l'en-tete des 5 schemas SVG (01/12/2026, voir CLAUDE.md,
+# demande operateur explicite du 01/12/2026 soir : "logo complet et on essaye
+# d'etre rigoureux en respectant notre objectif principal le seo"). En-tete
+# agrandi de 38 -> 110px : SEULE taille testee en conditions reelles (rendu
+# cairosvg-equivalent, rsvg-convert) ou le wordmark "Comprendre Mon Energie"
+# reste reellement lisible -- 64px et 78px laissent le logo techniquement
+# present mais le texte illisible (aucun benefice de marque pour un cout de
+# poids quasi identique), donc rejetes. Cout mesure : +20.7% de poids PNG par
+# rapport a un flowchart-type sans logo (91852 vs 76070 octets, 3 etapes) --
+# juge acceptable (le vrai gain de performance de ce projet, mesure en
+# ordres de grandeur superieurs, est venu du chantier cache serveur du
+# 27/11/2026, pas du poids des assets individuels). SVG_HEADER_DELTA est
+# ajoute a TOUTE coordonnee Y de contenu (post-entete) dans les 5
+# generateurs, pour compenser l'agrandissement sans changer aucun ecart
+# relatif entre elements (meme discipline que le reskin couleur du
+# 01/12/2026 : ne jamais toucher une position/largeur, seulement decaler).
+SVG_HEADER_HAUTEUR = 110
+SVG_HEADER_DELTA = SVG_HEADER_HAUTEUR - 38
+SVG_LOGO_HAUTEUR = 90
+SVG_LOGO_RATIO = 306 / 341  # largeur/hauteur de logo_icone.png (logo complet)
+
+
+def _svg_logo_b64():
+    """Logo de marque complet, encode en base64 pour une embedding SVG
+    <image xlink:href="data:image/png;base64,...">. Mis en cache + fail-safe
+    (un asset absent/illisible ne doit jamais faire echouer la generation
+    d'un schema) -- meme discipline que _charger_logo_matplotlib()
+    ci-dessous (carte-titre), qui utilise le meme fichier source."""
+    if not hasattr(_svg_logo_b64, "_cache"):
+        try:
+            with open(LOGO_ICONE_PNG, "rb") as f:
+                _svg_logo_b64._cache = base64.b64encode(f.read()).decode("ascii")
+        except Exception:
+            _svg_logo_b64._cache = None
+    return _svg_logo_b64._cache
+
 
 def _svg_fond_premium(index, largeur, hauteur, couleur):
     """Fond degrade navy (voir SVG_FOND_GRADIENT_1/2 ci-dessus) + une lueur
@@ -5690,16 +5726,57 @@ def _svg_fond_premium(index, largeur, hauteur, couleur):
 
 
 def _svg_entete_premium(titre, couleur, largeur):
-    """En-tete minimaliste (titre centre + fin trait d'accent dessous),
-    reskin du 01/12/2026 -- occupe le MEME espace vertical (y<38) que
-    l'ancien bandeau plein des 3 generateurs historiques, donc aucune
-    position en dessous (etapes, cercles, colonnes...) n'a besoin de
-    changer pour ce reskin. Titre protege par ajuster_texte_svg (meme
-    garde-fou que partout ailleurs dans ce fichier)."""
-    titre_s = ajuster_texte_svg(titre, 13, True, largeur - 40)
-    return (f'<text x="{largeur//2}" y="24" text-anchor="middle" fill="white" '
-            f'font-size="13" font-weight="bold">{titre_s}</text>'
-            f'<rect x="{largeur//2-20}" y="32" width="40" height="3" rx="1.5" fill="{couleur}"/>')
+    """En-tete (titre centre + fin trait d'accent + logo de marque complet
+    fixe en haut-droite). Hauteur fixee a SVG_HEADER_HAUTEUR (110px,
+    agrandie le 01/12/2026 pour integrer le logo lisiblement -- voir
+    CLAUDE.md) ; toute coordonnee Y de contenu en dessous, dans les 5
+    generateurs, est decalee de SVG_HEADER_DELTA pour compenser. Logo
+    ancre en (largeur-14, SVG_HEADER_HAUTEUR/2 verticalement centre),
+    memes 14px de marge du bord droit que generer_carte_titre(). Budget de
+    largeur du titre reduit (largeur-200 au lieu de largeur-40 avant
+    l'ajout du logo) : marge verifiee >= 9px entre le bord droit du texte
+    au budget MAXIMAL et le bord gauche du logo (680px de large, logo a
+    80.8px de large) -- necessaire pour generer_technique_svg(), seul des
+    5 generateurs a passer un titre variable ici (les 4 autres passent une
+    chaine fixe courte, largement sous ce budget). Titre et logo tous deux
+    proteges par try/fail-safe (ajuster_texte_svg + _svg_logo_b64) --
+    aucun des deux ne peut faire echouer la generation d'un schema."""
+    titre_s = ajuster_texte_svg(titre, 13, True, largeur - 200)
+    header = (f'<text x="{largeur//2}" y="{SVG_HEADER_HAUTEUR-14}" text-anchor="middle" fill="white" '
+              f'font-size="13" font-weight="bold">{titre_s}</text>'
+              f'<rect x="{largeur//2-20}" y="{SVG_HEADER_HAUTEUR-6}" width="40" height="3" rx="1.5" fill="{couleur}"/>')
+    logo_b64 = _svg_logo_b64()
+    if logo_b64:
+        logo_l = SVG_LOGO_HAUTEUR * SVG_LOGO_RATIO
+        logo_x = largeur - 14 - logo_l
+        logo_y = (SVG_HEADER_HAUTEUR - SVG_LOGO_HAUTEUR) / 2
+        header += (f'<image x="{logo_x:.1f}" y="{logo_y:.1f}" width="{logo_l:.1f}" '
+                   f'height="{SVG_LOGO_HAUTEUR}" opacity="0.95" '
+                   f'xlink:href="data:image/png;base64,{logo_b64}"/>')
+    return header
+
+
+# Logo de marque complet (icone + wordmark "Comprendre Mon Énergie"),
+# recadre a la bounding-box complete de cme-mobile/assets/logo-source.png
+# (01/12/2026, voir CLAUDE.md -- un premier crop coupait le bas de
+# l'ampoule, corrige ici via PIL.Image.getbbox()). Position FIXE haut-
+# droite sur TOUTES les images (carte-titre + 5 schemas SVG), demande
+# operateur explicite du 01/12/2026 soir. Validation visuelle (7
+# scenarios carte-titre + 5 schemas, dont les cas les plus denses) et
+# technique (poids PNG mesure avec/sans logo) faite avant ce commit.
+LOGO_ICONE_PNG = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "assets", "logo", "logo_icone.png"
+)
+
+
+def _charger_logo_matplotlib():
+    if not hasattr(_charger_logo_matplotlib, "_cache"):
+        try:
+            import matplotlib.image as mpimg
+            _charger_logo_matplotlib._cache = mpimg.imread(LOGO_ICONE_PNG)
+        except Exception:
+            _charger_logo_matplotlib._cache = None
+    return _charger_logo_matplotlib._cache
 
 
 def get_couleur_silo(silo_name):
@@ -5791,7 +5868,7 @@ def generer_flowchart_svg(labels, descriptions, couleur, index=0):
     nb = len(labels)
     largeur = 680
     hauteur_etape = 85
-    hauteur = nb * hauteur_etape + 80
+    hauteur = nb * hauteur_etape + 80 + SVG_HEADER_DELTA
     marge = 35
 
     # Largeur reellement disponible pour le texte a l'interieur du rect
@@ -5810,14 +5887,14 @@ def generer_flowchart_svg(labels, descriptions, couleur, index=0):
     # AUCUNE position/largeur ci-dessus ou plus bas n'est modifiee par ce
     # reskin -- uniquement les couleurs/fills/strokes.
     defs, fond = _svg_fond_premium(index, largeur, hauteur, couleur)
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {largeur} {hauteur}"
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {largeur} {hauteur}"
      style="font-family:{SVG_POLICE_FAMILLE};background:{SVG_FOND_GRADIENT_1};border-radius:8px;">
   <defs>{defs}</defs>
   {fond}
   {_svg_entete_premium("Les étapes clés", couleur, largeur)}'''
 
     for i, (label, desc) in enumerate(zip(labels, descriptions)):
-        y = 50 + i * hauteur_etape
+        y = 50 + SVG_HEADER_DELTA + i * hauteur_etape
         if i < nb - 1:
             svg += f'''
   <line x1="{marge+22}" y1="{y+44}" x2="{marge+22}" y2="{y+hauteur_etape-4}" stroke="{couleur}" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="4,3"/>
@@ -5837,7 +5914,7 @@ def generer_flowchart_svg(labels, descriptions, couleur, index=0):
 def generer_technique_svg(titre, composants, couleur, index=0):
     largeur = 680
     nb = min(len(composants), 5)
-    hauteur = 380
+    hauteur = 380 + SVG_HEADER_DELTA
 
     if nb <= 2:
         positions = [(170, 200), (510, 200)]
@@ -5847,6 +5924,11 @@ def generer_technique_svg(titre, composants, couleur, index=0):
         positions = [(100, 170), (280, 170), (460, 170), (340, 300)]
     else:
         positions = [(110, 160), (290, 160), (470, 160), (200, 290), (480, 290)]
+    # Decalage vertical du 01/12/2026 (entete agrandie pour le logo, voir
+    # SVG_HEADER_DELTA) -- applique ici en un seul endroit plutot que de
+    # reecrire chaque tuple ci-dessus, aucun ecart relatif entre positions
+    # n'est modifie (distance minimale entre centres inchangee, 130px).
+    positions = [(x, y + SVG_HEADER_DELTA) for x, y in positions]
 
     # Rayon des cercles -- 52/44 -> 58/50 le 12/11/2026 (voir ci-dessous) :
     # ajustable ici, mais verifier d'abord qu'aucune paire de positions
@@ -5887,7 +5969,7 @@ def generer_technique_svg(titre, composants, couleur, index=0):
     # composant) + fond degrade navy. Rayons, positions et budget de texte
     # strictement inchanges par ce reskin.
     defs, fond = _svg_fond_premium(index, largeur, hauteur, couleur)
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {largeur} {hauteur}"
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {largeur} {hauteur}"
      style="font-family:{SVG_POLICE_FAMILLE};background:{SVG_FOND_GRADIENT_1};border-radius:8px;">
   <defs>{defs}</defs>
   {fond}
@@ -5926,7 +6008,7 @@ def generer_comparatif_svg(items, criteres, couleur, index=0):
     # boucles sur les items plus bas fassent bien 0 iteration.
     col_w = (largeur - 160) // max(nb_items, 1)
     ligne_h = 48
-    hauteur = nb_criteres * ligne_h + 110
+    hauteur = nb_criteres * ligne_h + 110 + SVG_HEADER_DELTA
 
     # Reskin "minimaliste premium" du 01/12/2026 (voir CLAUDE.md) : un seul
     # accent de marque par silo -- les colonnes restent distinguees par
@@ -5944,7 +6026,7 @@ def generer_comparatif_svg(items, criteres, couleur, index=0):
     largeur_valeur_cellule = col_w - 16  # meme largeur que la barre de score
 
     defs, fond = _svg_fond_premium(index, largeur, hauteur, couleur)
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {largeur} {hauteur}"
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {largeur} {hauteur}"
      style="font-family:{SVG_POLICE_FAMILLE};background:{SVG_FOND_GRADIENT_1};border-radius:8px;">
   <defs>{defs}</defs>
   {fond}
@@ -5954,11 +6036,11 @@ def generer_comparatif_svg(items, criteres, couleur, index=0):
         x = 160 + i * col_w + col_w // 2
         op = OPACITES_ITEMS[i % len(OPACITES_ITEMS)]
         svg += f'''
-  <rect x="{160+i*col_w}" y="42" width="{col_w}" height="32" rx="4" fill="{couleur}" opacity="{op}"/>
-  <text x="{x}" y="62" text-anchor="middle" fill="white" font-size="11" font-weight="bold">{ajuster_texte_svg(items[i], 11, True, largeur_entete_colonne)}</text>'''
+  <rect x="{160+i*col_w}" y="{42+SVG_HEADER_DELTA}" width="{col_w}" height="32" rx="4" fill="{couleur}" opacity="{op}"/>
+  <text x="{x}" y="{62+SVG_HEADER_DELTA}" text-anchor="middle" fill="white" font-size="11" font-weight="bold">{ajuster_texte_svg(items[i], 11, True, largeur_entete_colonne)}</text>'''
 
     for j, critere in enumerate(criteres[:nb_criteres]):
-        y = 78 + j * ligne_h
+        y = 78 + SVG_HEADER_DELTA + j * ligne_h
         if j % 2 == 0:
             svg += f'\n  <rect x="0" y="{y}" width="{largeur}" height="{ligne_h}" fill="white" fill-opacity="0.03"/>'
         svg += f'''
@@ -5992,7 +6074,7 @@ def generer_chiffres_svg(stats, couleur, index=0):
     reelle (col_w), jamais devinee, et chaque texte passe par
     ajuster_texte_svg() -- meme garde-fou que les 4 autres generateurs."""
     largeur = 680
-    hauteur = 300
+    hauteur = 300 + SVG_HEADER_DELTA
     nb = max(1, min(len(stats), 3))
     stats = stats[:nb]
     col_w = (largeur - 68) // nb
@@ -6003,7 +6085,7 @@ def generer_chiffres_svg(stats, couleur, index=0):
     largeur_libelle = col_w - 24
 
     defs, fond = _svg_fond_premium(index, largeur, hauteur, couleur)
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {largeur} {hauteur}"
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {largeur} {hauteur}"
      style="font-family:{SVG_POLICE_FAMILLE};background:{SVG_FOND_GRADIENT_1};border-radius:8px;">
   <defs>{defs}</defs>
   {fond}
@@ -6012,13 +6094,13 @@ def generer_chiffres_svg(stats, couleur, index=0):
     for i, stat in enumerate(stats):
         x = 34 + i * col_w + col_w / 2
         if i > 0:
-            svg += f'\n  <line x1="{34+i*col_w}" y1="100" x2="{34+i*col_w}" y2="230" stroke="white" stroke-opacity="0.1" stroke-width="1"/>'
+            svg += f'\n  <line x1="{34+i*col_w}" y1="{100+SVG_HEADER_DELTA}" x2="{34+i*col_w}" y2="{230+SVG_HEADER_DELTA}" stroke="white" stroke-opacity="0.1" stroke-width="1"/>'
         valeur = ajuster_texte_svg(str(stat.get('valeur', '')), 40, True, largeur_valeur)
         libelle = ajuster_texte_svg(str(stat.get('libelle', '')), 12, False, largeur_libelle)
         svg += f'''
-  <text x="{x}" y="175" text-anchor="middle" fill="{couleur}" font-size="40" font-weight="bold">{valeur}</text>
-  <text x="{x}" y="205" text-anchor="middle" fill="#c3cbdb" font-size="12">{libelle}</text>
-  <rect x="{x-20}" y="222" width="40" height="3" rx="1.5" fill="{couleur}" opacity="0.5"/>'''
+  <text x="{x}" y="{175+SVG_HEADER_DELTA}" text-anchor="middle" fill="{couleur}" font-size="40" font-weight="bold">{valeur}</text>
+  <text x="{x}" y="{205+SVG_HEADER_DELTA}" text-anchor="middle" fill="#c3cbdb" font-size="12">{libelle}</text>
+  <rect x="{x-20}" y="{222+SVG_HEADER_DELTA}" width="40" height="3" rx="1.5" fill="{couleur}" opacity="0.5"/>'''
 
     svg += '\n</svg>'
     return svg.encode('utf-8')
@@ -6036,27 +6118,27 @@ def generer_checklist_svg(bonnes, erreurs, couleur, index=0):
     bonnes = list(bonnes)[:3]
     erreurs = list(erreurs)[:3]
     ligne_h = 34
-    hauteur = 90 + max(len(bonnes), len(erreurs), 1) * ligne_h + 30
+    hauteur = 90 + max(len(bonnes), len(erreurs), 1) * ligne_h + 30 + SVG_HEADER_DELTA
 
     col_w = (largeur - 68) / 2
     x_gauche, x_droite = 34, 34 + col_w + 16
     largeur_ligne = col_w - 18  # largeur dispo apres la puce + marge
 
     defs, fond = _svg_fond_premium(index, largeur, hauteur, couleur)
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {largeur} {hauteur}"
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {largeur} {hauteur}"
      style="font-family:{SVG_POLICE_FAMILLE};background:{SVG_FOND_GRADIENT_1};border-radius:8px;">
   <defs>{defs}</defs>
   {fond}
   {_svg_entete_premium("À faire / à éviter", couleur, largeur)}
-  <circle cx="{x_gauche+10}" cy="80" r="10" fill="#22c55e" opacity="0.18"/>
-  <path d="M {x_gauche+5} 80 l 4 4 l 7 -8" stroke="#22c55e" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="{x_gauche+26}" y="85" fill="white" font-size="12" font-weight="bold">À faire</text>
-  <circle cx="{x_droite+10}" cy="80" r="10" fill="#f87171" opacity="0.18"/>
-  <path d="M {x_droite+5} 75 l 10 10 M {x_droite+15} 75 l -10 10" stroke="#f87171" stroke-width="2" stroke-linecap="round"/>
-  <text x="{x_droite+26}" y="85" fill="white" font-size="12" font-weight="bold">À éviter</text>
-  <line x1="{x_gauche+col_w+8}" y1="96" x2="{x_gauche+col_w+8}" y2="{hauteur-24}" stroke="white" stroke-opacity="0.08" stroke-width="1"/>'''
+  <circle cx="{x_gauche+10}" cy="{80+SVG_HEADER_DELTA}" r="10" fill="#22c55e" opacity="0.18"/>
+  <path d="M {x_gauche+5} {80+SVG_HEADER_DELTA} l 4 4 l 7 -8" stroke="#22c55e" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="{x_gauche+26}" y="{85+SVG_HEADER_DELTA}" fill="white" font-size="12" font-weight="bold">À faire</text>
+  <circle cx="{x_droite+10}" cy="{80+SVG_HEADER_DELTA}" r="10" fill="#f87171" opacity="0.18"/>
+  <path d="M {x_droite+5} {75+SVG_HEADER_DELTA} l 10 10 M {x_droite+15} {75+SVG_HEADER_DELTA} l -10 10" stroke="#f87171" stroke-width="2" stroke-linecap="round"/>
+  <text x="{x_droite+26}" y="{85+SVG_HEADER_DELTA}" fill="white" font-size="12" font-weight="bold">À éviter</text>
+  <line x1="{x_gauche+col_w+8}" y1="{96+SVG_HEADER_DELTA}" x2="{x_gauche+col_w+8}" y2="{hauteur-24}" stroke="white" stroke-opacity="0.08" stroke-width="1"/>'''
 
-    y0 = 106
+    y0 = 106 + SVG_HEADER_DELTA
     for i, texte in enumerate(bonnes):
         y = y0 + i * ligne_h
         texte_s = ajuster_texte_svg(str(texte), 11, False, largeur_ligne)
@@ -6428,6 +6510,28 @@ def generer_carte_titre(titre, sous_silo, mot_cle, couleur_fond, couleur_accent)
         ax.text(80, 130, mot_cle_affiche, color=(1, 1, 1, 0.8), fontsize=20, va='bottom')
     ax.text(1140, 70, "Comprendre Mon Énergie", color=(1, 1, 1, 0.8),
             fontsize=18, fontweight='bold', va='bottom', ha='right')
+    # Logo complet, position FIXE haut-droite (01/12/2026, voir CLAUDE.md --
+    # ancre (1186,614), coin haut-droit du logo -- 14px de marge du bord
+    # droit, 16px du bord haut, memes marges que les autres elements de
+    # cette fonction). Verifie en marge genereuse (>=25px, mesure au pixel,
+    # via mesurer_icones.py) contre les 5 icones sous-silo Solaire
+    # (dessiner_icone_sous_silo, union mesuree x:[915,1102] y:[438,605]) --
+    # zoom=0.19 choisi pour rester legible (wordmark lisible a taille
+    # reelle) tout en laissant cette marge. N'affecte pas le texte
+    # "Comprendre Mon Énergie" en bas-droite ci-dessus (prexistant, autre
+    # coin de l'image, aucun chevauchement possible). Enveloppe dans un
+    # try/except : un asset absent/illisible ne doit jamais faire echouer
+    # la generation de l'image a la une.
+    try:
+        logo_img = _charger_logo_matplotlib()
+        if logo_img is not None:
+            from matplotlib.offsetbox import OffsetImage, AnnotationBbox
+            imagebox = OffsetImage(logo_img, zoom=0.19)
+            imagebox.image.axes = ax
+            ab = AnnotationBbox(imagebox, (1186, 614), frameon=False, box_alignment=(1, 1))
+            ax.add_artist(ab)
+    except Exception:
+        pass
     dessiner_icone_sous_silo(ax, sous_silo, couleur_accent)
 
     buffer = io_local.BytesIO()

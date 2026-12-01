@@ -5496,4 +5496,183 @@ pousser un nouveau commit sur `main` pendant son exécution ne peut
 structurellement pas l'affecter (ce n'est pas une question de risque, mais
 une impossibilité technique). Le reskin + les 2 nouveaux types + le badge
 Pro s'appliqueront donc au prochain déclenchement (cron du 03/12/2026, ou
-un nouveau déclenchement manuel).
+un nouveau déclenchement manuel). Run confirmé terminé avec succès
+(`conclusion: success`, 21:19→22:35 UTC) avant le chantier logo ci-dessous.
+
+## Logo de marque sur toutes les images (carte-titre + 5 schémas SVG) (01/12/2026, soir)
+
+Demande opérateur, dans la continuité directe du reskin brand des schémas
+et du badge Pro du même jour (sections précédentes) : intégrer le logo
+complet de la marque (icône ampoule + wordmark "Comprendre Mon Énergie")
+sur **toutes** les images générées par le pipeline — carte-titre (image à
+la une) et les 5 schémas SVG internes — en position **fixe, haut-droite**.
+
+**Incident de process en cours de route, corrigé immédiatement** : une
+première version (icône seule, recadrée à partir de `cme-mobile/assets/
+logo-source.png`, posée en bas-droite sur la carte-titre) a été commitée
+et poussée sur `main` (`527f155`) **avant** toute validation opérateur —
+erreur de discipline, ce projet exige un prototype validé visuellement ET
+techniquement avant toute mise en production. **Corrigé immédiatement**
+par `git revert --no-edit HEAD && git push` (commit `b4c48f3`), confirmant
+un retour exact à l'état `d55f0cc`. Rappel opérateur explicite reçu à ce
+moment : *"On met rien encore en production, on est encore en phase de
+prototype jusqu'à la validation visuel et technique"* — toute la suite de
+ce chantier a été menée en local (fichiers non commités) jusqu'à
+validation complète, comme documenté ci-dessous.
+
+**Deux bugs de recadrage du logo source, trouvés et corrigés avant tout
+le reste** :
+1. Le premier recadrage (icône seule, `cme-mobile/assets/logo-source.png`
+   coupé aux 56% supérieurs de la hauteur) coupait réellement le bas de
+   l'ampoule — reproduit et confirmé visuellement (`ancien_crop_icone.png`),
+   c'est exactement ce que signalait l'opérateur ("le logo n'est pas
+   complet"). Corrigé en recadrant le logo COMPLET (icône + wordmark) à la
+   vraie bounding-box non-transparente du PNG source via `PIL.Image.getbbox()`
+   plutôt qu'un pourcentage de hauteur deviné — 306×341px, confirmé visuel-
+   lement complet (ampoule entière, wordmark cursif entier).
+2. Une seconde tentative de recadrage "icône seule" (pour une comparaison,
+   finalement non retenue — voir plus bas) coupait encore de fines pointes
+   du "C"/"o" cursif. Corrigé par une recherche systématique du point de
+   coupure exact (largeur de bbox mesurée ligne par ligne, y=210 à y=220) :
+   stable à 144px jusqu'à y=212, saute à 173px+ à y=213 (début des
+   fioritures du texte) — coupure à y=212 confirmée propre.
+
+**Placement carte-titre, haut-droite** (`generer_carte_titre()`) : ancre
+`(1186, 614)`, `box_alignment=(1,1)`, `zoom=0.19` — changé depuis
+bas-droite (version revertée). Géométrie des 5 icônes vectorielles
+Solaire (`dessiner_icone_sous_silo()`) mesurée **programmatiquement**
+(script `mesurer_icones.py` : itère `ax.patches`/`ax.lines` sur un vrai
+rendu matplotlib plutôt que de relire les constantes source à la main) —
+union réelle x:[915,1102] y:[438,605], plus large que ce qu'une lecture
+de code seule aurait suggéré. Validé par rendu réel (`p.generer_carte_titre()`
+directement, pas un script dupliqué à la main) sur 7 scénarios : les 5
+icônes Solaire + un cas "Électricité Pro" (titre 4 lignes + badge
+Entreprise + mot-clé, le plus dense) + un cas Gaz simple — zéro
+chevauchement, y compris après zoom 2-3x sur les 3 cas les plus serrés
+(Batterie, Kit solaire, Système solaire combiné — visuellement proches à
+l'échelle miniature, confirmés à 26-31px d'écart réel une fois zoomés :
+**toujours vérifier au zoom, ne jamais se fier au jugement visuel à
+l'échelle vignette**). Ne touche pas le texte "Comprendre Mon Énergie" déjà
+présent en bas-droite (préexistant, autre coin, aucun risque de
+chevauchement).
+
+**Placement schémas SVG, haut-droite + arbitrage de taille** : demande
+initiale posée à l'opérateur (icône seule à la taille d'en-tête actuelle,
+38px — quasi gratuit en poids — vs logo complet, en-tête agrandi).
+**Réponse opérateur : "logo complet et on essaye d'être rigoureux en
+respectant notre objectif principal le seo."** Quatre tailles de logo
+testées en rendu réel (via `rsvg-convert`, palliatif à `cairosvg`
+indisponible dans ce sandbox, même limite déjà documentée ailleurs dans ce
+fichier) : en-tête 64/78/90/110px. **Constat décisif, par inspection
+visuelle directe des rendus** : à 78 et 90px, le logo est techniquement
+présent mais le wordmark "Comprendre Mon Énergie" reste illisible (tache
+verte) — aucun bénéfice de marque réel pour un coût de poids déjà engagé.
+Seul l'en-tête à **110px** (logo à 90px de hauteur) rend le wordmark
+réellement lisible. Décision : 110px, seule option où "logo complet"
+signifie réellement quelque chose visuellement, plutôt qu'une demi-mesure
+qui paie le coût sans le bénéfice.
+
+**Implémentation** (`pipeline/pipeline.py`) :
+- `SVG_HEADER_HAUTEUR = 110` / `SVG_HEADER_DELTA = 72` (delta par rapport
+  à l'ancien 38px) : ajouté à **toute** coordonnée Y de contenu dans les 5
+  générateurs (`generer_flowchart_svg`, `generer_technique_svg`,
+  `generer_comparatif_svg`, `generer_chiffres_svg`, `generer_checklist_svg`)
+  — aucun écart relatif entre éléments n'a été modifié (mêmes distances
+  entre cercles/colonnes/lignes qu'avant), uniquement un décalage vertical
+  du bloc entier pour compenser l'en-tête agrandi. Pour `generer_technique_svg()`,
+  décalage appliqué en un seul endroit (`positions = [(x, y+SVG_HEADER_DELTA)
+  for x, y in positions]`) plutôt que de réécrire chaque tuple.
+- `_svg_entete_premium()` réécrite : dessine le titre + trait d'accent
+  dans la nouvelle hauteur d'en-tête, PLUS le logo complet (nouvelle
+  fonction `_svg_logo_b64()`, cache + fail-safe, même discipline que
+  `_charger_logo_matplotlib()`) ancré à 14px du bord droit, centré
+  verticalement dans l'en-tête. Budget de largeur du titre réduit à
+  `largeur-200` (était `largeur-40`) — marge vérifiée >= 9px entre le bord
+  droit du texte au budget maximal et le bord gauche du logo, nécessaire
+  pour `generer_technique_svg()` (seul des 5 à passer un titre variable
+  ici).
+- `xmlns:xlink="http://www.w3.org/1999/xlink"` ajouté aux 5 balises
+  `<svg>` racine (nécessaire pour `<image xlink:href="data:...">`).
+- Logo encodé en base64 et embarqué directement dans le SVG — décodé et
+  composité par cairosvg dans le PNG final rasterisé (`upload_svg_wordpress()`,
+  inchangé), donc le surcoût de poids du base64 (+33% sur l'asset logo
+  seul) ne se retrouve PAS dans l'asset final servi, seul le poids du PNG
+  rasterisé compte.
+
+**Validation technique** : `python3 -m py_compile pipeline/pipeline.py` OK
+(seul le `SyntaxWarning` préexistant non lié). **Validation visuelle en
+conditions réelles** (appel direct de `p.generer_flowchart_svg()`,
+`p.generer_technique_svg()`, etc. — jamais un script dupliquant la
+logique à la main) sur les 5 types, dont les cas les plus denses : un
+titre long sur `technique` (cas déjà identifié comme sensible lors du
+chantier logo/titre du 11-12/11/2026), un `comparatif` à 3 items × 5
+critères (le plus dense), et les 2 nouveaux types (`chiffres`,
+`checklist`). **Zéro chevauchement sur l'ensemble des rendus.**
+
+**Rigueur SEO demandée par l'opérateur — mesure réelle du poids, avant
+toute décision de taille** : comparaison apples-to-apples (même contenu
+exact, un flowchart à 3 étapes) sans logo vs avec logo à chaque taille
+testée :
+
+| Variante | Poids PNG | Delta vs sans logo |
+|---|---|---|
+| Sans logo | 76 070 o | — |
+| Icône seule (en-tête 38px, inchangé) | 76 972 o | +1.2% |
+| Logo complet, en-tête 64px (illisible) | 77 885 o | +2.4% |
+| Logo complet, en-tête 78px (illisible) | 82 143 o | +8.0% |
+| Logo complet, en-tête 90px (illisible) | 85 078 o | +11.8% |
+| **Logo complet, en-tête 110px (lisible, retenu)** | **91 852 o** | **+20.7%** |
+
+Et pour la carte-titre (image à la une, 1200×630, rendu matplotlib) :
+**+7 286 octets (+12.1%)** avec logo vs sans (67 533 vs 60 247 o, même
+titre/sous-silo/couleurs).
+
+**Analyse de risque SEO/vitesse, demandée explicitement par l'opérateur
+avant tout commit** (*"est-ce que cela ne pose pas un problème seo,
+vitesse de chargement... si oui on garde le logo uniquement sur les
+images principales, et on laisse ce chantier ultérieurement"*) — vérifiée
+par lecture de code plutôt que supposée :
+- Les 5 schémas SVG internes (le delta le plus élevé en %, +20.7%) sont
+  déjà posés en `loading="lazy" decoding="async"` dans le code existant
+  (`nettoyer_et_generer_schemas()`, confirmé par lecture directe) et
+  insérés en milieu d'article après un H2 — **sous la ligne de flottaison,
+  jamais candidats au LCP** (Largest Contentful Paint, le métrique Core
+  Web Vitals qui compte pour le classement). Leur poids ne bloque rien au
+  chargement initial.
+- La carte-titre/image à la une (delta le plus faible en %, +12.1%, mais
+  c'est elle qui sert de miniature/`og:image` et qui est le plus souvent
+  l'élément LCP d'une page article, WordPress ne la lazy-loadant
+  généralement pas) est en réalité **la plus sensible des deux pour le
+  SEO réel**, malgré son surcoût plus petit en absolu.
+- Dans les deux cas, le delta (quelques Ko) reste dwarfed par le gain déjà
+  mesuré le 27/11/2026 (activation du cache serveur cPanel : -30 à -50%
+  de TTFB, un ordre de grandeur supérieur à ce chantier).
+- Limite honnête signalée à l'opérateur : les chiffres de poids des
+  schémas viennent de `rsvg-convert` (palliatif à `cairosvg`, indisponible
+  dans ce sandbox, limite déjà documentée) — le poids réel en prod peut
+  varier légèrement en absolu, mais la comparaison relative avec/sans logo
+  devrait tenir directionnellement.
+
+**Décision opérateur, après présentation de cette analyse** : committer
+les deux (carte-titre + 5 schémas) — aucun des deux deltas ne menace le
+LCP/Core Web Vitals au vu des chiffres mesurés.
+
+**Pas encore fait, à considérer si une rigueur supplémentaire est
+demandée un jour** : un test de recompression PNG sans perte (`PIL`,
+`optimize=True, compress_level=9`) sur les rendus `rsvg-convert` a montré
+un gain de 15-18% sur les schémas SVG (mais +2.9% sur la carte-titre
+matplotlib, qui compresse déjà bien par défaut) — non appliqué ici car
+basé sur le palliatif `rsvg-convert`, pas sur `cairosvg` (le vrai moteur
+de prod, dont le réglage de compression par défaut n'est pas vérifiable
+depuis ce sandbox) ; à envisager comme étape de post-traitement du PNG
+final si le poids redevenait un sujet.
+
+**Déploiement** : aucun fichier mu-plugin PHP, aucun déploiement cPanel
+nécessaire — modification pure de `pipeline/pipeline.py` + nouvel asset
+`pipeline/assets/logo/logo_icone.png` (306×341, logo complet). Prend effet
+automatiquement au prochain run de `publication-quotidienne.yml` (cron du
+03/12/2026) ou `generer_featured_images()`/tout script de maintenance
+appelant ces fonctions. **Pas encore validé en conditions réelles sur un
+vrai article publié** — à confirmer au prochain run que la carte-titre et
+les schémas SVG des nouveaux articles portent bien le logo, sans
+régression sur le reskin/badge Pro/2 nouveaux types du même jour.
