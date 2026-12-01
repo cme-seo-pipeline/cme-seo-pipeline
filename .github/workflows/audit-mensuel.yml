@@ -2,7 +2,15 @@ name: CME - Audit reglementaire articles (4x/mois)
 
 on:
   schedule:
-    - cron: '0 3 1,8,15,22 * *'
+    # Minute decalee a 7 (au lieu de 0) depuis le 01/12/2026 -- l'occurrence
+    # du 01/12 ne s'est jamais declenchee (aucun run, meme en file
+    # d'attente), le creneau "minute 0, 3h UTC pile, 1er du mois" etant un
+    # des plus demandes de toute la plateforme GitHub Actions (abandon
+    # silencieux documente par GitHub en cas de forte charge). Voir
+    # CLAUDE.md, section "Audit mensuel du 01/12/2026 -- declenchement cron
+    # absent". Purement une mitigation de probabilite, aucun changement de
+    # logique metier.
+    - cron: '7 3 1,8,15,22 * *'
   workflow_dispatch:
 
 jobs:
