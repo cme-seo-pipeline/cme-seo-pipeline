@@ -1,0 +1,17 @@
+# Execution du 2026-12-01T16:18:29Z
+# Script    : scripts-maintenance/retrofit_promesse_cta_articles.py
+# Arguments : --limite=5 --apply
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+Mode : ECRITURE REELLE (--apply)
+Limite : 5 premier(s) article(s) (canari)
+⚠️  Rappel : ce run n'a de sens que si register_post_meta('_cme_cta_promesse', ...) est deja deploye et actif en production cote cme-cta-progressifs.php (cPanel). Sans cela, WordPress repondra 200 OK mais n'ecrira rien -- aucune erreur visible ici ne le signalerait.
+1106 article(s) publie(s) trouve(s) dans historique_publications.
+  ❌ [1/5] post_id=14387 -- erreur generation LLM : 400 Client Error: Bad Request for url: https://api.anthropic.com/v1/messages
+  ❌ [2/5] post_id=14386 -- erreur generation LLM : 400 Client Error: Bad Request for url: https://api.anthropic.com/v1/messages
+  ❌ [3/5] post_id=14385 -- erreur generation LLM : 400 Client Error: Bad Request for url: https://api.anthropic.com/v1/messages
+  ❌ [4/5] post_id=14384 -- erreur generation LLM : 400 Client Error: Bad Request for url: https://api.anthropic.com/v1/messages
+  ❌ [5/5] post_id=14383 -- erreur generation LLM : 400 Client Error: Bad Request for url: https://api.anthropic.com/v1/messages
+
+Termine : 0 ok, 5 erreur(s) sur 5 article(s).
