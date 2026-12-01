@@ -381,23 +381,27 @@
  *    Court-circuite la validation si la valeur est vide, sans empecher la
  *    validation normale si une valeur EST saisie (ex. un SIRET renseigne est
  *    quand meme verifie : 9 chiffres (SIREN) ou 14 (SIRET)).
- *  - envoyerLead() prend desormais un 5e parametre (estPro) : paquet
- *    entreprise/statut_entreprise/siret (+ email conserve) au lieu de
- *    type_logement/statut_occupation/code_postal pour ces sous-silos.
- *  - LIMITE CONNUE, ASSUMEE A CE STADE (aucune action immediate requise) :
- *    les 10 sous-silos Pro n'ont encore AUCUN article publie au 01/12/2026
- *    (voir CLAUDE.md, "Sous-silos pro B2B") -- ce formulaire ne peut donc
- *    pas encore s'afficher en pratique. tracking-api/server.py construit la
- *    ligne BigQuery leads_convertis a forme FIXE (pas de passthrough) et ne
- *    connait pas encore entreprise/statut_entreprise/siret -- si ce
- *    formulaire recevait une soumission reelle AVANT que la chaine de
- *    donnees ne soit etendue (meme cascade a 3 etapes que le chantier du
- *    24/11/2026 : colonnes BigQuery -> route Cloud Run -> colonnes Google
- *    Sheets), ces 3 champs arriveraient au relais mais seraient
- *    silencieusement ignores (meme famille de piege que register_post_meta
- *    plus haut) -- prenom/telephone/email resteraient neanmoins captures
- *    normalement. A completer AVANT toute industrialisation reelle d'un
- *    sous-silo Pro au quota quotidien.
+ *  - REVU LE MEME JOUR (decision operateur explicite, avant tout
+ *    deploiement) : la premiere version envoyait entreprise/statut_entreprise/
+ *    siret comme NOUVELLES cles de payload, ce qui aurait exige une cascade a
+ *    3 etapes (colonne BigQuery -> route Cloud Run -> colonne Google Sheets,
+ *    meme famille que le chantier du 24/11/2026) avant toute industrialisation
+ *    reelle d'un sous-silo Pro. Operateur a tranche : "pas la peine d'ajouter
+ *    d'autres colonnes, on garde le meme ordre" -- les 3 champs Pro
+ *    REUTILISENT desormais directement les cles existantes du grand public
+ *    (type_logement/statut_occupation/code_postal), seuls label/type/options
+ *    changent dans PAGES_CONTACT_PRO. Consequence directe : AUCUNE cascade
+ *    BigQuery/Cloud Run/Sheets necessaire -- tracking-api/server.py,
+ *    leads_convertis et apps-scripts/cme-formulaire-article-leads.gs
+ *    fonctionnent sans la moindre modification, exactement comme pour le
+ *    grand public. L'operateur renommera lui-meme, a la main dans l'onglet
+ *    Sheets, les en-tetes des colonnes concernees en libelles a double sens
+ *    (ex. "Logement / Entreprise", "Occupant / Statut", "Code Postal /
+ *    SIRET") -- un simple renommage de cellule, aucun redeploiement de code
+ *    necessaire pour ca. envoyerLead() ne distingue plus Pro/grand public
+ *    dans la construction du payload (meme cles des deux cotes) ; le
+ *    parametre estPro est conserve pour le message "Merci" et le badge
+ *    uniquement.
  */
 if (!defined('ABSPATH')) {
     exit;
@@ -650,20 +654,30 @@ add_action('wp_footer', function () {
   // voir champDef.optionnel, validerChampContact -- une entreprise "en cours
   // de creation" n'en a pas encore) + e-mail professionnel a la place du
   // code postal.
+  //
+  // IMPORTANT (revu le 01/12/2026, decision operateur) : les `champ` ci-dessous
+  // REUTILISENT volontairement les memes cles que PAGES_CONTACT
+  // (type_logement/statut_occupation/code_postal), jamais entreprise/
+  // statut_entreprise/siret -- seuls label/type/options/icone different.
+  // Objectif : zero nouvelle colonne BigQuery/Sheets, zero redeploiement
+  // Cloud Run, le relais existant (tracking-api/server.py, leads_convertis,
+  // cme-formulaire-article-leads.gs) fonctionne sans aucune modification.
+  // L'operateur renomme lui-meme les en-tetes de colonnes Sheets concernees
+  // en libelles a double sens (ex. "Logement / Entreprise").
   var PAGES_CONTACT_PRO = [
     [
       { champ: 'prenom', icone: '👋', label: 'Vos nom et prénom ?', type: 'text', placeholder: 'Nom et prénom' },
       { champ: 'telephone', icone: '📱', label: 'Votre numéro de téléphone ?', type: 'tel', placeholder: '06 12 34 56 78' }
     ],
     [
-      { champ: 'entreprise', icone: '🏢', label: 'Nom de votre entreprise ?', type: 'text', placeholder: 'Nom de l’entreprise' },
-      { champ: 'statut_entreprise', icone: '📋', label: 'Votre entreprise est ?', type: 'choix', options: [
+      { champ: 'type_logement', icone: '🏢', label: 'Nom de votre entreprise ?', type: 'text', placeholder: 'Nom de l’entreprise' },
+      { champ: 'statut_occupation', icone: '📋', label: 'Votre entreprise est ?', type: 'choix', options: [
           { valeur: 'creee', texte: 'Déjà créée' },
           { valeur: 'creation', texte: 'En cours de création' }
         ] }
     ],
     [
-      { champ: 'siret', icone: '🔢', label: 'SIRET ou SIREN (si déjà attribué)', type: 'text', inputmode: 'numeric', placeholder: '123 456 789 00012', optionnel: true },
+      { champ: 'code_postal', icone: '🔢', label: 'SIRET ou SIREN (si déjà attribué)', type: 'text', inputmode: 'numeric', placeholder: '123 456 789 00012', optionnel: true },
       { champ: 'email', icone: '✉️', label: 'Votre e-mail professionnel ?', type: 'email', placeholder: 'vous@entreprise.fr' }
     ]
   ];
@@ -842,27 +856,20 @@ add_action('wp_footer', function () {
         source_page: window.location.href
       };
       if (!estAppel) {
-        if (estPro) {
-          // Champs Pro (01/12/2026, voir PAGES_CONTACT_PRO/docblock) --
-          // entreprise/statut_entreprise/siret a la place de
-          // type_logement/statut_occupation/code_postal. LIMITE CONNUE
-          // (voir docblock) : tracking-api/server.py ne connait pas encore
-          // ces 3 cles a ce stade -- silencieusement ignorees cote BigQuery
-          // tant que la cascade (BigQuery/Cloud Run/Sheets) n'est pas faite,
-          // sans impact sur prenom/telephone/email.
-          payload.entreprise = valeurs.entreprise || '';
-          payload.statut_entreprise = valeurs.statut_entreprise || '';
-          payload.siret = valeurs.siret || '';
-          payload.email = valeurs.email || '';
-        } else {
-          // Champs grand public (24/11/2026, voir PAGES_CONTACT/docblock) --
-          // variante 'contact' uniquement. La variante 'appel' garde un
-          // payload strictement identique a avant ce chantier.
-          payload.type_logement = valeurs.type_logement || '';
-          payload.statut_occupation = valeurs.statut_occupation || '';
-          payload.code_postal = valeurs.code_postal || '';
-          payload.email = valeurs.email || '';
-        }
+        // Champs 'contact' (24/11/2026, voir PAGES_CONTACT/docblock) --
+        // memes cles pour le grand public ET pour les sous-silos Pro depuis
+        // le 01/12/2026 (decision operateur : reutiliser les colonnes
+        // existantes plutot que d'en ajouter -- voir PAGES_CONTACT_PRO/
+        // docblock) : type_logement porte le nom d'entreprise,
+        // statut_occupation le statut de creation, code_postal le SIRET/SIREN
+        // en contexte Pro -- le payload ne distingue plus les deux variantes.
+        // La variante 'appel' garde un payload strictement identique a avant
+        // ce chantier (estPro n'intervient plus ici, conserve seulement pour
+        // le message "Merci"/badge ailleurs dans ce fichier).
+        payload.type_logement = valeurs.type_logement || '';
+        payload.statut_occupation = valeurs.statut_occupation || '';
+        payload.code_postal = valeurs.code_postal || '';
+        payload.email = valeurs.email || '';
       }
       var body = JSON.stringify(payload);
       if (navigator.sendBeacon) {
@@ -1084,12 +1091,22 @@ add_action('wp_footer', function () {
             if (champDef.type === 'choix') { return valeur ? '' : 'Merci de faire un choix.'; }
             if (champDef.champ === 'prenom') { return valeur.length >= 2 ? '' : 'Entrez vos nom et prénom.'; }
             if (champDef.champ === 'telephone') { return valeur.replace(/\D/g, '').length >= 8 ? '' : 'Numéro invalide.'; }
-            if (champDef.champ === 'code_postal') { return valeur.replace(/\D/g, '').length === 5 ? '' : 'Code postal invalide.'; }
             if (champDef.champ === 'email') { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valeur) ? '' : 'E-mail invalide.'; }
-            if (champDef.champ === 'entreprise') { return valeur.length >= 2 ? '' : 'Entrez le nom de l’entreprise.'; }
-            if (champDef.champ === 'siret') {
-              var chiffresSiret = valeur.replace(/\D/g, '');
-              return (chiffresSiret.length === 9 || chiffresSiret.length === 14) ? '' : 'SIRET (14 chiffres) ou SIREN (9 chiffres) invalide.';
+            // Cles reutilisees entre grand public et Pro (01/12/2026, voir
+            // PAGES_CONTACT_PRO/docblock) -- la regle de validation depend du
+            // CONTEXTE (estSousSiloPro, ferme ici), pas uniquement du nom de
+            // la cle, puisque la meme cle porte un sens different selon la
+            // variante.
+            if (champDef.champ === 'type_logement' && champDef.type === 'text') {
+              // Reutilise comme "nom de l'entreprise" en contexte Pro.
+              return valeur.length >= 2 ? '' : 'Entrez le nom de l’entreprise.';
+            }
+            if (champDef.champ === 'code_postal') {
+              if (estSousSiloPro) {
+                var chiffresSiret = valeur.replace(/\D/g, '');
+                return (chiffresSiret.length === 9 || chiffresSiret.length === 14) ? '' : 'SIRET (14 chiffres) ou SIREN (9 chiffres) invalide.';
+              }
+              return valeur.replace(/\D/g, '').length === 5 ? '' : 'Code postal invalide.';
             }
             return '';
           }
