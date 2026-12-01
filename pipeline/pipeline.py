@@ -442,6 +442,23 @@ def selectionner_silos_a_traiter(client_bq, config):
     CLAUDE.md, section "Pause de la publication quotidienne depuis le
     23/11/2026") -- ce changement de quota ne prend donc effet qu'au
     moment ou le cron sera reactive, pas de run automatique immediat.
+
+    6 sous-silos PRO (B2B) ajoutes le 01/12/2026, meme soir (premier palier
+    d'industrialisation des 10 sous-silos Pro crees le 01/12 au matin, voir
+    CLAUDE.md "Sous-silos pro B2B" + section du 01/12 sur l'industrialisation) :
+    Contrat/Compteur/Fournisseur Gaz Pro + les 3 equivalents Electricite --
+    choix operateur explicite parmi les 10 (question posee : Facture Pro et
+    les 2 cas de niche, Marche de Gros Gaz / Multi-sites Electricite, laisses
+    hors quota a ce stade). 1/jour chacun, aucun angle force -- nouveau
+    garde-fou dedie `consigne_cible_professionnelle()` (prompt
+    generer_brief_silo/rediger_article) pour s'assurer que le ton reste B2B
+    malgre l'absence d'angle force, meme philosophie que
+    `consigne_disambiguation_compteur()`. Total : 22 -> 28 articles/jour sur
+    28 sous-silos (Gaz 7->10, Electricite 6->9, Aide Energetique et Solaire
+    inchanges). Run quotidien deja reactive (voir CLAUDE.md) -- ce changement
+    prend donc effet au prochain cron (mercredi 03/12/2026), et un
+    declenchement manuel est prevu le jour meme (01/12) pour publier les 6
+    sous-silos Pro sans attendre.
     """
     QUOTAS_SOUS_SILO = [
         ("1. Gaz", "Bouteilles", 1),
@@ -466,6 +483,24 @@ def selectionner_silos_a_traiter(client_bq, config):
         ("4. Solaire", "Batterie panneaux solaires", 1),
         ("4. Solaire", "Système solaire combiné", 1),
         ("4. Solaire", "Chauffe-eau solaire", 1),
+        # 6 sous-silos PRO (B2B) ajoutes le 01/12/2026, premier palier
+        # d'industrialisation sur les 10 crees le meme jour (voir CLAUDE.md,
+        # "Sous-silos pro B2B" + section du 01/12 sur l'industrialisation) --
+        # decision operateur explicite, apres question sur lesquels parmi
+        # les 10 : Contrat/Compteur/Fournisseur (intentions "pret a changer
+        # de fournisseur/contrat") de chaque silo, PAS Facture Pro ni les 2
+        # cas de niche (Marche de Gros Gaz, Multi-sites Electricite) a ce
+        # stade. 1/jour chacun, aucun angle force (meme traitement que le
+        # reste de Gaz/Electricite) -- voir en revanche
+        # consigne_cible_professionnelle() plus haut, nouveau garde-fou
+        # dedie pour s'assurer que le ton reste B2B malgre l'absence
+        # d'angle force. Total quotidien : 22 -> 28 articles/jour.
+        ("1. Gaz", "Contrat Gaz Pro", 1),
+        ("1. Gaz", "Compteur Gaz Pro", 1),
+        ("1. Gaz", "Fournisseur Gaz Pro", 1),
+        ("5. Électricité", "Contrat Électricité Pro", 1),
+        ("5. Électricité", "Compteur Électricité Pro", 1),
+        ("5. Électricité", "Fournisseur Électricité Pro", 1),
     ]
     total_vise = sum(q for _, _, q in QUOTAS_SOUS_SILO)
     print(f"📅 Run par sous-silo cible → {total_vise} articles vises sur {len(QUOTAS_SOUS_SILO)} sous-silos")
@@ -635,6 +670,40 @@ def consigne_disambiguation_compteur(sous_silo):
         "par Enedis). N'écris JAMAIS le mot \"Gazpar\" dans cet article -- "
         "Gazpar est le compteur GAZ communicant de GRDF, sans aucun rapport "
         "avec l'électricité."
+    )
+
+
+def consigne_cible_professionnelle(sous_silo):
+    """Ajoutee le 01/12/2026, au moment d'integrer les 6 premiers sous-silos
+    Pro (B2B) au quota quotidien (voir CLAUDE.md, "Sous-silos pro B2B" et la
+    section du 01/12 sur leur industrialisation). Risque anticipe par
+    analogie avec un echec deja connu de ce projet : ANGLE_TRANSACTIONNEL_GENERIQUE
+    avait ete cree le 27/10/2026 precisement parce que le nom du sous-silo
+    seul (ex. "Aide pompe à chaleur") ne suffisait pas a faire produire au
+    modele un contenu transactionnel sans consigne explicite -- rien ne
+    garantit qu'un sous-silo dont le nom se termine par "Pro" (ex. "Contrat
+    Gaz Pro") produise de lui-meme un ton professionnel/B2B plutot qu'un
+    contenu residentiel generique par defaut.
+
+    Injecte une consigne explicite dans les DEUX appels LLM
+    (generer_brief_silo, rediger_article) quand le sous-silo (suffixe
+    anti-collision retire, meme precaution que
+    consigne_disambiguation_compteur) se termine par "pro" (insensible a la
+    casse/accents) -- chaine vide sinon, comportement inchange pour tous les
+    sous-silos grand public existants."""
+    nom = _sans_accents(re.sub(r' \(\d+\)$', '', str(sous_silo)).strip().lower())
+    if not nom.endswith(' pro'):
+        return ""
+    return (
+        "\n\n⚠️ CIBLE PROFESSIONNELLE (B2B) OBLIGATOIRE : cet article "
+        "s'adresse à des entreprises/professionnels (TPE/PME, commerçants, "
+        "artisans, copropriétés professionnelles), PAS à des particuliers. "
+        "Adopte un ton et un contenu adaptés : volumes de consommation "
+        "professionnels, options tarifaires dédiées aux pros (tarifs non "
+        "réglementés, contrats multi-sites), numéro SIRET/SIREN quand "
+        "pertinent, démarches de changement de fournisseur côté entreprise. "
+        "N'écris JAMAIS un contenu pensé pour un particulier/une résidence "
+        "familiale."
     )
 
 
@@ -1214,6 +1283,7 @@ def generer_brief_silo(contexte, config, titres_existants=None, mot_cle_force=No
         contrainte_force_str = "\n".join(lignes_force) + "\n"
 
     consigne_compteur_str = consigne_disambiguation_compteur(sous_silo)
+    consigne_pro_str = consigne_cible_professionnelle(sous_silo)
 
     prompt = f"""Tu es un expert SEO éditorial senior spécialisé dans l'énergie en France.
 ⚠️ CONTRAINTE ABSOLUE : brief EXCLUSIVEMENT sur :
@@ -1224,6 +1294,7 @@ STRUCTURE URL : /{slug_silo}/{slug_sous_silo}/[slug-article]/
 {titres_str}
 {contrainte_force_str}
 {consigne_compteur_str}
+{consigne_pro_str}
 
 Génère un brief en JSON STRICT :
 {{
@@ -4153,6 +4224,7 @@ def rediger_article(brief, config, articles_silo=None, client_bq=None):
             donnees_officielles_str = f"\nDONNÉES OFFICIELLES ACTUELLES (source : CRE/ANAH, vérifiées — utilise IMPÉRATIVEMENT ces valeurs exactes dans au moins un exemple chiffré concret) :\n{donnees}\n"
 
     consigne_compteur_str = consigne_disambiguation_compteur(brief.get('sous_silo', ''))
+    consigne_pro_str = consigne_cible_professionnelle(brief.get('sous_silo', ''))
 
     prompt = f"""Tu es un rédacteur SEO expert et conseiller commercial, spécialisé exclusivement dans 3 secteurs : l'électricité, le gaz et les aides à la rénovation énergétique en France.
 Rédige un article complet basé sur ce brief :
@@ -4179,6 +4251,7 @@ FAQ :
 {maillage_str}
 {donnees_officielles_str}
 {consigne_compteur_str}
+{consigne_pro_str}
 
 RÈGLES :
 1. HTML propre : h1, h2, h3, p, ul, li, strong, a, table, thead, tbody, tr, th, td

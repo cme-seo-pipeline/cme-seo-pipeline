@@ -5273,3 +5273,96 @@ retrofit des 1106 articles historiques terminé sans erreur. Prochaine
 étape, décidée par l'opérateur : déclencher manuellement
 `publication-quotidienne.yml` en fin de session pour confirmer le
 fonctionnement intégral de bout en bout (crédit, cron, CTA, promesse).
+
+## Reformulation empathique des 6 questions du mini-formulaire contact (01/12/2026)
+
+Demande opérateur, après déploiement confirmé du reskin/Niveau 2 : les 6
+questions de `PAGES_CONTACT` (variante grand public, mini-formulaire
+"contact", 3 écrans) reformulées du point de vue du bénéfice pour le
+visiteur plutôt que comme une simple demande de donnée brute — ex. "Votre
+nom et prénom ?" → "Comment devons-nous vous appeler ?", "Votre numéro de
+téléphone ?" → "Sur quel numéro vous rappeler ?", et de même pour
+logement/occupation/code postal/email. Périmètre volontairement limité à
+ces 6 champs (demande opérateur explicite) — `ETAPES_APPEL` (variante
+"avant d'appeler", 2 champs) et `PAGES_CONTACT_PRO` (variante B2B, dont
+l'écran 1 réutilise à l'identique les labels prénom/téléphone d'origine,
+« Écran 1 INCHANGÉ ») non touchés. Validé (`php -l` + extraction du bloc JS
++ `node --check`), commit `cc41528`, déployé en cPanel et confirmé
+fonctionnel par l'opérateur le jour même (clone frais + vérification du
+marqueur avant `cloudshell download`, même procédure que d'habitude).
+
+## Industrialisation des sous-silos Pro — premier palier (01/12/2026, soir)
+
+Suite directe de l'étude stratégique du même jour (volume de leads
+actuel, seuils de partenariat, impact SEO/autorité, rentabilisation —
+aucune source publique précise sur les seuils de volume pour un
+partenariat B2B énergie, cf. recherche web du jour) : décision opérateur
+de ne pas attendre, d'intégrer tout de suite une partie des 10 sous-silos
+Pro créés le matin même (voir section "Sous-silos pro B2B" plus haut) au
+quota quotidien, pour commencer à mesurer en conditions réelles plutôt que
+de rester en hypothèses.
+
+**Lesquels, parmi les 10 ?** Question posée explicitement à l'opérateur
+(coût d'un mauvais choix non négligeable — le run manuel du soir même
+allait réellement publier dessus) plutôt que de deviner : **réponse —
+Contrat + Compteur + Fournisseur, sur Gaz ET Électricité** (6 sous-silos),
+intentions jugées les plus proches d'une recherche "prêt à changer de
+fournisseur/contrat" côté entreprise. Facture Gaz/Électricité Pro et les 2
+cas de niche (Marché de Gros Gaz, Multi-sites Électricité) restent hors
+quota à ce stade — candidats naturels d'une extension future une fois ce
+premier palier mesuré.
+
+**Appliqué** (`pipeline/pipeline.py`, `QUOTAS_SOUS_SILO`) : 6 nouvelles
+lignes à 1/jour chacune — `Contrat Gaz Pro`, `Compteur Gaz Pro`,
+`Fournisseur Gaz Pro`, `Contrat Électricité Pro`, `Compteur Électricité
+Pro`, `Fournisseur Électricité Pro`. Total quotidien **22 → 28
+articles/jour** (Gaz 7→10, Électricité 6→9, Aide Énergétique et Solaire
+inchangés). Noms repris à l'identique de ceux créés par
+`scripts-maintenance/creer_sous_silos_pro.py` le matin même (id 71/73/74
+pour Gaz, 76/78/79 pour Électricité) — `to_slug()` les résout normalement
+(aucun cas particulier requis, comme pour tous les autres sous-silos à
+accents/apostrophes de ce fichier).
+
+**Nouveau garde-fou ajouté par anticipation, pas demandé explicitement
+mais directement motivé par un échec déjà documenté de ce projet** : le nom
+du sous-silo seul (ex. `"Contrat Gaz Pro"`) ne garantit pas que le modèle
+produise un contenu réellement B2B plutôt qu'un contenu résidentiel
+générique par défaut — exactement le même risque qui avait motivé la
+création d'`ANGLE_TRANSACTIONNEL_GENERIQUE` le 27/10/2026 (le nom
+`"Aide pompe à chaleur"` seul ne suffisait pas à produire un angle
+transactionnel sans consigne explicite). Nouvelle fonction
+`consigne_cible_professionnelle(sous_silo)` (juste après
+`consigne_disambiguation_compteur()`, même philosophie et même précaution
+anti-suffixe `' (N)'`) : si le sous-silo (normalisé) se termine par "pro",
+injecte une consigne obligatoire — cible entreprises/TPE-PME, ton et
+contenu adaptés (volumes pro, tarifs non réglementés, contrats
+multi-sites, SIRET/SIREN), jamais un contenu pensé pour un particulier.
+Injectée aux deux mêmes sites que la consigne compteur
+(`generer_brief_silo()`, `rediger_article()`) — chaîne vide et
+comportement inchangé pour tout sous-silo grand public existant.
+
+**Testé** : logique de `consigne_cible_professionnelle()` isolée (sans
+dépendance réseau) sur 9 cas — les 6 sous-silos Pro (avec et sans suffixe
+anti-collision) déclenchent la consigne, les sous-silos grand public
+existants et les 2 cas de niche Pro non intégrés (`Marché de Gros Gaz`,
+`Multi-sites Électricité`, dont le nom ne se termine pas par "Pro") ne la
+déclenchent pas. `python3 -m py_compile pipeline/pipeline.py` OK (seul le
+`SyntaxWarning` préexistant non lié) + vérification programmatique que le
+total est bien 28 sur 28 sous-silos, répartition Gaz=10/Électricité=9/Aide
+Énergétique=4/Solaire=5.
+
+**Séquence de mise en route, décidée par l'opérateur** : intégration ce
+soir (01/12), déclenchement manuel de `publication-quotidienne.yml` le
+jour même pour publier les 6 sous-silos Pro sans attendre le prochain
+cron, puis reprise automatique dès le lendemain (cron déjà réactivé,
+5j/7, prochain tir mercredi 03/12/2026 3h UTC). **Pas encore déclenché au
+moment de ce commit** — à faire dans la foulée.
+
+**Suite prévue, dans l'ordre demandé par l'opérateur** (même session) :
+images principales distinctives pour les sous-silos Pro (`generer_carte_titre()`),
+puis prototype d'un design unifié "minimaliste premium" pour les schémas
+SVG internes (technique/flowchart/comparatif) — même démarche que le
+canvas Design validé pour le mini-formulaire (3 pistes → choix opérateur
+→ mockups → validation avant implémentation) — à valider avant mise en
+prod, objectif : unifier l'identité visuelle de la plateforme (cohérent
+avec `COULEUR_PAR_PREFIXE` déjà introduit côté CTA le 01/12).
