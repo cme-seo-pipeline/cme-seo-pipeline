@@ -5676,3 +5676,52 @@ appelant ces fonctions. **Pas encore validé en conditions réelles sur un
 vrai article publié** — à confirmer au prochain run que la carte-titre et
 les schémas SVG des nouveaux articles portent bien le logo, sans
 régression sur le reskin/badge Pro/2 nouveaux types du même jour.
+
+## Reformulation empathique étendue aux sous-silos Pro — gap trouvé sur un article réel (02/12/2026)
+
+Suite directe du chantier "Reformulation empathique des 6 questions du
+mini-formulaire contact" du 01/12/2026 (commit `cc41528`), qui avait
+explicitement exclu `PAGES_CONTACT_PRO` de son périmètre ("Écran 1
+INCHANGÉ", demande opérateur limitée aux 6 questions grand public).
+L'opérateur a repéré l'écart en vérifiant un article Pro réel publié
+("Quel contrat électricité convient vraiment à votre entreprise ?") :
+screenshot montrant l'écran 1 du formulaire B2B toujours en phrasé brut
+("Vos nom et prénom ?", "Votre numéro de téléphone ?").
+
+**Vérifié avant tout correctif** (demande explicite opérateur,
+"vérifier de ton côté avant qu'on décide sur le correctif") : lecture
+complète des deux tables (`PAGES_CONTACT` lignes 634-653,
+`PAGES_CONTACT_PRO` lignes 673-689). Le gap touchait en réalité les
+**3 écrans entiers de `PAGES_CONTACT_PRO`**, pas seulement l'écran 1 —
+aucun des 6 champs B2B n'avait reçu la reformulation "point de vue du
+bénéfice pour le visiteur" appliquée au grand public le 01/12/2026 :
+"Nom de votre entreprise ?", "Votre entreprise est ?", "SIRET ou SIREN
+(si déjà attribué)", "Votre e-mail professionnel ?" — tous en demande de
+donnée brute.
+
+**Corrigé** (même session, sur confirmation opérateur) — les 6 labels de
+`PAGES_CONTACT_PRO` reformulés, même ton bénéfice que `PAGES_CONTACT`
+mais adapté au contexte B2B :
+
+| Champ | Avant | Après |
+|---|---|---|
+| prenom | "Vos nom et prénom ?" | "Comment devons-nous vous appeler ?" (identique au grand public) |
+| telephone | "Votre numéro de téléphone ?" | "Sur quel numéro vous rappeler ?" (identique au grand public) |
+| type_logement (nom entreprise) | "Nom de votre entreprise ?" | "Pour quelle entreprise agissez-vous ?" |
+| statut_occupation (créée/en création) | "Votre entreprise est ?" | "Votre entreprise est-elle déjà créée ou en cours de création ?" |
+| code_postal (SIRET/SIREN, optionnel) | "SIRET ou SIREN (si déjà attribué)" | "Avez-vous déjà un SIRET ou SIREN ?" (placeholder précise "facultatif") |
+| email | "Votre e-mail professionnel ?" | "À quelle adresse professionnelle pouvons-nous vous écrire ?" |
+
+Aucun changement de `champ`/`type`/`options`/`optionnel` — uniquement les
+`label` (+ un `placeholder` précisé sur le champ SIRET/SIREN pour garder
+visible le caractère facultatif, déjà porté par `optionnel: true` côté
+validation). Zéro impact sur `validerChampContact()`/`envoyerLead()`
+(qui ne lisent jamais le texte du label) ni sur la chaîne de données
+BigQuery/Sheets déjà en place (clés réutilisées inchangées, décision du
+01/12/2026).
+
+**Validation** : `php -l` + extraction du bloc JS et `node --check`, les
+deux OK. **Pas encore déployé en cPanel** — même contrainte habituelle
+pour ce fichier (`cloudshell download`, `.bak` horodaté, upload dans
+`/wp-content/mu-plugins/`, purge des 2 caches LiteSpeed, vérifier avec
+`?t=$RANDOM` sur l'article Pro qui a révélé l'écart).

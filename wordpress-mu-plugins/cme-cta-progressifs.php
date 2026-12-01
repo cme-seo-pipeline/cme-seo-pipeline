@@ -655,11 +655,20 @@ add_action('wp_footer', function () {
   // Variante 'contact', sous-silos PRO (B2B, 01/12/2026, voir docblock) --
   // MEME profondeur que le grand public (3 ecrans / 6 champs, decision
   // operateur explicite), contenu adapte a une cible professionnelle. Ecran
-  // 1 INCHANGE (nom/prenom + telephone). Ecran 2 : identite de l'entreprise
-  // a la place de logement/occupation. Ecran 3 : SIRET/SIREN (OPTIONNEL --
-  // voir champDef.optionnel, validerChampContact -- une entreprise "en cours
-  // de creation" n'en a pas encore) + e-mail professionnel a la place du
-  // code postal.
+  // 2 : identite de l'entreprise a la place de logement/occupation. Ecran 3 :
+  // SIRET/SIREN (OPTIONNEL -- voir champDef.optionnel, validerChampContact --
+  // une entreprise "en cours de creation" n'en a pas encore) + e-mail
+  // professionnel a la place du code postal.
+  //
+  // Libelles reformules avec empathie (02/12/2026, demande operateur, meme
+  // principe que PAGES_CONTACT le 01/12/2026 -- "on change pour cela" en
+  // reponse a l'ecart signale sur un article Pro reel) : initialement exclue
+  // du chantier du 01/12/2026 (voir git log, "Ecran 1 INCHANGE"), puis
+  // operateur a signale sur un vrai article Pro que les 3 ecrans posaient
+  // encore la question comme une simple demande de donnee ("Nom de votre
+  // entreprise ?", "Votre e-mail professionnel ?") -- corrige aux 6 champs,
+  // meme point de vue "benefice pour le visiteur" que le grand public,
+  // adapte au ton B2B.
   //
   // IMPORTANT (revu le 01/12/2026, decision operateur) : les `champ` ci-dessous
   // REUTILISENT volontairement les memes cles que PAGES_CONTACT
@@ -672,19 +681,19 @@ add_action('wp_footer', function () {
   // en libelles a double sens (ex. "Logement / Entreprise").
   var PAGES_CONTACT_PRO = [
     [
-      { champ: 'prenom', icone: '👋', label: 'Vos nom et prénom ?', type: 'text', placeholder: 'Nom et prénom' },
-      { champ: 'telephone', icone: '📱', label: 'Votre numéro de téléphone ?', type: 'tel', placeholder: '06 12 34 56 78' }
+      { champ: 'prenom', icone: '👋', label: 'Comment devons-nous vous appeler ?', type: 'text', placeholder: 'Nom et prénom' },
+      { champ: 'telephone', icone: '📱', label: 'Sur quel numéro vous rappeler ?', type: 'tel', placeholder: '06 12 34 56 78' }
     ],
     [
-      { champ: 'type_logement', icone: '🏢', label: 'Nom de votre entreprise ?', type: 'text', placeholder: 'Nom de l’entreprise' },
-      { champ: 'statut_occupation', icone: '📋', label: 'Votre entreprise est ?', type: 'choix', options: [
+      { champ: 'type_logement', icone: '🏢', label: 'Pour quelle entreprise agissez-vous ?', type: 'text', placeholder: 'Nom de l’entreprise' },
+      { champ: 'statut_occupation', icone: '📋', label: 'Votre entreprise est-elle déjà créée ou en cours de création ?', type: 'choix', options: [
           { valeur: 'creee', texte: 'Déjà créée' },
           { valeur: 'creation', texte: 'En cours de création' }
         ] }
     ],
     [
-      { champ: 'code_postal', icone: '🔢', label: 'SIRET ou SIREN (si déjà attribué)', type: 'text', inputmode: 'numeric', placeholder: '123 456 789 00012', optionnel: true },
-      { champ: 'email', icone: '✉️', label: 'Votre e-mail professionnel ?', type: 'email', placeholder: 'vous@entreprise.fr' }
+      { champ: 'code_postal', icone: '🔢', label: 'Avez-vous déjà un SIRET ou SIREN ?', type: 'text', inputmode: 'numeric', placeholder: '123 456 789 00012 (facultatif)', optionnel: true },
+      { champ: 'email', icone: '✉️', label: 'À quelle adresse professionnelle pouvons-nous vous écrire ?', type: 'email', placeholder: 'vous@entreprise.fr' }
     ]
   ];
   // Lien vers la vraie page legale du site, meme URL et meme esprit de formule
