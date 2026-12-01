@@ -5125,3 +5125,77 @@ Pro ne peut littéralement pas s'afficher avant l'industrialisation d'au
 moins un sous-silo Pro) — à vérifier visuellement (`?t=$RANDOM`,
 `?cta60=1`) dès que le premier article Pro sera publié, et à compléter la
 cascade de données ci-dessus avant cette première publication.
+
+## Retrofit promesse CTA (Niveau 2) — échec total, root cause : crédit Anthropic épuisé (01/12/2026)
+
+Suite directe du chantier reskin/Niveau 2 du 01/12/2026 (section précédente).
+L'opérateur a correctement suivi la séquence de déploiement documentée
+(PHP déployé en cPanel en premier, `register_post_meta('_cme_cta_promesse',
+...)` confirmé actif en prod via le curl de vérification — `True`, clé
+présente dans la réponse REST), puis lancé le script rétroactif : canari
+`--limite=5 --apply` (run `46689479452`) puis `--apply` sans limite (run
+`46689748792`). Les deux runs se sont terminés `success` côté GitHub
+Actions (36s et 1m53s respectivement) — mais **`success` ne voulait dire
+que "le script s'est terminé sans crasher", pas "le travail a réussi"** :
+lecture des logs committés (`20261201-161829-...log` et
+`20261201-161950-...log`) confirme **0 ok, 5 erreur(s) sur 5** (canari) et
+**0 ok, 1106 erreur(s) sur 1106** (run complet) — échec intégral, 100%,
+aucun article (ni ancien ni récent) n'a reçu de promesse personnalisée.
+C'est pour ça que l'opérateur, en vérifiant le site, voyait encore des
+messages CTA "standard" partout : le troisième niveau de repli
+(`texteArticle || texteSousSilo || offre.texte`) ne pouvait jamais
+atteindre le premier niveau (Niveau 2), puisque `_cme_cta_promesse` n'a
+jamais été écrite nulle part — **ce n'est pas un problème de cache, de
+déploiement, ni un run encore en cours : zéro article a été traité avec
+succès**.
+
+**Root cause confirmée par reproduction directe** (lecture seule,
+`scripts-maintenance/diagnostiquer_400_retrofit_promesse_0112.py`, pont
+GitHub Actions, aucune écriture) : chaque appel à l'API Anthropic
+(`generer_promesse()`, `retrofit_promesse_cta_articles.py`) échouait en
+`400 invalid_request_error`, et `raise_for_status()` masquait le corps
+réel de la réponse dans le log original — le diagnostic l'affiche
+explicitement :
+```json
+{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}}
+```
+Reproduit à l'identique sur un prompt minimal fixe ET sur le prompt réel
+du premier article ayant échoué (post_id=14387) — confirme qu'il ne s'agit
+ni du modèle (`claude-haiku-4-5-20251001`, valide, déjà utilisé ailleurs
+avec succès), ni du contenu du prompt, ni de la clé elle-même (401 aurait
+signalé une clé invalide, pas un 400) — **uniquement le solde de crédit du
+compte Anthropic, tombé à zéro**. Aucune correction de code nécessaire.
+
+**Fenêtre de bascule approximative** : `audit-mensuel.yml` (qui appelle
+aussi l'API Anthropic, ~441+ appels Haiku habituellement) a tourné avec
+succès le même jour à 12:12:55 UTC (`workflow_dispatch`, run
+`46643905275`, 17m23s, conclusion `success`) — donc le crédit n'était pas
+encore épuisé à ce moment-là. Le premier 400 confirmé est survenu au
+canari du retrofit à 16:18:29 UTC — la bascule a donc eu lieu quelque part
+entre ces deux horodatages, le même jour, très probablement consommée par
+la tentative du run complet lui-même ou par un cumul des deux chantiers du
+jour.
+
+**Action requise, opérateur uniquement** (aucun accès facturation
+Anthropic depuis ce sandbox) : recharger le crédit sur
+console.anthropic.com → Plans & Billing. **Aucune autre action corrective
+nécessaire après ça** — `retrofit_promesse_cta_articles.py --apply` (sans
+`--limite`, exactement la même commande) peut être relancé tel quel une
+fois le crédit rechargé : comme 0 article a été écrit avec succès (pas de
+progression partielle à protéger), un run complet repart proprement de
+zéro, aucun gaspillage de tokens sur des articles déjà traités (le script
+n'a de toute façon pas de filtre "déjà fait", voir sa docstring).
+
+**Implication à garder en tête** : tant que le crédit Anthropic reste à
+zéro, **tout appel API de ce projet échoue de la même façon** — pas
+seulement ce retrofit. `publication-quotidienne.yml` reste par ailleurs en
+pause depuis le 23/11/2026 (section plus haut), donc aucun impact immédiat
+sur la génération d'articles neufs tant qu'il n'est pas relancé ; mais
+`audit-mensuel.yml` (prochaine date fixe : 08/12/2026) et tout futur
+`workflow_dispatch` manuel impliquant l'API Anthropic échoueraient
+pareillement si le solde n'est pas rechargé avant. Vérifier le solde côté
+console.anthropic.com avant de relancer quoi que ce soit d'impliquant
+Haiku/Claude.
+
+**Pas encore fait** : relance du retrofit après rechargement du crédit —
+en attente de confirmation opérateur que le crédit a été rechargé.
