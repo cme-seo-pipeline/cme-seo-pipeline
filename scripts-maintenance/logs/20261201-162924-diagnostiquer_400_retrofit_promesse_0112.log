@@ -1,0 +1,22 @@
+# Execution du 2026-12-01T16:29:24Z
+# Script    : scripts-maintenance/diagnostiquer_400_retrofit_promesse_0112.py
+# Arguments : 
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+CONFIG['MODEL'] = 'claude-haiku-4-5-20251001'
+Cle API presente : True (longueur=108)
+
+=== Cas 1 : prompt minimal fixe ===
+Corps envoye : {"model": "claude-haiku-4-5-20251001", "max_tokens": 50, "messages": [{"role": "user", "content": "Reponds uniquement par le mot OK."}]}
+HTTP 400
+Reponse brute : {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."},"request_id":"req_011ChbKg2BKV7N8UtFfbZBY3"}
+
+Article reel recupere : post_id=14387 titre='Heures creuses électricité : calculer votre économie réelle' mot_cle='simulateur heures creuses électricité calcul économies personnalisées consommation décalée' silo='5. Électricité' sous_silo='Facture Électricité'
+
+=== Cas 2 : corps exact du script reel (post_id=14387) ===
+Corps envoye : {"model": "claude-haiku-4-5-20251001", "max_tokens": 150, "messages": [{"role": "user", "content": "Tu rediges une accroche courte pour le mini-formulaire de contact inline d'un article deja publie sur un site energie francais (comprendre-mon-energie.fr).\n\nArticle :\n- Titre : Heures creuses électricité : calculer votre économie réelle\n- Mot-cle principal : simulateur heures creuses électricité calcul économies personnalisées consommation décalée\n- Silo / sous-silo : 5. Électricité / Facture
+HTTP 400
+Reponse brute : {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."},"request_id":"req_011ChbKg9UcfHdMAjnBNM2si"}
+
+Diagnostic termine.
