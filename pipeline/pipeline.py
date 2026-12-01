@@ -119,13 +119,21 @@ MAPPING_CATEGORIES_WP = {
 }
 
 COULEURS_SILO = {
-    'gaz': '#FF6D00',
-    'rénovation': '#34A853',
-    'renovation': '#34A853',
-    'aide': '#9C27B0',
-    'solaire': '#FBBC04',
-    'electricite': '#1A73E8',
-    'électricité': '#1A73E8',
+    # Alignees le 01/12/2026 (voir CLAUDE.md, chantier "reskin brand des
+    # schemas SVG") sur COULEUR_PAR_PREFIXE deja utilisee cote
+    # wordpress-mu-plugins/cme-cta-progressifs.php (mini-formulaire inline)
+    # -- meme identite de marque par silo partout sur le site (formulaire +
+    # schemas internes), au lieu de 2 palettes "Google Material" et
+    # "brand" independantes et incoherentes entre elles. Seul consommateur
+    # de ce dict : get_couleur_silo(), elle-meme utilisee uniquement par
+    # nettoyer_et_generer_schemas() (verifie par grep avant ce changement).
+    'gaz': '#F97316',
+    'rénovation': '#2DD4BF',
+    'renovation': '#2DD4BF',
+    'aide': '#A78BFA',
+    'solaire': '#FACC15',
+    'electricite': '#38BDF8',
+    'électricité': '#38BDF8',
 }
 
 STOPWORDS = set([
@@ -5652,6 +5660,48 @@ def ajuster_texte_svg(texte, taille_px, gras, largeur_max_px, marge=SVG_MARGE_SE
     return (tronque + "…") if tronque else texte[:1]
 
 
+# Reskin "minimaliste premium" des 3 schemas (01/12/2026, voir CLAUDE.md) :
+# memes couleurs de fond que FORMULAIRE_FOND1/FORMULAIRE_FOND2 dans
+# wordpress-mu-plugins/cme-cta-progressifs.php (mini-formulaire inline) --
+# identite de marque unifiee entre le formulaire et les schemas internes.
+SVG_FOND_GRADIENT_1 = "#0f172a"
+SVG_FOND_GRADIENT_2 = "#1e3a8a"
+
+
+def _svg_fond_premium(index, largeur, hauteur, couleur):
+    """Fond degrade navy (voir SVG_FOND_GRADIENT_1/2 ci-dessus) + une lueur
+    douce teintee de l'accent du silo -- remplace l'ancien fond uni
+    #FAFAFA + bandeau plat des 3 generateurs historiques. Reskin du
+    01/12/2026 : pure recoloration, ne change AUCUNE position/largeur
+    existante dans les generateurs (voir leurs commentaires respectifs) --
+    uniquement les fills/strokes. INDEX sert uniquement a rendre les id de
+    <defs> uniques (chaque schema est un fichier SVG independant a la
+    rasterisation, donc une collision d'id entre deux schemas differents
+    n'a aucune consequence en pratique, mais ca reste une bonne hygiene)."""
+    defs = (f'<linearGradient id="bgp{index}" x1="0%" y1="0%" x2="100%" y2="100%">'
+            f'<stop offset="0%" stop-color="{SVG_FOND_GRADIENT_1}"/>'
+            f'<stop offset="100%" stop-color="{SVG_FOND_GRADIENT_2}"/></linearGradient>'
+            f'<radialGradient id="glowp{index}" cx="88%" cy="12%" r="55%">'
+            f'<stop offset="0%" stop-color="{couleur}" stop-opacity="0.16"/>'
+            f'<stop offset="100%" stop-color="{couleur}" stop-opacity="0"/></radialGradient>')
+    fond = (f'<rect width="{largeur}" height="{hauteur}" rx="8" fill="url(#bgp{index})"/>'
+            f'<rect width="{largeur}" height="{hauteur}" rx="8" fill="url(#glowp{index})"/>')
+    return defs, fond
+
+
+def _svg_entete_premium(titre, couleur, largeur):
+    """En-tete minimaliste (titre centre + fin trait d'accent dessous),
+    reskin du 01/12/2026 -- occupe le MEME espace vertical (y<38) que
+    l'ancien bandeau plein des 3 generateurs historiques, donc aucune
+    position en dessous (etapes, cercles, colonnes...) n'a besoin de
+    changer pour ce reskin. Titre protege par ajuster_texte_svg (meme
+    garde-fou que partout ailleurs dans ce fichier)."""
+    titre_s = ajuster_texte_svg(titre, 13, True, largeur - 40)
+    return (f'<text x="{largeur//2}" y="24" text-anchor="middle" fill="white" '
+            f'font-size="13" font-weight="bold">{titre_s}</text>'
+            f'<rect x="{largeur//2-20}" y="32" width="40" height="3" rx="1.5" fill="{couleur}"/>')
+
+
 def get_couleur_silo(silo_name):
     silo_lower = str(silo_name).lower()
     for key, couleur in COULEURS_SILO.items():
@@ -5685,6 +5735,23 @@ Texte : "{texte_section}"
 H2 : "{h2_texte}"
 JSON : {{"items":["Option A","Option B"],"criteres":[{{"nom":"Crit","item_0":"val","item_1":"val","score_0":8,"score_1":6}}]}}
 Max 3 options, 5 critères."""
+    elif type_svg == 'chiffres':
+        # Nouveau type (01/12/2026, voir CLAUDE.md "diversifier le design") --
+        # chiffres cles a retenir (statistique, delai, duree...), meme
+        # esprit que le schema "technique" mais pour des donnees chiffrees.
+        prompt = f"""Extrait jusqu'à 3 chiffres clés à retenir (statistique, délai, durée...).
+Texte : "{texte_section}"
+H2 : "{h2_texte}"
+JSON : {{"stats":[{{"valeur":"30%","libelle":"d'économies en moyenne"}},{{"valeur":"48h","libelle":"délai d'intervention"}}]}}
+Max 3 chiffres. Valeur 8 car max (ex: "30%", "48h", "15 ans"). Libellé 40 car max."""
+    elif type_svg == 'checklist':
+        # Nouveau type (01/12/2026, voir CLAUDE.md "diversifier le design") --
+        # bonnes pratiques vs erreurs courantes sur le sujet du H2.
+        prompt = f"""Extrait les bonnes pratiques et les erreurs à éviter sur ce sujet.
+Texte : "{texte_section}"
+H2 : "{h2_texte}"
+JSON : {{"bonnes":["Comparer au moins 3 devis avant de signer"],"erreurs":["Attendre la panne pour entretenir sa chaudière"]}}
+Max 3 bonnes pratiques, 3 erreurs. Chaque ligne 65 car max."""
     else:
         prompt = f"""Identifie les composants techniques.
 Texte : "{texte_section}"
@@ -5726,12 +5793,6 @@ def generer_flowchart_svg(labels, descriptions, couleur, index=0):
     hauteur_etape = 85
     hauteur = nb * hauteur_etape + 80
     marge = 35
-    PALETTES = [
-        [couleur, '#34A853', '#FBBC04', '#EA4335', '#9C27B0'],
-        ['#1A73E8', '#FF6D00', '#00BCD4', '#E91E63', '#34A853'],
-        ['#9C27B0', '#FF6D00', '#34A853', '#1A73E8', '#EA4335'],
-    ]
-    couleurs = PALETTES[index % len(PALETTES)]
 
     # Largeur reellement disponible pour le texte a l'interieur du rect
     # d'etape (bord droit du rect moins le point de depart du texte, moins
@@ -5743,26 +5804,31 @@ def generer_flowchart_svg(labels, descriptions, couleur, index=0):
     texte_x = marge + 67
     largeur_dispo_texte = (rect_x + rect_largeur) - texte_x - 8
 
+    # Reskin "minimaliste premium" du 01/12/2026 (voir CLAUDE.md) : un seul
+    # accent de marque par silo (remplace la palette arc-en-ciel par
+    # etape) + fond degrade navy via _svg_fond_premium/_svg_entete_premium.
+    # AUCUNE position/largeur ci-dessus ou plus bas n'est modifiee par ce
+    # reskin -- uniquement les couleurs/fills/strokes.
+    defs, fond = _svg_fond_premium(index, largeur, hauteur, couleur)
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {largeur} {hauteur}"
-     style="font-family:{SVG_POLICE_FAMILLE};background:#FAFAFA;border-radius:8px;">
-  <rect x="0" y="0" width="{largeur}" height="38" rx="8" fill="{couleur}"/>
-  <rect x="0" y="28" width="{largeur}" height="10" fill="{couleur}"/>
-  <text x="{largeur//2}" y="24" text-anchor="middle" fill="white" font-size="13" font-weight="bold">Processus étape par étape</text>'''
+     style="font-family:{SVG_POLICE_FAMILLE};background:{SVG_FOND_GRADIENT_1};border-radius:8px;">
+  <defs>{defs}</defs>
+  {fond}
+  {_svg_entete_premium("Les étapes clés", couleur, largeur)}'''
 
     for i, (label, desc) in enumerate(zip(labels, descriptions)):
         y = 50 + i * hauteur_etape
-        c = couleurs[i % len(couleurs)]
         if i < nb - 1:
             svg += f'''
-  <line x1="{marge+22}" y1="{y+44}" x2="{marge+22}" y2="{y+hauteur_etape-4}" stroke="{c}" stroke-width="2" stroke-dasharray="4,3"/>
-  <polygon points="{marge+17},{y+hauteur_etape-7} {marge+27},{y+hauteur_etape-7} {marge+22},{y+hauteur_etape+1}" fill="{couleurs[(i+1)%len(couleurs)]}"/>'''
+  <line x1="{marge+22}" y1="{y+44}" x2="{marge+22}" y2="{y+hauteur_etape-4}" stroke="{couleur}" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="4,3"/>
+  <polygon points="{marge+17},{y+hauteur_etape-7} {marge+27},{y+hauteur_etape-7} {marge+22},{y+hauteur_etape+1}" fill="{couleur}" opacity="0.5"/>'''
         svg += f'''
-  <circle cx="{marge+22}" cy="{y+24}" r="20" fill="{c}" opacity="0.15"/>
-  <circle cx="{marge+22}" cy="{y+24}" r="16" fill="{c}"/>
+  <circle cx="{marge+22}" cy="{y+24}" r="20" fill="{couleur}" opacity="0.18"/>
+  <circle cx="{marge+22}" cy="{y+24}" r="16" fill="{couleur}"/>
   <text x="{marge+22}" y="{y+29}" text-anchor="middle" fill="white" font-size="13" font-weight="bold">{i+1}</text>
-  <rect x="{marge+52}" y="{y+4}" width="{largeur-marge-72}" height="42" rx="6" fill="white" stroke="{c}" stroke-width="1.5"/>
-  <text x="{marge+67}" y="{y+22}" fill="#202124" font-size="12" font-weight="bold">{ajuster_texte_svg(label, 12, True, largeur_dispo_texte)}</text>
-  <text x="{marge+67}" y="{y+37}" fill="#5F6368" font-size="10">{ajuster_texte_svg(desc, 10, False, largeur_dispo_texte)}</text>'''
+  <rect x="{marge+52}" y="{y+4}" width="{largeur-marge-72}" height="42" rx="6" fill="white" fill-opacity="0.06" stroke="{couleur}" stroke-opacity="0.4" stroke-width="1.5"/>
+  <text x="{marge+67}" y="{y+22}" fill="white" font-size="12" font-weight="bold">{ajuster_texte_svg(label, 12, True, largeur_dispo_texte)}</text>
+  <text x="{marge+67}" y="{y+37}" fill="#c3cbdb" font-size="10">{ajuster_texte_svg(desc, 10, False, largeur_dispo_texte)}</text>'''
 
     svg += '\n</svg>'
     return svg.encode('utf-8')
@@ -5772,12 +5838,6 @@ def generer_technique_svg(titre, composants, couleur, index=0):
     largeur = 680
     nb = min(len(composants), 5)
     hauteur = 380
-    PALETTES = [
-        ['#1A73E8', '#34A853', '#FBBC04', '#EA4335', '#9C27B0'],
-        ['#FF6D00', '#00BCD4', '#E91E63', '#34A853', '#1A73E8'],
-        ['#9C27B0', '#FBBC04', '#34A853', '#1A73E8', '#FF6D00'],
-    ]
-    cols = PALETTES[index % len(PALETTES)]
 
     if nb <= 2:
         positions = [(170, 200), (510, 200)]
@@ -5822,33 +5882,32 @@ def generer_technique_svg(titre, composants, couleur, index=0):
     LARGEUR_LABEL_TECHNIQUE_PAR_NB = {1: 120, 2: 120, 3: 120, 4: 120, 5: 120}
     largeur_label = LARGEUR_LABEL_TECHNIQUE_PAR_NB.get(nb, 120)
 
+    # Reskin "minimaliste premium" du 01/12/2026 (voir CLAUDE.md) : un seul
+    # accent de marque par silo (remplace la palette arc-en-ciel par
+    # composant) + fond degrade navy. Rayons, positions et budget de texte
+    # strictement inchanges par ce reskin.
+    defs, fond = _svg_fond_premium(index, largeur, hauteur, couleur)
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {largeur} {hauteur}"
-     style="font-family:{SVG_POLICE_FAMILLE};background:#FAFAFA;border-radius:8px;">
-  <defs><linearGradient id="grad{index}" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" style="stop-color:#F8F9FA;stop-opacity:1"/>
-    <stop offset="100%" style="stop-color:#E8F0FE;stop-opacity:1"/>
-  </linearGradient></defs>
-  <rect width="{largeur}" height="{hauteur}" fill="url(#grad{index})" rx="8"/>
-  <rect x="0" y="0" width="{largeur}" height="38" rx="8" fill="{couleur}"/>
-  <rect x="0" y="28" width="{largeur}" height="10" fill="{couleur}"/>
-  <text x="{largeur//2}" y="24" text-anchor="middle" fill="white" font-size="13" font-weight="bold">{ajuster_texte_svg(titre, 13, True, largeur - 40)}</text>'''
+     style="font-family:{SVG_POLICE_FAMILLE};background:{SVG_FOND_GRADIENT_1};border-radius:8px;">
+  <defs>{defs}</defs>
+  {fond}
+  {_svg_entete_premium(titre, couleur, largeur)}'''
 
     for i in range(len(positions) - 1):
         x1, y1 = positions[i]
         x2, y2 = positions[i + 1]
-        svg += f'\n  <line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="#DADCE0" stroke-width="2" stroke-dasharray="6,3"/>'
+        svg += f'\n  <line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{couleur}" stroke-opacity="0.25" stroke-width="2" stroke-dasharray="6,3"/>'
 
     for i, comp in enumerate(composants[:nb]):
         if i >= len(positions):
             break
         x, y = positions[i]
-        c = cols[i % len(cols)]
         svg += f'''
-  <circle cx="{x}" cy="{y}" r="{SVG_RAYON_CERCLE_TECHNIQUE}" fill="white" stroke="{c}" stroke-width="2.5"/>
-  <circle cx="{x}" cy="{y}" r="{SVG_RAYON_CERCLE_TECHNIQUE_INTERIEUR}" fill="{c}" opacity="0.08"/>
+  <circle cx="{x}" cy="{y}" r="{SVG_RAYON_CERCLE_TECHNIQUE}" fill="white" fill-opacity="0.05" stroke="{couleur}" stroke-width="2.5"/>
+  <circle cx="{x}" cy="{y}" r="{SVG_RAYON_CERCLE_TECHNIQUE_INTERIEUR}" fill="{couleur}" opacity="0.14"/>
   <text x="{x}" y="{y-12}" text-anchor="middle" font-size="22">{comp.get('icone','⚙️')}</text>
-  <text x="{x}" y="{y+8}" text-anchor="middle" fill="{c}" font-size="10" font-weight="bold">{ajuster_texte_svg(comp.get('nom',''), 10, True, largeur_label)}</text>
-  <text x="{x}" y="{y+22}" text-anchor="middle" fill="#5F6368" font-size="9">{ajuster_texte_svg(comp.get('desc',''), 9, False, largeur_label)}</text>'''
+  <text x="{x}" y="{y+8}" text-anchor="middle" fill="{couleur}" font-size="10" font-weight="bold">{ajuster_texte_svg(comp.get('nom',''), 10, True, largeur_label)}</text>
+  <text x="{x}" y="{y+22}" text-anchor="middle" fill="#c3cbdb" font-size="9">{ajuster_texte_svg(comp.get('desc',''), 9, False, largeur_label)}</text>'''
 
     svg += '\n</svg>'
     return svg.encode('utf-8')
@@ -5868,12 +5927,14 @@ def generer_comparatif_svg(items, criteres, couleur, index=0):
     col_w = (largeur - 160) // max(nb_items, 1)
     ligne_h = 48
     hauteur = nb_criteres * ligne_h + 110
-    COULEURS_ITEMS = [
-        ['#1A73E8', '#34A853', '#EA4335'],
-        ['#FF6D00', '#9C27B0', '#00BCD4'],
-        ['#34A853', '#1A73E8', '#FBBC04'],
-    ]
-    cols = COULEURS_ITEMS[index % len(COULEURS_ITEMS)]
+
+    # Reskin "minimaliste premium" du 01/12/2026 (voir CLAUDE.md) : un seul
+    # accent de marque par silo -- les colonnes restent distinguees par
+    # PALIER D'OPACITE du meme accent (pas par une teinte differente),
+    # discipline "un seul accent par ecran" appliquee aux 5 schemas.
+    # Geometrie (col_w, ligne_h, hauteur, toutes les largeurs de texte
+    # ci-dessous) strictement inchangee par ce reskin.
+    OPACITES_ITEMS = [0.9, 0.6, 0.4]
 
     # Largeurs de texte reellement disponibles, calculees a partir de la
     # geometrie reelle ci-dessous (pas devinees) : si col_w ou la zone de
@@ -5882,37 +5943,132 @@ def generer_comparatif_svg(items, criteres, couleur, index=0):
     largeur_nom_critere = 150 - 8        # zone avant les colonnes (x=10 a x=160), moins marge droite
     largeur_valeur_cellule = col_w - 16  # meme largeur que la barre de score
 
+    defs, fond = _svg_fond_premium(index, largeur, hauteur, couleur)
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {largeur} {hauteur}"
-     style="font-family:{SVG_POLICE_FAMILLE};background:#FAFAFA;border-radius:8px;">
-  <rect x="0" y="0" width="{largeur}" height="38" rx="8" fill="{couleur}"/>
-  <rect x="0" y="28" width="{largeur}" height="10" fill="{couleur}"/>
-  <text x="{largeur//2}" y="24" text-anchor="middle" fill="white" font-size="13" font-weight="bold">Tableau comparatif</text>'''
+     style="font-family:{SVG_POLICE_FAMILLE};background:{SVG_FOND_GRADIENT_1};border-radius:8px;">
+  <defs>{defs}</defs>
+  {fond}
+  {_svg_entete_premium("Tableau comparatif", couleur, largeur)}'''
 
     for i in range(nb_items):
         x = 160 + i * col_w + col_w // 2
+        op = OPACITES_ITEMS[i % len(OPACITES_ITEMS)]
         svg += f'''
-  <rect x="{160+i*col_w}" y="42" width="{col_w}" height="32" fill="{cols[i]}" opacity="0.9"/>
+  <rect x="{160+i*col_w}" y="42" width="{col_w}" height="32" rx="4" fill="{couleur}" opacity="{op}"/>
   <text x="{x}" y="62" text-anchor="middle" fill="white" font-size="11" font-weight="bold">{ajuster_texte_svg(items[i], 11, True, largeur_entete_colonne)}</text>'''
 
     for j, critere in enumerate(criteres[:nb_criteres]):
         y = 78 + j * ligne_h
-        bg = '#FFFFFF' if j % 2 == 0 else '#F8F9FA'
+        if j % 2 == 0:
+            svg += f'\n  <rect x="0" y="{y}" width="{largeur}" height="{ligne_h}" fill="white" fill-opacity="0.03"/>'
         svg += f'''
-  <rect x="0" y="{y}" width="{largeur}" height="{ligne_h}" fill="{bg}"/>
-  <text x="10" y="{y+20}" fill="#202124" font-size="11" font-weight="bold">{ajuster_texte_svg(critere.get('nom',''), 11, True, largeur_nom_critere)}</text>'''
+  <text x="10" y="{y+20}" fill="white" font-size="11" font-weight="bold">{ajuster_texte_svg(critere.get('nom',''), 11, True, largeur_nom_critere)}</text>'''
         for i in range(nb_items):
             x = 160 + i * col_w + col_w // 2
+            op = OPACITES_ITEMS[i % len(OPACITES_ITEMS)]
             valeur = critere.get(f'item_{i}', '—')
             score = critere.get(f'score_{i}')
             if score is not None:
                 bar_w = int((int(score) / 10) * (col_w - 16))
                 svg += f'''
-  <rect x="{160+i*col_w+6}" y="{y+24}" width="{col_w-12}" height="12" rx="6" fill="#EEEEEE"/>
-  <rect x="{160+i*col_w+6}" y="{y+24}" width="{bar_w}" height="12" rx="6" fill="{cols[i]}" opacity="0.85"/>
-  <text x="{x}" y="{y+17}" text-anchor="middle" fill="#202124" font-size="9">{ajuster_texte_svg(str(valeur), 9, False, largeur_valeur_cellule)}</text>'''
+  <rect x="{160+i*col_w+6}" y="{y+24}" width="{col_w-12}" height="12" rx="6" fill="white" fill-opacity="0.08"/>
+  <rect x="{160+i*col_w+6}" y="{y+24}" width="{bar_w}" height="12" rx="6" fill="{couleur}" opacity="{op}"/>
+  <text x="{x}" y="{y+17}" text-anchor="middle" fill="#c3cbdb" font-size="9">{ajuster_texte_svg(str(valeur), 9, False, largeur_valeur_cellule)}</text>'''
             else:
-                svg += f'\n  <text x="{x}" y="{y+30}" text-anchor="middle" fill="#202124" font-size="10">{ajuster_texte_svg(str(valeur), 10, False, largeur_valeur_cellule)}</text>'
-        svg += f'\n  <line x1="0" y1="{y+ligne_h}" x2="{largeur}" y2="{y+ligne_h}" stroke="#E8EAED" stroke-width="1"/>'
+                svg += f'\n  <text x="{x}" y="{y+30}" text-anchor="middle" fill="#c3cbdb" font-size="10">{ajuster_texte_svg(str(valeur), 10, False, largeur_valeur_cellule)}</text>'
+        svg += f'\n  <line x1="0" y1="{y+ligne_h}" x2="{largeur}" y2="{y+ligne_h}" stroke="white" stroke-opacity="0.08" stroke-width="1"/>'
+
+    svg += '\n</svg>'
+    return svg.encode('utf-8')
+
+
+def generer_chiffres_svg(stats, couleur, index=0):
+    """Schema 'chiffres cles' (nouveau type, 01/12/2026 -- diversification
+    du design demandee par l'operateur, voir CLAUDE.md) : jusqu'a 3 stats
+    (valeur + libelle) en colonnes egales, meme famille visuelle premium
+    que les 3 schemas historiques. STATS : liste de dict {"valeur":"30%",
+    "libelle":"..."}, fournie par extraire_donnees_svg(type_svg='chiffres').
+    Toute largeur de texte ci-dessous est calculee depuis la geometrie
+    reelle (col_w), jamais devinee, et chaque texte passe par
+    ajuster_texte_svg() -- meme garde-fou que les 4 autres generateurs."""
+    largeur = 680
+    hauteur = 300
+    nb = max(1, min(len(stats), 3))
+    stats = stats[:nb]
+    col_w = (largeur - 68) // nb
+
+    # Largeur de texte disponible par colonne (texte centre dans la
+    # colonne) : largeur de colonne moins une marge de chaque cote.
+    largeur_valeur = col_w - 20
+    largeur_libelle = col_w - 24
+
+    defs, fond = _svg_fond_premium(index, largeur, hauteur, couleur)
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {largeur} {hauteur}"
+     style="font-family:{SVG_POLICE_FAMILLE};background:{SVG_FOND_GRADIENT_1};border-radius:8px;">
+  <defs>{defs}</defs>
+  {fond}
+  {_svg_entete_premium("Les chiffres à retenir", couleur, largeur)}'''
+
+    for i, stat in enumerate(stats):
+        x = 34 + i * col_w + col_w / 2
+        if i > 0:
+            svg += f'\n  <line x1="{34+i*col_w}" y1="100" x2="{34+i*col_w}" y2="230" stroke="white" stroke-opacity="0.1" stroke-width="1"/>'
+        valeur = ajuster_texte_svg(str(stat.get('valeur', '')), 40, True, largeur_valeur)
+        libelle = ajuster_texte_svg(str(stat.get('libelle', '')), 12, False, largeur_libelle)
+        svg += f'''
+  <text x="{x}" y="175" text-anchor="middle" fill="{couleur}" font-size="40" font-weight="bold">{valeur}</text>
+  <text x="{x}" y="205" text-anchor="middle" fill="#c3cbdb" font-size="12">{libelle}</text>
+  <rect x="{x-20}" y="222" width="40" height="3" rx="1.5" fill="{couleur}" opacity="0.5"/>'''
+
+    svg += '\n</svg>'
+    return svg.encode('utf-8')
+
+
+def generer_checklist_svg(bonnes, erreurs, couleur, index=0):
+    """Schema 'a faire / a eviter' (nouveau type, 01/12/2026 -- voir
+    CLAUDE.md) : 2 colonnes (bonnes pratiques / erreurs courantes), jusqu'a
+    3 lignes chacune. BONNES/ERREURS : listes de chaines, fournies par
+    extraire_donnees_svg(type_svg='checklist'). Hauteur dynamique selon le
+    nombre de lignes (meme principe que comparatif/flowchart) ; chaque
+    ligne passe par ajuster_texte_svg() avec une largeur calculee depuis la
+    geometrie reelle des 2 colonnes."""
+    largeur = 680
+    bonnes = list(bonnes)[:3]
+    erreurs = list(erreurs)[:3]
+    ligne_h = 34
+    hauteur = 90 + max(len(bonnes), len(erreurs), 1) * ligne_h + 30
+
+    col_w = (largeur - 68) / 2
+    x_gauche, x_droite = 34, 34 + col_w + 16
+    largeur_ligne = col_w - 18  # largeur dispo apres la puce + marge
+
+    defs, fond = _svg_fond_premium(index, largeur, hauteur, couleur)
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {largeur} {hauteur}"
+     style="font-family:{SVG_POLICE_FAMILLE};background:{SVG_FOND_GRADIENT_1};border-radius:8px;">
+  <defs>{defs}</defs>
+  {fond}
+  {_svg_entete_premium("À faire / à éviter", couleur, largeur)}
+  <circle cx="{x_gauche+10}" cy="80" r="10" fill="#22c55e" opacity="0.18"/>
+  <path d="M {x_gauche+5} 80 l 4 4 l 7 -8" stroke="#22c55e" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="{x_gauche+26}" y="85" fill="white" font-size="12" font-weight="bold">À faire</text>
+  <circle cx="{x_droite+10}" cy="80" r="10" fill="#f87171" opacity="0.18"/>
+  <path d="M {x_droite+5} 75 l 10 10 M {x_droite+15} 75 l -10 10" stroke="#f87171" stroke-width="2" stroke-linecap="round"/>
+  <text x="{x_droite+26}" y="85" fill="white" font-size="12" font-weight="bold">À éviter</text>
+  <line x1="{x_gauche+col_w+8}" y1="96" x2="{x_gauche+col_w+8}" y2="{hauteur-24}" stroke="white" stroke-opacity="0.08" stroke-width="1"/>'''
+
+    y0 = 106
+    for i, texte in enumerate(bonnes):
+        y = y0 + i * ligne_h
+        texte_s = ajuster_texte_svg(str(texte), 11, False, largeur_ligne)
+        svg += f'''
+  <circle cx="{x_gauche+6}" cy="{y-5}" r="3" fill="{couleur}"/>
+  <text x="{x_gauche+18}" y="{y}" fill="#dbe2f0" font-size="11">{texte_s}</text>'''
+    for i, texte in enumerate(erreurs):
+        y = y0 + i * ligne_h
+        texte_s = ajuster_texte_svg(str(texte), 11, False, largeur_ligne)
+        svg += f'''
+  <circle cx="{x_droite+6}" cy="{y-5}" r="3" fill="#f87171"/>
+  <text x="{x_droite+18}" y="{y}" fill="#dbe2f0" font-size="11">{texte_s}</text>'''
 
     svg += '\n</svg>'
     return svg.encode('utf-8')
@@ -5967,12 +6123,26 @@ def injecter_image_apres_h2(html_article, h2_texte, image_url, seo_tags):
 
 def nettoyer_et_generer_schemas(df_publications, wp_config, config):
     print("🎨 GÉNÉRATION SCHÉMAS SVG...")
-    ROTATION_TYPES = ['flowchart', 'technique', 'comparatif']
+    # Pool etendu a 5 types le 01/12/2026 (voir CLAUDE.md, "diversifier le
+    # design") -- avant ce changement, type_schema = ROTATION_TYPES[len(images_generees)]
+    # ne pouvait jamais piocher que les 3 PREMIERS elements de la liste
+    # (indices 0/1/2, puisqu'au plus 3 schemas sont generes par article) :
+    # ajouter des types a la liste seule ne les aurait jamais fait
+    # apparaitre. TOUS_TYPES_SCHEMAS est donc complete par un DECALAGE
+    # deterministe par post_id (voir plus bas), pas en ajoutant des
+    # entrees ici.
+    TOUS_TYPES_SCHEMAS = ['flowchart', 'technique', 'comparatif', 'chiffres', 'checklist']
 
     for _, row in df_publications.iterrows():
         silo_name = row['Silo']
         post_id = row['Post_ID']
         couleur = get_couleur_silo(str(silo_name))
+        # Decalage deterministe par post_id : fait tourner le point de
+        # depart dans le pool de 5 types pour une vraie diversite visuelle
+        # entre articles, tout en restant reproductible (meme principe que
+        # post_id % 2 deja utilise ailleurs dans ce fichier, voir
+        # generer_image_matplotlib_bouteilles()).
+        decalage_rotation = int(post_id) % len(TOUS_TYPES_SCHEMAS)
 
         # Nettoyage
         r = requests.get(
@@ -6000,7 +6170,7 @@ def nettoyer_et_generer_schemas(df_publications, wp_config, config):
         for i, h2_texte in enumerate(h2_liste[:6]):
             if len(images_generees) >= 3:
                 break
-            type_schema = ROTATION_TYPES[len(images_generees)]
+            type_schema = TOUS_TYPES_SCHEMAS[(decalage_rotation + len(images_generees)) % len(TOUS_TYPES_SCHEMAS)]
             print(f"  🔍 H2 {i+1} : {h2_texte[:40]}... → {type_schema}")
 
             data = extraire_donnees_svg(html_article, h2_texte, type_schema, config)
@@ -6012,6 +6182,12 @@ def nettoyer_et_generer_schemas(df_publications, wp_config, config):
                 # degenere (voir le garde-fou cote generer_comparatif_svg).
                 print(f"    ⚠️ Comparatif sans items, schema ignore")
                 continue
+            if type_schema == 'chiffres' and not data.get('stats'):
+                print(f"    ⚠️ Chiffres sans stats, schema ignore")
+                continue
+            if type_schema == 'checklist' and not data.get('bonnes') and not data.get('erreurs'):
+                print(f"    ⚠️ Checklist sans bonnes/erreurs, schema ignore")
+                continue
 
             schema_index = len(images_generees)
             if type_schema == 'flowchart':
@@ -6022,6 +6198,15 @@ def nettoyer_et_generer_schemas(df_publications, wp_config, config):
             elif type_schema == 'comparatif':
                 svg_bytes = generer_comparatif_svg(
                     data.get('items', []), data.get('criteres', []),
+                    couleur, schema_index
+                )
+            elif type_schema == 'chiffres':
+                svg_bytes = generer_chiffres_svg(
+                    data.get('stats', []), couleur, schema_index
+                )
+            elif type_schema == 'checklist':
+                svg_bytes = generer_checklist_svg(
+                    data.get('bonnes', []), data.get('erreurs', []),
                     couleur, schema_index
                 )
             else:
@@ -6166,7 +6351,13 @@ def generer_carte_titre(titre, sous_silo, mot_cle, couleur_fond, couleur_accent)
     rendu est deterministe, donc l'empreinte retournee (sha256 tronque)
     permet de detecter deux cartes strictement identiques avant publication.
     Leve une exception si le titre est vide (l'appelant laisse alors
-    l'article sans image plutot que de publier une carte vide)."""
+    l'article sans image plutot que de publier une carte vide).
+
+    Badge "ENTREPRISE" ajoute le 01/12/2026 pour les 6 sous-silos Pro (B2B)
+    industrialises le meme jour -- prototype matplotlib valide par
+    l'operateur (pastille en contour, pas de pastille pleine ni de ruban),
+    chevauchement verifie explicitement sur un titre court et un titre
+    long/4 lignes avant validation."""
     import io as io_local
     import hashlib
     import textwrap
@@ -6174,7 +6365,7 @@ def generer_carte_titre(titre, sous_silo, mot_cle, couleur_fond, couleur_accent)
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    from matplotlib.patches import Rectangle
+    from matplotlib.patches import Rectangle, FancyBboxPatch
 
     titre = html_local.unescape(str(titre or '')).strip()
     if not titre:
@@ -6199,6 +6390,27 @@ def generer_carte_titre(titre, sous_silo, mot_cle, couleur_fond, couleur_accent)
     ax.add_patch(Rectangle((0, 0), 24, 630, color=couleur_accent, lw=0))
     ax.text(80, 565, sous_silo.upper(), color=couleur_accent, fontsize=20,
             fontweight='bold', va='top')
+    # Badge "ENTREPRISE" pour les sous-silos Pro (B2B, voir CLAUDE.md,
+    # "Industrialisation des sous-silos Pro", 01/12/2026) -- prototype
+    # valide par l'operateur le meme jour (variante C : pastille discrete
+    # en contour, pas de pastille pleine ni de ruban). Place dans l'espace
+    # fixe entre le libelle du sous-silo (y=565, haut) et le titre (y=480,
+    # haut) -- ~13px de marge de chaque cote, verifie sur un titre court et
+    # un titre long/4 lignes avant validation (aucun chevauchement dans
+    # les deux cas, cet espace est constant quel que soit le contenu).
+    # Detection : nom du sous-silo (suffixe anti-collision deja retire
+    # plus haut) se terminant par "Pro", insensible a la casse -- memes
+    # 6 sous-silos que consigne_cible_professionnelle() dans ce fichier.
+    if sous_silo.strip().lower().endswith(' pro'):
+        badge_texte = "ENTREPRISE"
+        badge_largeur = len(badge_texte) * 8.2 + 22
+        badge_hauteur = 24
+        badge_y = 565 - 59
+        ax.add_patch(FancyBboxPatch((80, badge_y - badge_hauteur / 2), badge_largeur, badge_hauteur,
+                     boxstyle="round,pad=0,rounding_size=12",
+                     fill=False, edgecolor=couleur_accent, linewidth=1.8))
+        ax.text(80 + badge_largeur / 2, badge_y, badge_texte, color=couleur_accent,
+                fontsize=11, fontweight='bold', va='center', ha='center')
     ax.text(80, 480, "\n".join(lignes), color='white', fontsize=taille,
             fontweight='bold', va='top', linespacing=1.25)
     if mot_cle:

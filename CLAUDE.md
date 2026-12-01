@@ -5366,3 +5366,134 @@ canvas Design validé pour le mini-formulaire (3 pistes → choix opérateur
 → mockups → validation avant implémentation) — à valider avant mise en
 prod, objectif : unifier l'identité visuelle de la plateforme (cohérent
 avec `COULEUR_PAR_PREFIXE` déjà introduit côté CTA le 01/12).
+
+## Images principales Pro (badge "ENTREPRISE") + reskin brand des schémas SVG, +2 nouveaux types (01/12/2026, suite)
+
+Suite directe de la section précédente, même session. Deux chantiers visuels
+distincts, tous deux validés par l'opérateur via un aller-retour mockups
+(matplotlib pour le badge, `rsvg-convert` pour les schémas — `cairosvg`,
+le vrai moteur de rendu de prod, reste indisponible dans ce sandbox, limite
+déjà documentée plusieurs fois ailleurs dans ce fichier) avant toute
+implémentation réelle.
+
+### 1. Badge "ENTREPRISE" sur les images principales des sous-silos Pro
+
+`generer_carte_titre()` (`pipeline/pipeline.py`) dessine désormais une
+pastille discrète en contour (variante **C**, choisie par l'opérateur parmi
+3 — pastille pleine et ruban écartés) portant "ENTREPRISE", dans l'accent du
+silo, pour les 6 sous-silos Pro intégrés au quota le même jour (voir section
+précédente). Détection par suffixe du nom de sous-silo (`.endswith(' pro')`,
+insensible à la casse, suffixe anti-collision déjà retiré en amont) — même
+convention que `consigne_cible_professionnelle()`. Géométrie fixe : le badge
+est placé dans l'espace constant entre le libellé du sous-silo (y=565) et le
+titre (y=480) — **~13px de marge de chaque côté, vérifié explicitement sur
+un titre court ET un titre long/4 lignes** avant validation (l'espace est le
+même quel que soit le contenu de l'article, donc aucun risque de
+chevauchement propre au contenu). Aucun autre élément de la carte n'est
+modifié — les ~1150+ articles déjà publiés (non-Pro) sont inchangés (vérifié
+par un rendu de contrôle sur "Bouteilles" : aucun badge, comportement
+strictement identique à avant ce commit).
+
+**Testé en conditions réelles** (pas seulement en mock) : stub de
+`google.cloud`/`google.auth` dans `sys.modules` puis `import pipeline` réel
+et appel direct de `pipeline.generer_carte_titre()` — "Contrat Gaz Pro"
+(titre long, 4 lignes), "Compteur Électricité Pro", et "Bouteilles"
+(témoin non-Pro) — les 3 rendus inspectés visuellement, aucun chevauchement,
+badge absent du témoin non-Pro comme attendu.
+
+### 2. Reskin brand "minimaliste premium" des schémas internes + 2 nouveaux types
+
+Demande opérateur explicite, en deux temps : d'abord *"s'inspirer des
+grandes marques de notre secteur"* (recherche web, brandbook EDF digital,
+pattern "chiffre en gros + court libellé" retenu comme inspiration directe
+du nouveau type "chiffres") tout en restant *"cohérent avec le brand de
+notre site"* — puis, une fois la direction validée, *"ajouter plus
+d'images pour... diversifier le design"* **à condition explicite de
+respecter le style (chevauchement, format responsive, mobile first)**.
+
+**Reskin des 3 types existants** (`generer_flowchart_svg`,
+`generer_technique_svg`, `generer_comparatif_svg`) — **choix de conception
+central : recoloration pure, aucune position ni largeur modifiée**. Chaque
+fonction gardait déjà, avant ce chantier, des calculs de largeur de texte
+dérivés de la géométrie réelle (`largeur_dispo_texte`, `largeur_label`,
+etc. — voir l'historique des bugs de chevauchement du 11/11 et 12/11/2026,
+raison d'être de `ajuster_texte_svg()`) : vu l'insistance répétée de
+l'opérateur sur le risque de chevauchement, ce chantier ne touche à AUCUNE
+de ces valeurs — uniquement aux `fill`/`stroke`/`opacity`. Concrètement :
+- Fond uni `#FAFAFA` → dégradé navy (`SVG_FOND_GRADIENT_1` `#0f172a` →
+  `SVG_FOND_GRADIENT_2` `#1e3a8a`, **mêmes valeurs que
+  `FORMULAIRE_FOND1`/`FORMULAIRE_FOND2`** dans
+  `wordpress-mu-plugins/cme-cta-progressifs.php` — identité de marque
+  unifiée formulaire/schémas) + une lueur radiale douce teintée de
+  l'accent du silo, via la nouvelle fonction partagée `_svg_fond_premium()`.
+- Bandeau plat coloré en haut (deux `<rect>` opaques, y=0..38) → titre
+  centré blanc + fin trait d'accent dessous, via `_svg_entete_premium()` —
+  **strictement le même espace vertical réservé (y<38)**, donc aucune
+  position en dessous (étapes/cercles/colonnes) n'a besoin de changer.
+- Palette arc-en-ciel "Google Material" par étape/composant/item
+  (`PALETTES`, `COULEURS_ITEMS`, jusqu'à 3 variantes de 5 couleurs
+  chacune) → **un seul accent de marque par silo** (discipline "un accent
+  par écran"). Pour `comparatif`, où 2-3 colonnes doivent rester
+  distinguables entre elles, la différenciation se fait désormais par
+  **palier d'opacité du même accent** (0.9/0.6/0.4) plutôt que par teinte.
+- Textes sombres sur fond clair (`#202124`/`#5F6368`) → blancs/gris clair
+  sur fond navy (`white`/`#c3cbdb`/`#dbe2f0` selon le rôle).
+- `COULEURS_SILO` (consommé uniquement par `get_couleur_silo()`, elle-même
+  utilisée uniquement ici — vérifié par grep) aligné sur
+  `COULEUR_PAR_PREFIXE` du mu-plugin : Gaz `#F97316`, Électricité
+  `#38BDF8`, Aide Énergétique `#A78BFA`, Rénovation Énergétique `#2DD4BF`,
+  Solaire `#FACC15` (remplace l'ancienne palette "Google Material" sans
+  rapport avec le brand du site).
+
+**2 nouveaux types de schémas** (demande explicite de diversification),
+même discipline de sécurité (largeurs calculées depuis la géométrie
+réelle, chaque texte passé par `ajuster_texte_svg()`) :
+- **`generer_chiffres_svg(stats, couleur, index=0)`** — jusqu'à 3 chiffres
+  clés (valeur + libellé) en colonnes égales, inspiré du pattern EDF
+  identifié par la recherche de marque. `stats` : liste de
+  `{"valeur": "30%", "libelle": "..."}`.
+- **`generer_checklist_svg(bonnes, erreurs, couleur, index=0)`** — 2
+  colonnes "À faire" / "À éviter", jusqu'à 3 lignes chacune. Hauteur
+  dynamique selon le nombre de lignes (même principe que
+  `comparatif`/`flowchart`).
+- `extraire_donnees_svg()` : 2 nouvelles branches de prompt (`chiffres`,
+  `checklist`), `max_tokens` par défaut (500) conservé — JSON de sortie
+  volontairement petit pour ces 2 types, pas besoin du budget élargi déjà
+  en place pour `comparatif` (19/11/2026).
+
+**Rotation par `post_id`, pas par ordre fixe** — `nettoyer_et_generer_schemas()` :
+avant ce commit, `ROTATION_TYPES[len(images_generees)]` ne pouvait
+structurellement piocher que les indices 0/1/2 d'une liste (au plus 3
+schémas générés par article) — ajouter des types à la liste seule ne les
+aurait **jamais** fait apparaître en pratique. Remplacé par
+`TOUS_TYPES_SCHEMAS` (pool de 5) + un décalage déterministe
+`decalage_rotation = post_id % 5` appliqué à l'indexation — fait
+réellement tourner le point de départ dans le pool d'un article à l'autre,
+reproductible (même principe que `post_id % 2` déjà utilisé ailleurs dans
+ce fichier pour `generer_image_matplotlib_bouteilles()`), sans dépendre
+d'un tirage aléatoire. Garde-fous de données vides ajoutés pour les 2
+nouveaux types, même philosophie que celui déjà en place pour
+`comparatif`/`items` (31/10/2026) : `chiffres` sans `stats`, ou `checklist`
+sans `bonnes` ET sans `erreurs`, est ignoré (passe au H2 suivant) plutôt
+que de publier un schéma dégénéré.
+
+**Testé en conditions réelles** (stub `google.cloud`/`google.auth` +
+`import pipeline` réel, rendu via `rsvg-convert` — `cairosvg` indisponible
+dans ce sandbox, limite déjà documentée) : les 5 types rendus pour Gaz ET
+Électricité (couleurs d'accent confirmées distinctes et correctes), plus 3
+cas limites — un seul chiffre (pas de ligne de séparation parasite,
+`i>0` déjà gardé), une checklist "bonnes" seules sans "erreurs" (colonne
+vide sans erreur), et un texte de checklist volontairement long
+(troncature `ajuster_texte_svg()` confirmée). **Zéro chevauchement détecté
+sur l'ensemble des rendus** — `python3 -m py_compile pipeline/pipeline.py`
+OK (seul le `SyntaxWarning` préexistant non lié).
+
+**Ne s'applique pas au run manuel en cours au moment de ce commit**
+(`46747592128`, déclenché avant ce chantier) — confirmé par l'opérateur
+comme acceptable (*"sinon à partir du prochain run"*) : un job GitHub
+Actions déjà démarré a sa copie du dépôt figée au `checkout` initial,
+pousser un nouveau commit sur `main` pendant son exécution ne peut
+structurellement pas l'affecter (ce n'est pas une question de risque, mais
+une impossibilité technique). Le reskin + les 2 nouveaux types + le badge
+Pro s'appliqueront donc au prochain déclenchement (cron du 03/12/2026, ou
+un nouveau déclenchement manuel).
