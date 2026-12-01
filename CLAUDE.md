@@ -4793,3 +4793,76 @@ ronds/trop demandes. **Mitigation recommandee pour l'avenir** : decaler
 la minute du cron hors de 0 (ex. `'7 3 1,8,15,22 * *'`) pour reduire le
 risque de retomber dans le crenau le plus sature -- pas encore applique,
 a faire si l'operateur valide.
+
+## Sous-silos "pro" B2B — Gaz + Électricité, 10 catégories créées (01/12/2026)
+
+Demande opérateur : lancer un segment de contenu professionnel/B2B, limité
+explicitement aux silos Gaz et Électricité (pas Aide Énergétique, pas
+Solaire). Aucune trace d'une discussion antérieure sur ce sujet trouvée
+(ni dans ce fichier, ni dans le doc projet `objectif-100-leads-mois.md`,
+recherché via `project_search`) — clarifié par questions avant toute
+action.
+
+**Décision d'architecture, tranchée par question explicite à l'opérateur** :
+rester dans les silos existants "1. Gaz"/"5. Électricité" et ajouter le
+pro comme **sous-silos**, plutôt que créer deux nouveaux silos top-level
+parallèles ("Gaz Pro"/"Électricité Pro", suggestion initiale de
+l'opérateur, ex. URL `electricitepro/contrat/mot-clé`). Raisons :
+1. **Cohérence avec le seul pattern utilisé dans tout l'historique de ce
+   projet** : chaque extension passée (Aide isolation, Compteur gaz,
+   Contrat Gaz, Chauffage Gaz, Déménagement, Comparatifs Fournisseurs...)
+   a toujours été un nouveau sous-silo sous un silo parent existant —
+   jamais un nouveau silo top-level créé de zéro.
+2. **Concentration de l'autorité SEO plutôt que dispersion** : un nouveau
+   silo parent démarre sans aucun lien hérité du silo existant (même
+   lenteur de démarrage déjà documentée pour "Aide isolation"/"Compteur
+   gaz" — plusieurs jours avant la moindre donnée GSC) ; en restant sous
+   le silo existant, chaque article pro profite immédiatement du
+   maillage interne de même silo (`recuperer_articles_meme_silo()`) et
+   renforce "Gaz"/"Électricité" comme autorité thématique globale
+   (B2C + B2B), plutôt que deux autorités parallèles repartant à zéro.
+3. **Bénéfice gratuit** : le garde-fou de chevauchement cross-sous-silo
+   du 20/11/2026 (`verifier_et_differencier_sujet()`) ne compare qu'à
+   l'intérieur d'un même silo — en gardant le pro dans "1. Gaz"/
+   "5. Électricité", il protège aussi, sans aucun code supplémentaire,
+   contre une cannibalisation pro/grand public sur le même mot-clé.
+
+**Conséquence URL** : `{silo}/{sous-silo-pro}/{slug}/` — même convention
+que tout le reste du site, pas de nouveau niveau de profondeur.
+
+**Cartographie retenue** (4 reprises d'un thème grand public sous angle
+B2B, suffixées `-pro` pour éviter toute ambiguïté de slug avec leur
+équivalent grand public, + 1 thème purement B2B sans équivalent, par
+silo) — **créées via l'API REST catégories**
+(`scripts-maintenance/creer_sous_silos_pro.py`, écriture/DDL — exception
+documentée comme les autres scripts de création de catégorie de ce
+projet —, dry-run par défaut puis `--apply`, idempotent par slug+parent
+et bloquant sur toute collision de slug globale avant d'écrire) :
+
+| id | Nom | Slug | Parent | URL type |
+|---|---|---|---|---|
+| 71 | Contrat Gaz Pro | `contrat-gaz-pro` | 1. Gaz | `/gaz/contrat-gaz-pro/{slug}/` |
+| 72 | Facture Gaz Pro | `facture-gaz-pro` | 1. Gaz | `/gaz/facture-gaz-pro/{slug}/` |
+| 73 | Compteur Gaz Pro | `compteur-gaz-pro` | 1. Gaz | `/gaz/compteur-gaz-pro/{slug}/` |
+| 74 | Fournisseur Gaz Pro | `fournisseur-gaz-pro` | 1. Gaz | `/gaz/fournisseur-gaz-pro/{slug}/` |
+| 75 | Marché de Gros Gaz | `marche-gros-gaz` | 1. Gaz | `/gaz/marche-gros-gaz/{slug}/` |
+| 76 | Contrat Électricité Pro | `contrat-electricite-pro` | 5. Électricité | `/electricite/contrat-electricite-pro/{slug}/` |
+| 77 | Facture Électricité Pro | `facture-electricite-pro` | 5. Électricité | `/electricite/facture-electricite-pro/{slug}/` |
+| 78 | Compteur Électricité Pro | `compteur-electricite-pro` | 5. Électricité | `/electricite/compteur-electricite-pro/{slug}/` |
+| 79 | Fournisseur Électricité Pro | `fournisseur-electricite-pro` | 5. Électricité | `/electricite/fournisseur-electricite-pro/{slug}/` |
+| 80 | Multi-sites Électricité | `multi-sites-electricite` | 5. Électricité | `/electricite/multi-sites-electricite/{slug}/` |
+
+Les 10 créations ont réussi avec exactement le slug demandé (aucun
+suffixe `-2` silencieux dû à une collision non vue). Chaque catégorie a
+reçu une description courte (visible en page d'archive), même
+convention que les autres catégories du site. Validé par dry-run avant
+écriture (logs `20261201-134352-...` et `20261201-134445-...`,
+pont GitHub Actions).
+
+**Explicitement PAS fait, sur demande opérateur** : aucune modification
+de `QUOTAS_SOUS_SILO`/`pipeline.py` — pas d'industrialisation dans le run
+quotidien à ce stade ("il n'est pas encore le moment d'industrialiser").
+`publication-quotidienne.yml` reste par ailleurs en pause depuis le
+23/11/2026 (section plus haut). Ces 10 catégories existent mais ne
+recevront aucun article tant qu'aucune décision de quota/calendrier n'est
+prise — prochaine étape si l'opérateur relance ce chantier.
