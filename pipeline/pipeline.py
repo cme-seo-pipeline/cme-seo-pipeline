@@ -424,6 +424,24 @@ def selectionner_silos_a_traiter(client_bq, config):
     distincte, silo distinct. Gaz passe donc a 6 sous-silos, Aide
     Énergétique a 4 -- total toujours 20/jour (aucun changement de
     volume, uniquement de repartition).
+
+    2 sous-silos supplementaires ajoutes le 01/12/2026 (quota 1/jour
+    chacun, demande operateur explicite -- "on a deja publie dessus et
+    on les reprend dans le pipeline") : "Comparatifs Fournisseurs Gaz"
+    (silo Gaz, id=56, slug "comparatifs-fournisseurs-gaz", 26 articles
+    deja publies) et "Comparatifs Fournisseurs Électricité" (silo
+    Electricite, id=47, slug "comparatifs-fournisseurs-electricite",
+    25 articles deja publies) -- les deux sont des sous-silos PREEXISTANTS,
+    jamais mis au quota quotidien jusqu'ici, verifies en lecture seule
+    (slug/parent/name WordPress exact, via
+    scripts-maintenance/lister_categories_wp.py) avant ajout. Aucun angle
+    force (informationnel par defaut, comme le reste de Gaz/Electricite).
+    Total alors 22 articles/jour sur 22 sous-silos (Gaz 6->7, Electricite
+    5->6, Aide Energetique et Solaire inchanges). Demande explicite de
+    l'operateur de laisser `publication-quotidienne.yml` en pause (voir
+    CLAUDE.md, section "Pause de la publication quotidienne depuis le
+    23/11/2026") -- ce changement de quota ne prend donc effet qu'au
+    moment ou le cron sera reactive, pas de run automatique immediat.
     """
     QUOTAS_SOUS_SILO = [
         ("1. Gaz", "Bouteilles", 1),
@@ -432,11 +450,13 @@ def selectionner_silos_a_traiter(client_bq, config):
         ("1. Gaz", "Contrat Gaz", 1),
         ("1. Gaz", "Chauffage Gaz", 1),
         ("1. Gaz", "Déménagement gaz", 1),
+        ("1. Gaz", "Comparatifs Fournisseurs Gaz", 1),
         ("5. Électricité", "Contrat Électricité", 1),
         ("5. Électricité", "Facture Électricité", 1),
         ("5. Électricité", "Compteur", 1),
         ("5. Électricité", "Chauffage Électricité", 1),
         ("5. Électricité", "Déménagement", 1),
+        ("5. Électricité", "Comparatifs Fournisseurs Électricité", 1),
         ("3. Aide Énergétique", "MaPrimeRénov'", 1),
         ("3. Aide Énergétique", "Chèque énergie", 1),
         ("3. Aide Énergétique", "Aide pompe à chaleur", 1),
