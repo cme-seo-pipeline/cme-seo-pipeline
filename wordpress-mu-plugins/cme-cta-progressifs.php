@@ -625,24 +625,30 @@ add_action('wp_footer', function () {
   // a selectionner (pas de saisie libre) ; les autres types se comportent
   // comme avant (<input>). La case RGPD s'attache toujours au DERNIER ecran
   // (ici : code postal + email), meme principe que ETAPES_APPEL.
+  //
+  // Libelles reformules avec empathie (01/12/2026, demande operateur) --
+  // chaque question posee du point de vue du BENEFICE pour le visiteur
+  // (ce qu'on va faire POUR lui), jamais comme une simple demande de
+  // donnee ("Votre X ?"). ETAPES_APPEL et PAGES_CONTACT_PRO non concernes
+  // (demande limitee aux 6 questions de CE formulaire).
   var PAGES_CONTACT = [
     [
-      { champ: 'prenom', icone: '👋', label: 'Vos nom et prénom ?', type: 'text', placeholder: 'Nom et prénom' },
-      { champ: 'telephone', icone: '📱', label: 'Votre numéro de téléphone ?', type: 'tel', placeholder: '06 12 34 56 78' }
+      { champ: 'prenom', icone: '👋', label: 'Comment devons-nous vous appeler ?', type: 'text', placeholder: 'Nom et prénom' },
+      { champ: 'telephone', icone: '📱', label: 'Sur quel numéro vous rappeler ?', type: 'tel', placeholder: '06 12 34 56 78' }
     ],
     [
-      { champ: 'type_logement', icone: '🏠', label: 'Vous habitez en ?', type: 'choix', options: [
+      { champ: 'type_logement', icone: '🏠', label: 'Vous habitez en appartement ou en maison ?', type: 'choix', options: [
           { valeur: 'appartement', texte: 'Appartement' },
           { valeur: 'maison', texte: 'Maison' }
         ] },
-      { champ: 'statut_occupation', icone: '🔑', label: 'Vous êtes ?', type: 'choix', options: [
+      { champ: 'statut_occupation', icone: '🔑', label: 'Vous êtes propriétaire ou locataire ?', type: 'choix', options: [
           { valeur: 'proprietaire', texte: 'Propriétaire' },
           { valeur: 'locataire', texte: 'Locataire' }
         ] }
     ],
     [
-      { champ: 'code_postal', icone: '📍', label: 'Votre code postal ?', type: 'text', inputmode: 'numeric', placeholder: '75001' },
-      { champ: 'email', icone: '✉️', label: 'Votre adresse e-mail ?', type: 'email', placeholder: 'vous@exemple.fr' }
+      { champ: 'code_postal', icone: '📍', label: 'Quel est le code postal de votre logement ?', type: 'text', inputmode: 'numeric', placeholder: '75001' },
+      { champ: 'email', icone: '✉️', label: 'À quelle adresse pouvons-nous vous écrire ?', type: 'email', placeholder: 'vous@exemple.fr' }
     ]
   ];
 
