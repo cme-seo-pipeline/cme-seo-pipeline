@@ -354,6 +354,50 @@
  *    contrainte pour le script retroactif
  *    (scripts-maintenance/retrofit_promesse_cta_articles.py) : a ne lancer
  *    qu'une fois ce fichier deploye.
+ *
+ * CHANTIER DU 01/12/2026, suite -- questionnaire specifique aux sous-silos
+ * Pro (B2B) : demande operateur explicite ("appartement ou maison"/
+ * "proprietaire ou locataire" n'ont aucun sens pour une entreprise ; il faut
+ * un numero SIREN/SIRET, si l'entreprise est en cours de creation, et des
+ * questions adaptees a cette cible). Profondeur tranchee par question
+ * explicite a l'operateur (cout d'une mauvaise UX trop eleve pour deviner
+ * sur un segment tout neuf, zero donnee de conversion) : "3 ecrans / 6
+ * champs -- comme le grand public" (recommande et retenu), plutot qu'une
+ * version reduite a 4 ou 2 champs.
+ *  - Nouvelle table PAGES_CONTACT_PRO (meme structure que PAGES_CONTACT,
+ *    schema "2 -> 2 -> 2" identique), consultee a la place de PAGES_CONTACT
+ *    quand estSousSiloPro est vrai (variante 'contact' UNIQUEMENT -- la
+ *    variante 'appel', ETAPES_APPEL, n'est pas concernee, aucun changement).
+ *    Ecran 1 INCHANGE (nom/prenom + telephone, la question du contact
+ *    humain reste la meme quelle que soit la cible). Ecran 2 : nom de
+ *    l'entreprise (texte) + statut (choix "Deja creee"/"En cours de
+ *    creation") a la place de logement/occupation. Ecran 3 : SIRET ou
+ *    SIREN (texte, OPTIONNEL -- une entreprise en cours de creation n'a pas
+ *    encore ce numero) + e-mail PROFESSIONNEL, a la place de code postal
+ *    (moins pertinent en B2B qu'un canal de recontact).
+ *  - Nouvelle notion de champ OPTIONNEL (champDef.optionnel, voir
+ *    validerChampContact) -- premiere utilisation de ce concept dans ce
+ *    fichier (jusqu'ici, tout champ affiche etait obligatoire pour avancer).
+ *    Court-circuite la validation si la valeur est vide, sans empecher la
+ *    validation normale si une valeur EST saisie (ex. un SIRET renseigne est
+ *    quand meme verifie : 9 chiffres (SIREN) ou 14 (SIRET)).
+ *  - envoyerLead() prend desormais un 5e parametre (estPro) : paquet
+ *    entreprise/statut_entreprise/siret (+ email conserve) au lieu de
+ *    type_logement/statut_occupation/code_postal pour ces sous-silos.
+ *  - LIMITE CONNUE, ASSUMEE A CE STADE (aucune action immediate requise) :
+ *    les 10 sous-silos Pro n'ont encore AUCUN article publie au 01/12/2026
+ *    (voir CLAUDE.md, "Sous-silos pro B2B") -- ce formulaire ne peut donc
+ *    pas encore s'afficher en pratique. tracking-api/server.py construit la
+ *    ligne BigQuery leads_convertis a forme FIXE (pas de passthrough) et ne
+ *    connait pas encore entreprise/statut_entreprise/siret -- si ce
+ *    formulaire recevait une soumission reelle AVANT que la chaine de
+ *    donnees ne soit etendue (meme cascade a 3 etapes que le chantier du
+ *    24/11/2026 : colonnes BigQuery -> route Cloud Run -> colonnes Google
+ *    Sheets), ces 3 champs arriveraient au relais mais seraient
+ *    silencieusement ignores (meme famille de piege que register_post_meta
+ *    plus haut) -- prenom/telephone/email resteraient neanmoins captures
+ *    normalement. A completer AVANT toute industrialisation reelle d'un
+ *    sous-silo Pro au quota quotidien.
  */
 if (!defined('ABSPATH')) {
     exit;
@@ -597,6 +641,32 @@ add_action('wp_footer', function () {
       { champ: 'email', icone: '✉️', label: 'Votre adresse e-mail ?', type: 'email', placeholder: 'vous@exemple.fr' }
     ]
   ];
+
+  // Variante 'contact', sous-silos PRO (B2B, 01/12/2026, voir docblock) --
+  // MEME profondeur que le grand public (3 ecrans / 6 champs, decision
+  // operateur explicite), contenu adapte a une cible professionnelle. Ecran
+  // 1 INCHANGE (nom/prenom + telephone). Ecran 2 : identite de l'entreprise
+  // a la place de logement/occupation. Ecran 3 : SIRET/SIREN (OPTIONNEL --
+  // voir champDef.optionnel, validerChampContact -- une entreprise "en cours
+  // de creation" n'en a pas encore) + e-mail professionnel a la place du
+  // code postal.
+  var PAGES_CONTACT_PRO = [
+    [
+      { champ: 'prenom', icone: '👋', label: 'Vos nom et prénom ?', type: 'text', placeholder: 'Nom et prénom' },
+      { champ: 'telephone', icone: '📱', label: 'Votre numéro de téléphone ?', type: 'tel', placeholder: '06 12 34 56 78' }
+    ],
+    [
+      { champ: 'entreprise', icone: '🏢', label: 'Nom de votre entreprise ?', type: 'text', placeholder: 'Nom de l’entreprise' },
+      { champ: 'statut_entreprise', icone: '📋', label: 'Votre entreprise est ?', type: 'choix', options: [
+          { valeur: 'creee', texte: 'Déjà créée' },
+          { valeur: 'creation', texte: 'En cours de création' }
+        ] }
+    ],
+    [
+      { champ: 'siret', icone: '🔢', label: 'SIRET ou SIREN (si déjà attribué)', type: 'text', inputmode: 'numeric', placeholder: '123 456 789 00012', optionnel: true },
+      { champ: 'email', icone: '✉️', label: 'Votre e-mail professionnel ?', type: 'email', placeholder: 'vous@entreprise.fr' }
+    ]
+  ];
   // Lien vers la vraie page legale du site, meme URL et meme esprit de formule
   // que les cases RGPD des anciens simulateurs (wordpress-plugins/simulateur-*),
   // pour rester cohérent avec ce qui existe déjà ailleurs sur le site.
@@ -760,7 +830,7 @@ add_action('wp_footer', function () {
   // variante='appel' (01/11/2026) : meme relais, `tool` distinct pour isoler
   // les leads "avant d'appeler" du formulaire de contact classique dans les
   // analyses et dans leads_convertis -- voir docblock.
-  function envoyerLead(valeurs, position, silo, variante) {
+  function envoyerLead(valeurs, position, silo, variante, estPro) {
     try {
       var estAppel = variante === 'appel';
       var payload = {
@@ -772,13 +842,27 @@ add_action('wp_footer', function () {
         source_page: window.location.href
       };
       if (!estAppel) {
-        // Nouveaux champs (24/11/2026, voir PAGES_CONTACT/docblock) --
-        // variante 'contact' uniquement. La variante 'appel' garde un
-        // payload strictement identique a avant ce chantier.
-        payload.type_logement = valeurs.type_logement || '';
-        payload.statut_occupation = valeurs.statut_occupation || '';
-        payload.code_postal = valeurs.code_postal || '';
-        payload.email = valeurs.email || '';
+        if (estPro) {
+          // Champs Pro (01/12/2026, voir PAGES_CONTACT_PRO/docblock) --
+          // entreprise/statut_entreprise/siret a la place de
+          // type_logement/statut_occupation/code_postal. LIMITE CONNUE
+          // (voir docblock) : tracking-api/server.py ne connait pas encore
+          // ces 3 cles a ce stade -- silencieusement ignorees cote BigQuery
+          // tant que la cascade (BigQuery/Cloud Run/Sheets) n'est pas faite,
+          // sans impact sur prenom/telephone/email.
+          payload.entreprise = valeurs.entreprise || '';
+          payload.statut_entreprise = valeurs.statut_entreprise || '';
+          payload.siret = valeurs.siret || '';
+          payload.email = valeurs.email || '';
+        } else {
+          // Champs grand public (24/11/2026, voir PAGES_CONTACT/docblock) --
+          // variante 'contact' uniquement. La variante 'appel' garde un
+          // payload strictement identique a avant ce chantier.
+          payload.type_logement = valeurs.type_logement || '';
+          payload.statut_occupation = valeurs.statut_occupation || '';
+          payload.code_postal = valeurs.code_postal || '';
+          payload.email = valeurs.email || '';
+        }
       }
       var body = JSON.stringify(payload);
       if (navigator.sendBeacon) {
@@ -918,7 +1002,7 @@ add_action('wp_footer', function () {
             }
             if (premiereErreur) { afficherErreurAppel(premiereErreur); return; }
             afficherErreurAppel('');
-            envoyerLead(valeurs, n, prefixe, variante);
+            envoyerLead(valeurs, n, prefixe, variante, estSousSiloPro);
             journaliserInteraction({ type_evenement: 'form_etape', position_contenu: n, etape: 'termine', silo: prefixe, cible: variante });
             DERNIER_ETAT = null;
             // Meme comportement que le popup du bouton telephone du header
@@ -938,13 +1022,17 @@ add_action('wp_footer', function () {
           // corps etait bleu clair). Le segment ACTIF recoit en plus la
           // classe de pulsation CSS (cme-mf-point-actif, voir injecterStyles) --
           // rendu "comme un jeu" demande par l'operateur.
+          // Pro vs grand public (01/12/2026, voir docblock) : seul le
+          // CONTENU des champs change, toute la mecanique d'ecrans/
+          // validation/navigation ci-dessous reste partagee a 100%.
+          var pagesDefContact = estSousSiloPro ? PAGES_CONTACT_PRO : PAGES_CONTACT;
           var pointsHtml = '<div class="cme-mf-progression" style="display:flex;gap:6px;margin-bottom:14px;">' +
-            PAGES_CONTACT.map(function (_, idx) {
+            pagesDefContact.map(function (_, idx) {
               return '<span class="cme-mf-point' + (idx === 0 ? ' cme-mf-point-actif' : '') + '" data-idx="' + idx + '" style="height:5px;flex:1;border-radius:3px;background:' + (idx === 0 ? FORMULAIRE_ACCENT : 'rgba(255,255,255,.18)') + ';transition:background .2s;"></span>';
             }).join('') +
           '</div>';
-          corpsWrap.innerHTML = pointsHtml + PAGES_CONTACT.map(function (page, idx) {
-            var estDerniere = idx === PAGES_CONTACT.length - 1;
+          corpsWrap.innerHTML = pointsHtml + pagesDefContact.map(function (page, idx) {
+            var estDerniere = idx === pagesDefContact.length - 1;
             var champsHtml = page.map(champHtml).join('');
             var piedHtml = estDerniere ? rgpdHtml : '';
             var texteBtn = estDerniere ? 'Envoyer →' : 'Suivant →';
@@ -988,11 +1076,21 @@ add_action('wp_footer', function () {
 
           function validerChampContact(champDef, valeur) {
             valeur = (valeur || '').trim();
+            // Champ optionnel (01/12/2026, Pro -- voir PAGES_CONTACT_PRO/docblock) :
+            // vide accepte sans autre verification (ex. SIRET pas encore attribue).
+            // Si une valeur EST saisie, elle est quand meme validee normalement
+            // ci-dessous (pas de court-circuit pour un champ rempli).
+            if (champDef.optionnel && !valeur) { return ''; }
             if (champDef.type === 'choix') { return valeur ? '' : 'Merci de faire un choix.'; }
             if (champDef.champ === 'prenom') { return valeur.length >= 2 ? '' : 'Entrez vos nom et prénom.'; }
             if (champDef.champ === 'telephone') { return valeur.replace(/\D/g, '').length >= 8 ? '' : 'Numéro invalide.'; }
             if (champDef.champ === 'code_postal') { return valeur.replace(/\D/g, '').length === 5 ? '' : 'Code postal invalide.'; }
             if (champDef.champ === 'email') { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valeur) ? '' : 'E-mail invalide.'; }
+            if (champDef.champ === 'entreprise') { return valeur.length >= 2 ? '' : 'Entrez le nom de l’entreprise.'; }
+            if (champDef.champ === 'siret') {
+              var chiffresSiret = valeur.replace(/\D/g, '');
+              return (chiffresSiret.length === 9 || chiffresSiret.length === 14) ? '' : 'SIRET (14 chiffres) ou SIREN (9 chiffres) invalide.';
+            }
             return '';
           }
           function afficherErreurPage(pageEl, msg) {
@@ -1002,15 +1100,21 @@ add_action('wp_footer', function () {
             else { erreurEl.style.display = 'none'; }
           }
           function afficherMerciContact() {
+            // Message Pro distinct (01/12/2026) -- meme ton B2B que
+            // PAR_SOUS_SILO pour ces sous-silos, aucune mecanique
+            // supplementaire necessaire.
+            var messageMerci = estSousSiloPro
+              ? 'Merci, un conseiller dédié aux professionnels vous recontacte rapidement.'
+              : 'Merci, un expert vous recontacte rapidement.';
             corpsWrap.innerHTML =
               '<div style="text-align:center;padding:6px 0;">' +
                 '<div style="font-size:28px;">✅</div>' +
-                '<div style="font-weight:700;font-size:15px;color:#fff;margin-top:8px;">Merci, un expert vous recontacte rapidement.</div>' +
+                '<div style="font-weight:700;font-size:15px;color:#fff;margin-top:8px;">' + messageMerci + '</div>' +
               '</div>';
           }
           function validerPageActuelle() {
             var pageEl = pagesEl[pageActuelle];
-            var page = PAGES_CONTACT[pageActuelle];
+            var page = pagesDefContact[pageActuelle];
             var premiereErreur = '';
             for (var k = 0; k < page.length; k++) {
               var champDef = page[k];
@@ -1025,7 +1129,7 @@ add_action('wp_footer', function () {
               var erreur = validerChampContact(champDef, valeurActuelle);
               if (erreur && !premiereErreur) { premiereErreur = erreur; }
             }
-            if (!premiereErreur && pageActuelle === PAGES_CONTACT.length - 1) {
+            if (!premiereErreur && pageActuelle === pagesDefContact.length - 1) {
               var caseRgpd = pageEl.querySelector('.cme-mf-rgpd-case');
               if (caseRgpd && !caseRgpd.checked) { premiereErreur = 'Merci d’accepter la politique de confidentialité pour continuer.'; }
             }
@@ -1035,8 +1139,8 @@ add_action('wp_footer', function () {
           }
           function allerPageSuivante() {
             if (!validerPageActuelle()) { return; }
-            if (pageActuelle === PAGES_CONTACT.length - 1) {
-              envoyerLead(valeursContact, n, prefixe, variante);
+            if (pageActuelle === pagesDefContact.length - 1) {
+              envoyerLead(valeursContact, n, prefixe, variante, estSousSiloPro);
               journaliserInteraction({ type_evenement: 'form_etape', position_contenu: n, etape: 'termine', silo: prefixe, cible: variante });
               DERNIER_ETAT = null;   // termine : plus rien a detecter comme abandon pour cette instance
               afficherMerciContact();

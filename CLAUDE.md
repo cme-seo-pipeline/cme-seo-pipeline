@@ -5042,3 +5042,86 @@ promesse par article) n'est visible en production tant que l'opérateur
 n'a pas effectué l'étape 1 de la séquence de déploiement ci-dessus. Le
 script rétroactif ne doit être lancé qu'après confirmation explicite de
 cette étape.
+
+## Questionnaire du mini-formulaire adapté aux sous-silos Pro (B2B) (01/12/2026)
+
+Suite directe du chantier reskin/Niveau 2 ci-dessus, même jour. Demande
+opérateur explicite : le mini-formulaire "contact" (6 champs/3 écrans
+depuis le 24/11/2026) pose des questions dénuées de sens pour les 10
+sous-silos Pro créés le même jour (voir "Sous-silos pro B2B" plus haut) —
+"appartement ou maison", "propriétaire ou locataire" — alors qu'il faudrait
+un numéro SIREN/SIRET, savoir si l'entreprise est en cours de création, et
+des questions adaptées à cette cible. L'opérateur posait lui-même la
+question ouverte de la profondeur ("est-ce que sur le pro on doit réduire
+le nombre de questions").
+
+**Tranché par question explicite avant implémentation** (coût d'une
+mauvaise UX trop élevé pour deviner sur un segment tout neuf, zéro donnée
+de conversion disponible pour arbitrer) : 3 options présentées (6 champs/3
+écrans comme le grand public ; 4 champs/2 écrans ; 2 champs/1 écran comme
+la variante 'appel') — **réponse opérateur : "3 écrans / 6 champs — comme
+le grand public"**, la plus riche des trois.
+
+**Implémenté** (`wordpress-mu-plugins/cme-cta-progressifs.php`) :
+- Nouvelle table `PAGES_CONTACT_PRO` (même structure "2 → 2 → 2" que
+  `PAGES_CONTACT`), consultée à la place de cette dernière dans `creer()`
+  quand `estSousSiloPro` est vrai — variante `'contact'` **uniquement**,
+  `ETAPES_APPEL`/variante `'appel'` totalement inchangée. Écran 1 **inchangé**
+  (nom/prénom + téléphone — la question du contact humain reste la même).
+  Écran 2 : nom de l'entreprise (texte) + statut (choix "Déjà créée"/"En
+  cours de création"), à la place de logement/occupation. Écran 3 : SIRET
+  ou SIREN (texte, **optionnel** — une entreprise en cours de création n'a
+  pas encore ce numéro) + e-mail **professionnel**, à la place du code
+  postal (moins pertinent en B2B qu'un canal de recontact).
+- Nouvelle notion de champ **optionnel** (`champDef.optionnel`, première
+  utilisation dans ce fichier — jusqu'ici tout champ affiché était
+  obligatoire pour avancer) : `validerChampContact()` court-circuite en
+  acceptant vide, mais continue à valider normalement si une valeur est
+  réellement saisie (un SIRET renseigné est quand même vérifié : 9 chiffres
+  pour un SIREN, 14 pour un SIRET, chiffres seuls comptés — espaces
+  tolérés en saisie).
+- `envoyerLead()` prend un 5e paramètre (`estPro`) : envoie
+  `entreprise`/`statut_entreprise`/`siret` (+ `email` conservé) au lieu de
+  `type_logement`/`statut_occupation`/`code_postal` pour ces sous-silos.
+  Message "Merci" final également différencié (ton B2B, cohérent avec
+  `PAR_SOUS_SILO`).
+- Toute la mécanique d'écrans/navigation/RGPD/tracking de progression
+  (`pagesDefContact`, calculé une fois par instance de formulaire selon
+  `estSousSiloPro`) reste strictement partagée entre les deux jeux de
+  champs — zéro duplication de logique, seul le contenu des champs change.
+
+**Limite connue, assumée à ce stade (aucune action immédiate requise)** :
+les 10 sous-silos Pro n'ont encore **aucun article publié** (créés le même
+jour, pas encore au quota quotidien — voir "Sous-silos pro B2B" plus haut),
+donc ce formulaire ne peut pas encore s'afficher en pratique.
+`tracking-api/server.py` construit la ligne BigQuery `leads_convertis` à
+forme **fixe** (pas de passthrough, même limite déjà documentée pour les 6
+champs du 24/11/2026) et ne connaît pas encore `entreprise`/
+`statut_entreprise`/`siret` — si ce formulaire recevait une soumission
+réelle avant que la chaîne de données ne soit étendue, ces 3 champs
+arriveraient au relais mais seraient silencieusement ignorés côté
+BigQuery (même famille de piège que `register_post_meta`), sans impact
+sur prénom/téléphone/email. **À compléter avant toute industrialisation
+réelle d'un sous-silo Pro au quota quotidien**, même cascade à 3 étapes
+que le chantier du 24/11/2026 : colonnes BigQuery (`ALTER TABLE ADD
+COLUMN IF NOT EXISTS entreprise/statut_entreprise/siret STRING` sur
+`leads_convertis`) → route `/api/log-lead` de `tracking-api/server.py`
+(ajouter ces 3 clés au dict `row` à forme fixe, redéploiement Cloud Run
+opérateur) → colonnes `apps-scripts/cme-formulaire-article-leads.gs`
+(ajout en fin de `HEADERS`, redéploiement opérateur script.google.com).
+
+**Validation** : `php -l` OK. Extraction du bloc JS + `node --check` OK.
+Test de logique isolé (`validerChampContact()`, sans DOM) sur 10 cas :
+SIRET vide/espaces (optionnel, accepté), SIREN 9 chiffres, SIRET 14
+chiffres, SIRET avec espaces, SIRET trop court (rejeté), nom d'entreprise
+trop court (rejeté) et valide, choix entreprise vide (rejeté) et rempli —
+tous les cas passent.
+
+**Pas encore déployé en cPanel** — à regrouper dans le même lot de
+déploiement cPanel que le chantier reskin/Niveau 2 ci-dessus (même
+fichier, même séquence de vérification). Rien à tester visuellement pour
+cette partie Pro tant qu'aucun article Pro n'est publié (le formulaire
+Pro ne peut littéralement pas s'afficher avant l'industrialisation d'au
+moins un sous-silo Pro) — à vérifier visuellement (`?t=$RANDOM`,
+`?cta60=1`) dès que le premier article Pro sera publié, et à compléter la
+cascade de données ci-dessus avant cette première publication.
