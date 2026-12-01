@@ -5495,5 +5495,118 @@ Actions déjà démarré a sa copie du dépôt figée au `checkout` initial,
 pousser un nouveau commit sur `main` pendant son exécution ne peut
 structurellement pas l'affecter (ce n'est pas une question de risque, mais
 une impossibilité technique). Le reskin + les 2 nouveaux types + le badge
-Pro s'appliqueront donc au prochain déclenchement (cron du 03/12/2026, ou
-un nouveau déclenchement manuel).
+Pro s'appliqueront donc au prochain déclenchement (cron du **02/12/2026**
+— correction : mercredi, jour ouvré, pas le 03/12 comme indiqué par erreur
+à l'opérateur le 01/12 au soir, erreur relevée et corrigée par l'opérateur
+lui-même — ou un nouveau déclenchement manuel).
+
+## Logo de marque intégré dans toutes les images (principales + schémas) (01/12/2026, suite)
+
+Demande opérateur explicite, même soirée que le reskin brand ci-dessus :
+*"si on peut intégrer notre logo partout dans toutes les images que ce
+soit principales et les autres c'est important pour renforcer le brand de
+notre plateforme"* — portée large et sans ambiguïté : les images à la une
+(`generer_carte_titre()`) ET les 5 schémas SVG internes
+(`generer_flowchart_svg`/`generer_technique_svg`/`generer_comparatif_svg`/
+`generer_chiffres_svg`/`generer_checklist_svg`).
+
+**Correction importante avant toute implémentation — mauvaise source de
+marque identifiée dans un chantier antérieur** : le reskin du
+mini-formulaire CTA (voir plus haut, section "Personnalisation des
+messages CTA... design du mini-formulaire reskiné") avait utilisé les
+couleurs navy `#0a1120`/bleu `#60a5fa` de
+`scripts-maintenance/patch_logo_entete.py` comme *"seule source fiable de
+l'identité de marque accessible depuis ce sandbox"*. Relecture de ce
+script au moment de ce chantier : il patche en réalité
+`pipeline/server.py`, le tableau de bord admin interne **"ORCAAS"**
+(outil technique distinct, pas le site public comprendre-mon-energie.fr)
+avec une icône en forme d'aigle/oiseau — **aucun rapport avec la marque du
+site public**. Le reskin CTA déjà livré et validé par l'opérateur en
+production n'a pas été retouché pour autant (changement disruptif non
+demandé, couleurs déjà confirmées visuellement en prod) — mais ce
+chantier logo utilise une source différente et beaucoup plus fiable,
+trouvée dans le dépôt : `cme-mobile/assets/logo-source.png` (328×348px,
+fond transparent), le logo de l'application mobile CME — icône éclair/
+feuille verte dans un anneau gris, avec le wordmark cursif "Comprendre Mon
+Énergie" en dessous. Trouvé aux côtés des assets d'icône Android standard
+(`icon.png`, `adaptive-icon.png`, `icon-store-512.png`,
+`feature-graphic.png`) — signe clair que c'est la marque officielle de
+l'app mobile CME, donc très probablement identique/quasi-identique au
+logo réel du site (non vérifiable avec 100% de certitude depuis ce
+sandbox, sans accès visuel au header du site live, mais c'est le seul
+actif graphique réellement "Comprendre Mon Énergie" trouvé dans tout le
+dépôt).
+
+**Asset bundlé dans le dépôt** (même convention que
+`pipeline/assets/fonts/LiberationSans-*.ttf`, 11/11/2026) :
+`pipeline/assets/logo/logo_icone.png` — recadré UNE SEULE FOIS à la racine
+du dépôt (PIL, crop sur les 56% supérieurs de la hauteur pour exclure le
+wordmark cursif illisible à la taille d'incrustation visée, puis
+auto-crop sur la bounding box du contenu non-transparent), 144×187px,
+fond transparent, ~25 Ko.
+
+**Implémentation** (`pipeline/pipeline.py`) :
+- `LOGO_ICONE_PNG`/`LOGO_ICONE_RATIO` (constantes) + `_svg_logo_b64()`
+  (encode l'asset en base64 une seule fois par process, cache sur
+  l'attribut de fonction, repli silencieux chaîne vide si l'asset est
+  absent/illisible) + `_charger_logo_matplotlib()` (même principe côté
+  matplotlib, `matplotlib.image.imread()`, repli `None`) — les deux
+  chargent le MÊME fichier source, juste dans deux représentations
+  différentes selon le moteur de rendu consommateur.
+- **Schémas SVG (5 types)** : un seul point d'intégration,
+  `_svg_entete_premium()` (déjà le point d'en-tête partagé par les 5
+  générateurs depuis le reskin du 01/12/2026, voir plus haut) — incruste
+  le logo en coin haut-droit (hauteur fixe 24px, opacité 0.92, même zone
+  verticale `y<38` que le titre/trait d'accent, donc aucune position en
+  dessous n'a besoin de changer). `xmlns:xlink="http://www.w3.org/1999/xlink"`
+  ajouté à la balise racine `<svg>` des 5 générateurs (nécessaire pour
+  l'attribut `xlink:href` de la balise `<image>`).
+  **Correctif de budget de largeur appliqué en cours de route** : le
+  budget de largeur du titre d'en-tête (`ajuster_texte_svg(titre, 13,
+  True, largeur-100)`, réduit depuis `largeur-40`) — nécessaire
+  uniquement pour `generer_technique_svg()` (seul des 5 générateurs à
+  passer un **titre variable** à `_svg_entete_premium()`, les 4 autres
+  passant une chaîne fixe courte type "Les étapes clés"/"Tableau
+  comparatif") : sans cette réduction, un titre technique proche de
+  l'ancien budget (`largeur-40`) pouvait, centré, déborder jusqu'à x=660
+  — à l'intérieur de la zone du logo (x≈635-666) — chevauchement qui
+  n'aurait jamais été détecté par les tests précédents (titres courts/
+  fixes uniquement). Vérifié par calcul puis par rendu réel avec un titre
+  technique volontairement long (voir validation ci-dessous).
+- **Images à la une** (`generer_carte_titre()`) : `OffsetImage`/
+  `AnnotationBbox` (`matplotlib.offsetbox`), positionné à `(1140, 100)`,
+  `box_alignment=(1, 0)` (ancrage bas-droite) — juste au-dessus du texte
+  "Comprendre Mon Énergie" existant, même alignement (`ha='right'`).
+  `zoom=0.11` calibré pour le `figsize=(12, 6.3)`/`dpi=100` de cette
+  fonction. Enveloppé dans un `try/except` — un asset absent/illisible ne
+  doit jamais faire échouer la génération de l'image à la une (même
+  philosophie fail-safe que partout ailleurs dans ce fichier).
+
+**Validé en conditions réelles** (pas une réimplémentation de la logique —
+import direct de `pipeline.py` via la technique de stub `google.cloud`/
+`google.auth` déjà utilisée ailleurs dans ce projet) :
+- Les 5 types de schémas rendus avec de vraies données (dont un titre
+  technique volontairement long et réaliste, le cas le plus à risque pour
+  le chevauchement logo/titre) via `rsvg-convert` — **zéro chevauchement
+  sur les 5**, logo discret et lisible en coin haut-droit dans tous les
+  cas.
+- 4 scénarios de carte-titre : Gaz simple (fond bleu), Électricité Pro
+  avec titre long 4 lignes + badge "ENTREPRISE" + mot-clé affiché (le
+  scénario le plus chargé en contenu simultané), Solaire fond vert sans
+  icône sous-silo dédiée, Solaire fond vert **avec** l'icône sous-silo
+  `dessiner_icone_sous_silo()` déclenchée (sous-silo exact "Panneaux
+  solaires") — **zéro chevauchement dans les 4 cas**, y compris la
+  coexistence simultanée des deux systèmes d'icône (logo bas-droite +
+  icône sous-silo haut-droite) sur le dernier cas, et logo resté
+  clairement lisible sur le fond vert foncé malgré la proximité de teinte
+  avec l'icône elle-même verte.
+
+`python3 -m py_compile pipeline/pipeline.py` validé (seul le
+`SyntaxWarning` préexistant non lié). **Pas encore validé sur un run réel
+de `publication-quotidienne.yml`** — prendra effet automatiquement au
+prochain run (02/12/2026, voir correction de date ci-dessus), modification
+pure de `pipeline.py` + un fichier asset bundlé, aucun déploiement cPanel
+nécessaire (contrairement aux chantiers mu-plugin PHP de ce fichier). À
+confirmer visuellement sur un vrai article publié ce jour-là que le logo
+apparaît bien sur l'image à la une ET sur au moins un des schémas
+internes.

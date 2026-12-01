@@ -5667,6 +5667,53 @@ def ajuster_texte_svg(texte, taille_px, gras, largeur_max_px, marge=SVG_MARGE_SE
 SVG_FOND_GRADIENT_1 = "#0f172a"
 SVG_FOND_GRADIENT_2 = "#1e3a8a"
 
+# Logo de marque (01/12/2026, voir CLAUDE.md "Integration du logo...") :
+# source reelle = cme-mobile/assets/logo-source.png (icone du logo mobile
+# CME -- eclair/feuille vert dans un anneau gris -- PAS les couleurs de
+# scripts-maintenance/patch_logo_entete.py, qui patchent un outil interne
+# distinct "ORCAAS", sans rapport avec le site public malgre un usage
+# anterieur a tort comme "source de marque" pour le reskin du 01/12/2026 du
+# mini-formulaire). Recadre une seule fois a la racine du depot (juste
+# l'icone, sans le wordmark texte en cursive -- illisible a la taille
+# d'incrustation visee) : pipeline/assets/logo/logo_icone.png, 144x187px,
+# fond transparent.
+LOGO_ICONE_PNG = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "assets", "logo", "logo_icone.png"
+)
+LOGO_ICONE_RATIO = 144 / 187  # largeur/hauteur de l'asset source
+
+
+def _svg_logo_b64():
+    """Encode le logo en base64 une seule fois par process (cache simple sur
+    l'attribut de la fonction), pour l'incruster en filigrane discret dans
+    les 5 schemas SVG (coin haut-droit, voir _svg_entete_premium ci-dessous).
+    Repli silencieux (chaine vide -> aucun <image> genere) si l'asset est
+    introuvable/illisible -- ne doit jamais faire echouer la generation d'un
+    schema pour un probleme d'asset cosmetique."""
+    if not hasattr(_svg_logo_b64, "_cache"):
+        try:
+            with open(LOGO_ICONE_PNG, "rb") as f:
+                _svg_logo_b64._cache = base64.b64encode(f.read()).decode("ascii")
+        except Exception:
+            _svg_logo_b64._cache = ""
+    return _svg_logo_b64._cache
+
+
+def _charger_logo_matplotlib():
+    """Equivalent de _svg_logo_b64() pour le cote matplotlib
+    (generer_carte_titre, image a la une) : charge le MEME asset
+    (LOGO_ICONE_PNG) en tableau numpy via matplotlib.image.imread, une
+    seule fois par process (cache simple sur l'attribut de la fonction).
+    Renvoie None (jamais d'exception) si l'asset est absent/illisible --
+    l'appelant doit alors simplement ne rien dessiner."""
+    if not hasattr(_charger_logo_matplotlib, "_cache"):
+        try:
+            import matplotlib.image as mpimg
+            _charger_logo_matplotlib._cache = mpimg.imread(LOGO_ICONE_PNG)
+        except Exception:
+            _charger_logo_matplotlib._cache = None
+    return _charger_logo_matplotlib._cache
+
 
 def _svg_fond_premium(index, largeur, hauteur, couleur):
     """Fond degrade navy (voir SVG_FOND_GRADIENT_1/2 ci-dessus) + une lueur
@@ -5695,11 +5742,41 @@ def _svg_entete_premium(titre, couleur, largeur):
     l'ancien bandeau plein des 3 generateurs historiques, donc aucune
     position en dessous (etapes, cercles, colonnes...) n'a besoin de
     changer pour ce reskin. Titre protege par ajuster_texte_svg (meme
-    garde-fou que partout ailleurs dans ce fichier)."""
-    titre_s = ajuster_texte_svg(titre, 13, True, largeur - 40)
+    garde-fou que partout ailleurs dans ce fichier). Budget de largeur
+    reduit a largeur-100 (au lieu de largeur-40) pour laisser une marge au
+    logo incruste en coin haut-droit (voir plus bas) -- necessaire
+    uniquement pour generer_technique_svg (seul des 5 generateurs a passer
+    un TITRE VARIABLE ici, les 4 autres passant une chaine fixe courte,
+    donc deja tres en dessous de n'importe quel budget) : sans cette
+    reduction, un titre technique proche du budget precedent (largeur-40)
+    pouvait, centre, deborder jusqu'a x=660 -- a l'interieur de la zone du
+    logo (x~635-666) -- chevauchement verifie par le calcul avant ce
+    correctif, jamais rencontre dans les tests prealables car ceux-ci
+    n'utilisaient que des titres courts/fixes.
+
+    Point d'integration UNIQUE du logo de marque dans les 5 schemas SVG
+    (demande operateur du 01/12/2026, "integrer notre logo partout... pour
+    renforcer le brand") : incruste en coin haut-droit, sous forme d'image
+    <image> encodee en base64 (voir _svg_logo_b64 ci-dessus) -- un seul
+    point d'ajout profite automatiquement aux 5 types de schemas, plutot
+    que de dupliquer la balise dans chacun. Hauteur fixe 24px (meme zone
+    verticale y<38 que le titre/trait d'accent ci-dessus, donc aucun risque
+    de chevauchement avec le contenu en dessous), opacite 0.92 (discret,
+    jamais au point de concurrencer le titre). Repli silencieux si l'asset
+    est absent (_svg_logo_b64() renvoie alors une chaine vide)."""
+    titre_s = ajuster_texte_svg(titre, 13, True, largeur - 100)
+    logo_b64 = _svg_logo_b64()
+    logo_tag = ""
+    if logo_b64:
+        logo_h = 24
+        logo_w = logo_h * LOGO_ICONE_RATIO
+        logo_x = largeur - 14 - logo_w
+        logo_tag = (f'<image x="{logo_x:.1f}" y="7" width="{logo_w:.1f}" height="{logo_h}" '
+                    f'opacity="0.92" xlink:href="data:image/png;base64,{logo_b64}"/>')
     return (f'<text x="{largeur//2}" y="24" text-anchor="middle" fill="white" '
             f'font-size="13" font-weight="bold">{titre_s}</text>'
-            f'<rect x="{largeur//2-20}" y="32" width="40" height="3" rx="1.5" fill="{couleur}"/>')
+            f'<rect x="{largeur//2-20}" y="32" width="40" height="3" rx="1.5" fill="{couleur}"/>'
+            f'{logo_tag}')
 
 
 def get_couleur_silo(silo_name):
@@ -5810,7 +5887,7 @@ def generer_flowchart_svg(labels, descriptions, couleur, index=0):
     # AUCUNE position/largeur ci-dessus ou plus bas n'est modifiee par ce
     # reskin -- uniquement les couleurs/fills/strokes.
     defs, fond = _svg_fond_premium(index, largeur, hauteur, couleur)
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {largeur} {hauteur}"
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {largeur} {hauteur}"
      style="font-family:{SVG_POLICE_FAMILLE};background:{SVG_FOND_GRADIENT_1};border-radius:8px;">
   <defs>{defs}</defs>
   {fond}
@@ -5887,7 +5964,7 @@ def generer_technique_svg(titre, composants, couleur, index=0):
     # composant) + fond degrade navy. Rayons, positions et budget de texte
     # strictement inchanges par ce reskin.
     defs, fond = _svg_fond_premium(index, largeur, hauteur, couleur)
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {largeur} {hauteur}"
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {largeur} {hauteur}"
      style="font-family:{SVG_POLICE_FAMILLE};background:{SVG_FOND_GRADIENT_1};border-radius:8px;">
   <defs>{defs}</defs>
   {fond}
@@ -5944,7 +6021,7 @@ def generer_comparatif_svg(items, criteres, couleur, index=0):
     largeur_valeur_cellule = col_w - 16  # meme largeur que la barre de score
 
     defs, fond = _svg_fond_premium(index, largeur, hauteur, couleur)
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {largeur} {hauteur}"
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {largeur} {hauteur}"
      style="font-family:{SVG_POLICE_FAMILLE};background:{SVG_FOND_GRADIENT_1};border-radius:8px;">
   <defs>{defs}</defs>
   {fond}
@@ -6003,7 +6080,7 @@ def generer_chiffres_svg(stats, couleur, index=0):
     largeur_libelle = col_w - 24
 
     defs, fond = _svg_fond_premium(index, largeur, hauteur, couleur)
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {largeur} {hauteur}"
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {largeur} {hauteur}"
      style="font-family:{SVG_POLICE_FAMILLE};background:{SVG_FOND_GRADIENT_1};border-radius:8px;">
   <defs>{defs}</defs>
   {fond}
@@ -6043,7 +6120,7 @@ def generer_checklist_svg(bonnes, erreurs, couleur, index=0):
     largeur_ligne = col_w - 18  # largeur dispo apres la puce + marge
 
     defs, fond = _svg_fond_premium(index, largeur, hauteur, couleur)
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {largeur} {hauteur}"
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {largeur} {hauteur}"
      style="font-family:{SVG_POLICE_FAMILLE};background:{SVG_FOND_GRADIENT_1};border-radius:8px;">
   <defs>{defs}</defs>
   {fond}
@@ -6426,6 +6503,26 @@ def generer_carte_titre(titre, sous_silo, mot_cle, couleur_fond, couleur_accent)
         if len(mot_cle_lignes) > 1:
             mot_cle_affiche = mot_cle_affiche.rstrip('.,;: ') + '...'
         ax.text(80, 130, mot_cle_affiche, color=(1, 1, 1, 0.8), fontsize=20, va='bottom')
+    # Logo de marque (01/12/2026, voir CLAUDE.md "Integration du logo...") :
+    # place juste au-dessus du nom du site, memes coordonnees/alignement
+    # (box_alignment bas-droite, comme le texte ha='right'/va='bottom'
+    # juste en dessous) -- prototype valide visuellement sur 4 scenarios
+    # (Gaz simple, Electricite Pro titre long 4 lignes + badge + mot-cle,
+    # Solaire fond vert sans icone sous-silo, Solaire fond vert AVEC
+    # l'icone sous-silo dessiner_icone_sous_silo() -- zero chevauchement
+    # dans tous les cas, y compris le scenario le plus charge). Repli
+    # silencieux (aucun logo dessine) si l'asset est absent/illisible --
+    # ne doit jamais faire echouer la generation de l'image a la une.
+    try:
+        logo_img = _charger_logo_matplotlib()
+        if logo_img is not None:
+            from matplotlib.offsetbox import OffsetImage, AnnotationBbox
+            imagebox = OffsetImage(logo_img, zoom=0.11)
+            imagebox.image.axes = ax
+            ab = AnnotationBbox(imagebox, (1140, 100), frameon=False, box_alignment=(1, 0))
+            ax.add_artist(ab)
+    except Exception:
+        pass
     ax.text(1140, 70, "Comprendre Mon Énergie", color=(1, 1, 1, 0.8),
             fontsize=18, fontweight='bold', va='bottom', ha='right')
     dessiner_icone_sous_silo(ax, sous_silo, couleur_accent)
