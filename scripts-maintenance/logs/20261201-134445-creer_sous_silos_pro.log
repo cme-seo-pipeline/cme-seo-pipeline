@@ -1,0 +1,20 @@
+# Execution du 2026-12-01T13:44:45Z
+# Script    : scripts-maintenance/creer_sous_silos_pro.py
+# Arguments : --apply
+
+ℹ️  45 catégories déjà présentes sur le site
+
+Mode : ÉCRITURE (--apply)
+
+✅ Créée 'Contrat Gaz Pro' -> id=71, slug=contrat-gaz-pro, parent=45
+✅ Créée 'Facture Gaz Pro' -> id=72, slug=facture-gaz-pro, parent=45
+✅ Créée 'Compteur Gaz Pro' -> id=73, slug=compteur-gaz-pro, parent=45
+✅ Créée 'Fournisseur Gaz Pro' -> id=74, slug=fournisseur-gaz-pro, parent=45
+✅ Créée 'Marché de Gros Gaz' -> id=75, slug=marche-gros-gaz, parent=45
+✅ Créée 'Contrat Électricité Pro' -> id=76, slug=contrat-electricite-pro, parent=46
+✅ Créée 'Facture Électricité Pro' -> id=77, slug=facture-electricite-pro, parent=46
+✅ Créée 'Compteur Électricité Pro' -> id=78, slug=compteur-electricite-pro, parent=46
+✅ Créée 'Fournisseur Électricité Pro' -> id=79, slug=fournisseur-electricite-pro, parent=46
+✅ Créée 'Multi-sites Électricité' -> id=80, slug=multi-sites-electricite, parent=46
+
+Résumé : 10 créée(s)/à créer, 0 déjà existante(s), 0 bloquée(s) (collision slug), 0 erreur(s)
