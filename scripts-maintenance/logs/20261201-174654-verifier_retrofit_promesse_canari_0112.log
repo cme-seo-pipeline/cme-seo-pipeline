@@ -1,0 +1,13 @@
+# Execution du 2026-12-01T17:46:54Z
+# Script    : scripts-maintenance/verifier_retrofit_promesse_canari_0112.py
+# Arguments : 
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+  ✅ post_id=14387 -- _cme_cta_promesse = "Vos heures creuses vous font-elles vraiment économiser ?" (56 car.)
+  ✅ post_id=14386 -- _cme_cta_promesse = "Vous déménagez bientôt ? Ne laissez pas l'électricité au hasard." (64 car.)
+  ✅ post_id=14385 -- _cme_cta_promesse = "Vous avez tous les documents pour votre mise en service ?" (57 car.)
+  ✅ post_id=14384 -- _cme_cta_promesse = "Votre Linky transmet-il vraiment vos données en continu ?" (57 car.)
+  ✅ post_id=14383 -- _cme_cta_promesse = "Vous comprenez vraiment comment fonctionne votre pompe à chaleur ?" (66 car.)
+
+Termine : 5 confirmee(s), 0 absente(s)/vide(s) sur 5 article(s).
