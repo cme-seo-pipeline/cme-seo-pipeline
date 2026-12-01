@@ -5199,3 +5199,77 @@ Haiku/Claude.
 
 **Pas encore fait** : relance du retrofit après rechargement du crédit —
 en attente de confirmation opérateur que le crédit a été rechargé.
+
+## Retrofit promesse CTA — terminé, + réutilisation des colonnes existantes pour les leads Pro (01/12/2026, suite)
+
+Crédit Anthropic rechargé par l'opérateur le jour même. Avant de relancer
+le retrofit, décision opérateur sur le questionnaire Pro (B2B, voir "Sous-silos
+pro B2B" et "Questionnaire du mini-formulaire adapté aux sous-silos Pro"
+plus haut) : **pas de nouvelle colonne BigQuery/Sheets** -- les 3 champs
+Pro (nom d'entreprise, statut de création, SIRET/SIREN) réutilisent
+directement les clés existantes du grand public
+(`type_logement`/`statut_occupation`/`code_postal`), au lieu des nouvelles
+clés `entreprise`/`statut_entreprise`/`siret` codées initialement le même
+jour (section "Questionnaire..."). Conséquence : toute la cascade
+BigQuery/Cloud Run/Sheets envisagée pour le formulaire Pro est **devenue
+inutile** -- `tracking-api/server.py`, `leads_convertis` et
+`apps-scripts/cme-formulaire-article-leads.gs` fonctionnent sans la moindre
+modification. L'opérateur renomme lui-même, à la main dans l'onglet
+Sheets, les en-têtes concernés en libellés à double sens (ex. "Logement /
+Entreprise") -- un simple renommage de cellule, aucun redéploiement.
+`cme-cta-progressifs.php` corrigé en conséquence (`PAGES_CONTACT_PRO`
+réécrite avec les clés réutilisées, `validerChampContact()` adaptée pour
+appliquer la bonne règle -- SIRET/SIREN vs code postal, nom d'entreprise vs
+choix logement -- selon `estSousSiloPro` plutôt que selon le nom de la clé,
+`envoyerLead()` unifiée). Déployé en cPanel par l'opérateur le même jour,
+dans le même lot que le reskin/Niveau 2 du 01/12/2026 (un seul déploiement
+pour les deux chantiers).
+
+**Run quotidien réactivé le même jour** (`publication-quotidienne.yml`,
+cron décommenté, inchangé depuis le 11/11/2026 : 5j/7, 3h UTC) -- fin de la
+pause du 23/11/2026.
+
+**Retrofit relancé une fois le cPanel confirmé déployé** -- canari
+`--limite=5 --apply` d'abord (5 ok, 0 erreur), **vérifié par une lecture
+directe de `_cme_cta_promesse` via l'API REST** (nouveau script lecture
+seule `scripts-maintenance/verifier_retrofit_promesse_canari_0112.py`) pour
+confirmer que l'écriture persiste réellement et n'est pas silencieusement
+ignorée (piège documenté dans le docstring du script) -- 5/5 confirmées
+avant de lancer le lot complet.
+
+**Run complet coupé par le timeout de 30 min de `maintenance-a-la-demande.yml`,
+à trois reprises** (545/1106 puis 824/1106 puis 1021/1106, toujours 0
+erreur) -- le script n'avait aucun filtre "déjà traité" (choix de conception
+documenté dans son docstring d'origine), donc chaque relance recommençait
+de zéro et risquait de ne jamais dépasser le même point. **Corrigé** :
+nouvelle fonction `meta_promesse_deja_presente()` (lecture `?context=edit`
+de `_cme_cta_promesse` avant tout appel LLM, fail-open sur toute erreur) --
+un article déjà pourvu d'une promesse non vide est sauté (ni appel
+Anthropic, ni écriture), rendant le script sûr à relancer tel quel après
+une coupure, sans deviner un post_id de reprise. Testé (mock `requests.get`,
+5 cas : meta présente/vide/absente, HTTP 404, exception réseau -- fail-open
+confirmé). **4 runs au total pour couvrir les 1106 articles** (545 → 824 →
+1021 → 1106, dont les 3 premiers coupés par le timeout et repris
+automatiquement grâce au filtre) -- **0 erreur sur l'ensemble des 1106
+articles**, confirmé par la ligne finale du 4ᵉ run :
+`Termine : 43 ok, 0 erreur(s), 1063 deja fait(s)/ignore(s) sur 1106
+article(s).`
+
+**Leçon à généraliser** (distincte de la leçon du 26/10/2026 sur
+`nettoyer_anciens_cta_statiques.py`) : un script de lot qui risque de
+dépasser 30 min doit avoir un moyen de VÉRIFIER l'état réel déjà écrit
+(lecture directe, comme ici) plutôt que de supposer qu'un simple "relancer
+la même commande" suffit -- ça ne marche que si le script est déjà
+naturellement idempotent par sa propre logique de sélection (cas de
+`nettoyer_anciens_cta_statiques.py`, qui ne resélectionnait que les
+articles ayant encore l'ancien bloc). Un script qui écrit une valeur
+nouvelle sans condition doit vérifier cette valeur avant d'écrire, sous
+peine de retraiter indéfiniment le même sous-ensemble sans jamais progresser
+au-delà du point de coupure.
+
+**Chantier entièrement clos** : CTA (reskin + Niveau 1 étendu + Niveau 2) et
+formulaire Pro déployés et fonctionnels en prod, run quotidien réactivé,
+retrofit des 1106 articles historiques terminé sans erreur. Prochaine
+étape, décidée par l'opérateur : déclencher manuellement
+`publication-quotidienne.yml` en fin de session pour confirmer le
+fonctionnement intégral de bout en bout (crédit, cron, CTA, promesse).
