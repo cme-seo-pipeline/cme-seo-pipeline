@@ -5767,3 +5767,108 @@ correctif, et envisager un filet de sécurité plus robuste qu'un simple
 décalage de minute (ex. vérification quotidienne, via le rituel d'audit
 déjà en place, qu'un run a bien été créé pour le jour, avec
 déclenchement manuel de rattrapage si absent).
+
+## Trois correctifs sur les images générées par le run du 02/12/2026 (02/12/2026, suite)
+
+Suite directe du run manuel de rattrapage déclenché le même jour (section
+précédente). L'opérateur a relu la sortie de ce run (2 captures d'écran à
+l'appui) et demandé trois corrections, toutes confinées à `pipeline.py` —
+aucun déploiement cPanel/mu-plugin nécessaire pour aucune des trois.
+
+**1. Badge "ENTREPRISE" — chevauchement texte/cadre sur les cartes Gaz/
+Électricité Pro.** Root cause : `generer_carte_titre()` dimensionnait la
+pastille par une estimation `len(texte)*8.2+22` (largeur) / `24` fixe
+(hauteur), jamais confrontée au rendu réel — une fois mesuré au pixel
+(`get_window_extent()` sur le texte "ENTREPRISE" en gras, fontsize 11) :
+texte réel 93.95×18.49px, pastille 104×24px, soit **~5px de marge
+horizontale et ~2.75px de marge verticale seulement** entre le texte et le
+cadre — exactement le chevauchement visuel signalé. Corrigé : la largeur/
+hauteur de la pastille ne sont plus estimées mais **mesurées en direct**
+sur le texte réellement rendu (même discipline que le reste de ce
+fichier — "toujours mesurer au pixel plutôt que deviner", cf. l'historique
+des schémas SVG du 11-12/11/2026), plus une marge fixe généreuse (16px
+horizontal, 7px vertical de chaque côté) → pastille 125.95×32.49px.
+Validé par rendu réel (`generer_carte_titre()` appelé directement, pas un
+script dupliquant la logique à la main) sur Électricité Pro (titre long,
+4 lignes), Gaz Pro (titre court) et un témoin non-Pro (aucun badge,
+comportement inchangé) — aucun chevauchement sur les 3 cas, y compris le
+libellé de sous-silo le plus long ("FOURNISSEUR ÉLECTRICITÉ PRO").
+
+**2. H1 tronqué alors que l'image affiche le titre complet.** Constat sur
+la capture opérateur : l'image à la une affichait le titre complet
+("Compteur triphasé professionnel : spécificités de dimensionnement et
+puissance souscrite", 88 caractères) mais le vrai H1 publié sur la page
+s'arrêtait à "Compteur triphasé professionnel : spécificités" (47
+caractères). Root cause confirmée par lecture de `publier_article()` :
+`titre_seo = tronquer_proprement(brief.get('titre_seo', ''), 60)` tronquait
+le titre à 60 caractères avant de l'envoyer à la fois comme `"title"`
+WordPress (= le H1 réellement affiché) ET comme `rank_math_title` (le
+titre SEO/SERP, qui lui bénéficie réellement d'une limite ~50-60 caractères
+pour ne pas être coupé dans les résultats Google) — alors que
+`generer_featured_images()` construit l'image à partir du titre BRUT, non
+tronqué (`row['Titre']`, jamais réécrit par `publier_article()` qui
+travaille sur une copie locale). Le prompt de `generer_brief_silo()`
+demandait déjà "ENTRE 50 ET 60 CARACTÈRES pile" mais le LLM a dépassé cette
+consigne sans que rien ne le rattrape avant la troncature de sécurité — la
+troncature de sécurité elle-même étant le problème, puisqu'elle ampute le
+H1 réel au lieu de simplement le signaler.
+
+**Corrigé** (`publier_article()`) : découplage des deux usages. `titre_seo`
+(sans troncature, simple `.strip()`) devient le `"title"` WordPress (= H1)
+ET la valeur loguée dans `historique_publications` — garantissant qu'il
+corresponde TOUJOURS exactement à ce que `generer_featured_images()`
+utilise pour l'image, quelle que soit la longueur réellement produite par
+le LLM. Un nouveau `titre_seo_meta = tronquer_proprement(titre_seo, 60)`
+ne sert plus qu'au champ `rank_math_title` (SEO/SERP uniquement, invisible
+sur la page elle-même). La détection de collision de slug (comparaison au
+titre WordPress existant) continue de fonctionner sans changement, les
+deux côtés de la comparaison étant désormais le titre complet de manière
+cohérente. Un seul point de correction (`publier_article()`) couvre à la
+fois le run quotidien principal et le Mode Actualité (les deux l'appellent).
+Validé par `python3 -m py_compile`.
+
+**3. Abandon du logo sur les 5 schémas SVG internes, conservé uniquement
+sur l'image principale.** Demande opérateur explicite : le logo de marque
+ajouté le 01/12/2026 aux schémas internes (technique/flowchart/comparatif/
+chiffres/checklist, voir CLAUDE.md "Logo de marque sur toutes les images")
+n'est pas satisfaisant sur ces images — revenir à la version "premium et
+minimaliste" validée juste avant ce chantier, sans toucher à
+`generer_carte_titre()` (image à la une), qui garde son logo.
+
+Corrigé en un seul point grâce à la façon dont le chantier du 01/12/2026
+avait été construit : `SVG_HEADER_DELTA` (ajouté à TOUTE coordonnée Y de
+contenu post-en-tête dans les 5 générateurs) est dérivé de
+`SVG_HEADER_HAUTEUR - 38` — remettre `SVG_HEADER_HAUTEUR` à sa valeur
+d'origine (38, contre 110 pendant le chantier logo) ramène automatiquement
+`SVG_HEADER_DELTA` à 0, et donc toute la géométrie des 5 générateurs à
+l'état pré-logo, **sans modifier individuellement aucun des 5 fichiers**.
+En complément, `_svg_entete_premium()` perd son bloc `<image xlink:href=
+"data:image/png;base64,...">` (le logo lui-même) et son budget de largeur
+de titre revient à `largeur-40` (était `largeur-200` pour laisser la place
+au logo). `_svg_logo_b64()` et les constantes `SVG_LOGO_HAUTEUR`/
+`SVG_LOGO_RATIO` sont gardées dans le fichier (non supprimées, simplement
+plus appelées) — même logique que les autres mécanismes "gardés mais plus
+appelés" documentés ailleurs dans ce fichier (`inserer_ctas_repartis()`,
+`ANGLE_TRANSACTIONNEL_GENERIQUE`).
+
+Validé par rendu réel des 5 types (`rsvg-convert`, palliatif à `cairosvg`
+indisponible dans ce sandbox, limite déjà documentée) : aucun des 5 ne
+contient plus de balise `<image>`, en-tête confirmé à 38px, et
+`generer_carte_titre()` (testé séparément, voir point 1) garde bien son
+logo — comportement différencié entre les deux confirmé par rendu, pas
+seulement par lecture de code. Note annexe, non traitée (hors périmètre
+explicite de cette demande) : la capture opérateur du schéma "technique"
+montrait des icônes emoji en case vide/non rendue — probablement une
+particularité du moteur de rendu de production (cairosvg) sur les glyphes
+emoji couleur, non reproduite avec `rsvg-convert` dans ce sandbox ; à
+investiguer séparément si l'opérateur le signale à nouveau après ce
+déploiement.
+
+**Aucun déploiement cPanel nécessaire pour les trois correctifs**
+(modification pure de `pipeline/pipeline.py`) — prend effet automatiquement
+au prochain run de `publication-quotidienne.yml` (cron du 03/12/2026) ou à
+tout prochain `workflow_dispatch` manuel. **Pas encore validé sur un
+article réellement publié** — à confirmer au prochain run que les cartes
+Pro n'ont plus de chevauchement de badge, que le H1 des nouveaux articles
+correspond toujours au titre affiché sur l'image, et que les schémas
+internes ne portent plus le logo.

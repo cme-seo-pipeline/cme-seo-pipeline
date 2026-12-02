@@ -5122,7 +5122,21 @@ def publier_article(brief, silo_name, sous_silo_val, contenu_html,
     if len(slug) > 75:
         slug = slug[:slug[:75].rfind('-')] if '-' in slug[:75] else slug[:75]
 
-    titre_seo = tronquer_proprement(brief.get('titre_seo', ''), 60)
+    # Decouple le H1/titre de page (WordPress "title", jamais tronque -- voir
+    # CLAUDE.md, "H1 tronque vs image complete", 02/12/2026) du titre SEO/SERP
+    # (rank_math_title, lui seul vise 50-60 caracteres pour ne pas etre coupe
+    # dans les resultats Google). Avant ce correctif, le meme titre_seo tronque
+    # a 60 caracteres etait envoye aux DEUX champs -- quand le LLM depassait la
+    # consigne de longueur du prompt (ex. 88 caracteres observe en prod), le H1
+    # reellement publie perdait la fin de la phrase alors que generer_carte_titre()
+    # (l'image a la une) affiche TOUJOURS le titre brut complet -- divergence
+    # visible entre l'image et le H1 de la meme page. titre_seo (sans troncature)
+    # est desormais le "title" WordPress envoye + la valeur loguee dans
+    # historique_publications (coherent avec ce que generer_featured_images()
+    # utilise deja comme source de l'image) ; titre_seo_meta (tronque a 60) ne
+    # sert plus qu'au champ SEO rank_math_title.
+    titre_seo = str(brief.get('titre_seo', '') or '').strip()
+    titre_seo_meta = tronquer_proprement(titre_seo, 60)
     meta_desc = tronquer_proprement(brief.get('meta_description', ''), 160)
 
     # Catégories
@@ -5178,7 +5192,7 @@ def publier_article(brief, silo_name, sous_silo_val, contenu_html,
         "meta": {
             "rank_math_focus_keyword": brief.get('mot_cle_principal', ''),
             "rank_math_description": meta_desc,
-            "rank_math_title": titre_seo,
+            "rank_math_title": titre_seo_meta,
             # Personnalisation par article du mini-formulaire CTA (01/12/2026,
             # "Niveau 2" -- voir CLAUDE.md et cme-cta-progressifs.php). Cle
             # DOIT etre enregistree cote WordPress via register_post_meta()
@@ -5667,23 +5681,24 @@ def ajuster_texte_svg(texte, taille_px, gras, largeur_max_px, marge=SVG_MARGE_SE
 SVG_FOND_GRADIENT_1 = "#0f172a"
 SVG_FOND_GRADIENT_2 = "#1e3a8a"
 
-# Logo de marque dans l'en-tete des 5 schemas SVG (01/12/2026, voir CLAUDE.md,
-# demande operateur explicite du 01/12/2026 soir : "logo complet et on essaye
-# d'etre rigoureux en respectant notre objectif principal le seo"). En-tete
-# agrandi de 38 -> 110px : SEULE taille testee en conditions reelles (rendu
-# cairosvg-equivalent, rsvg-convert) ou le wordmark "Comprendre Mon Energie"
-# reste reellement lisible -- 64px et 78px laissent le logo techniquement
-# present mais le texte illisible (aucun benefice de marque pour un cout de
-# poids quasi identique), donc rejetes. Cout mesure : +20.7% de poids PNG par
-# rapport a un flowchart-type sans logo (91852 vs 76070 octets, 3 etapes) --
-# juge acceptable (le vrai gain de performance de ce projet, mesure en
-# ordres de grandeur superieurs, est venu du chantier cache serveur du
-# 27/11/2026, pas du poids des assets individuels). SVG_HEADER_DELTA est
-# ajoute a TOUTE coordonnee Y de contenu (post-entete) dans les 5
-# generateurs, pour compenser l'agrandissement sans changer aucun ecart
-# relatif entre elements (meme discipline que le reskin couleur du
-# 01/12/2026 : ne jamais toucher une position/largeur, seulement decaler).
-SVG_HEADER_HAUTEUR = 110
+# Logo de marque dans l'en-tete des 5 schemas SVG -- AJOUTE le 01/12/2026
+# (en-tete 38->110px) puis ABANDONNE le 02/12/2026 sur demande operateur
+# explicite ("je ne suis pas assez satisfait des images de l'interieur des
+# articles... on peut abandonner l'idee du logo, afin de reprendre
+# l'ancienne version premium et minimaliste sans logo qu'on a validee" --
+# voir CLAUDE.md). SVG_HEADER_HAUTEUR revient a sa valeur pre-logo (38px) --
+# SVG_HEADER_DELTA (ajoute a TOUTE coordonnee Y de contenu post-entete dans
+# les 5 generateurs, pour compenser l'agrandissement de l'en-tete) redevient
+# donc 0 automatiquement, sans qu'aucun des 5 generateurs n'ait besoin d'etre
+# touche individuellement -- ils restituent exactement la geometrie
+# "premium minimaliste" validee avant le chantier logo. Le logo reste
+# uniquement sur l'image principale/a la une (generer_carte_titre(), plus
+# bas dans ce fichier) -- demande operateur explicite, non touchee ici.
+# Constantes SVG_LOGO_* et _svg_logo_b64() gardees dans le fichier (non
+# supprimees, simplement plus appelees par _svg_entete_premium() ci-dessous)
+# au cas ou ce choix serait revise -- meme logique que inserer_ctas_repartis()
+# documentee ailleurs dans ce fichier.
+SVG_HEADER_HAUTEUR = 38
 SVG_HEADER_DELTA = SVG_HEADER_HAUTEUR - 38
 SVG_LOGO_HAUTEUR = 90
 SVG_LOGO_RATIO = 306 / 341  # largeur/hauteur de logo_icone.png (logo complet)
@@ -5726,33 +5741,17 @@ def _svg_fond_premium(index, largeur, hauteur, couleur):
 
 
 def _svg_entete_premium(titre, couleur, largeur):
-    """En-tete (titre centre + fin trait d'accent + logo de marque complet
-    fixe en haut-droite). Hauteur fixee a SVG_HEADER_HAUTEUR (110px,
-    agrandie le 01/12/2026 pour integrer le logo lisiblement -- voir
-    CLAUDE.md) ; toute coordonnee Y de contenu en dessous, dans les 5
-    generateurs, est decalee de SVG_HEADER_DELTA pour compenser. Logo
-    ancre en (largeur-14, SVG_HEADER_HAUTEUR/2 verticalement centre),
-    memes 14px de marge du bord droit que generer_carte_titre(). Budget de
-    largeur du titre reduit (largeur-200 au lieu de largeur-40 avant
-    l'ajout du logo) : marge verifiee >= 9px entre le bord droit du texte
-    au budget MAXIMAL et le bord gauche du logo (680px de large, logo a
-    80.8px de large) -- necessaire pour generer_technique_svg(), seul des
-    5 generateurs a passer un titre variable ici (les 4 autres passent une
-    chaine fixe courte, largement sous ce budget). Titre et logo tous deux
-    proteges par try/fail-safe (ajuster_texte_svg + _svg_logo_b64) --
-    aucun des deux ne peut faire echouer la generation d'un schema."""
-    titre_s = ajuster_texte_svg(titre, 13, True, largeur - 200)
+    """En-tete (titre centre + fin trait d'accent). Hauteur fixee a
+    SVG_HEADER_HAUTEUR (38px, redevenue sa valeur d'origine le 02/12/2026 --
+    logo retire, voir CLAUDE.md). Budget de largeur du titre : largeur-40
+    (valeur pre-logo -- etait reduite a largeur-200 pendant le chantier logo
+    du 01/12/2026 pour laisser la place au logo, redevenue inutile). Titre
+    protege par try/fail-safe (ajuster_texte_svg) -- ne peut pas faire
+    echouer la generation d'un schema."""
+    titre_s = ajuster_texte_svg(titre, 13, True, largeur - 40)
     header = (f'<text x="{largeur//2}" y="{SVG_HEADER_HAUTEUR-14}" text-anchor="middle" fill="white" '
               f'font-size="13" font-weight="bold">{titre_s}</text>'
               f'<rect x="{largeur//2-20}" y="{SVG_HEADER_HAUTEUR-6}" width="40" height="3" rx="1.5" fill="{couleur}"/>')
-    logo_b64 = _svg_logo_b64()
-    if logo_b64:
-        logo_l = SVG_LOGO_HAUTEUR * SVG_LOGO_RATIO
-        logo_x = largeur - 14 - logo_l
-        logo_y = (SVG_HEADER_HAUTEUR - SVG_LOGO_HAUTEUR) / 2
-        header += (f'<image x="{logo_x:.1f}" y="{logo_y:.1f}" width="{logo_l:.1f}" '
-                   f'height="{SVG_LOGO_HAUTEUR}" opacity="0.95" '
-                   f'xlink:href="data:image/png;base64,{logo_b64}"/>')
     return header
 
 
@@ -6477,19 +6476,36 @@ def generer_carte_titre(titre, sous_silo, mot_cle, couleur_fond, couleur_accent)
     # valide par l'operateur le meme jour (variante C : pastille discrete
     # en contour, pas de pastille pleine ni de ruban). Place dans l'espace
     # fixe entre le libelle du sous-silo (y=565, haut) et le titre (y=480,
-    # haut) -- ~13px de marge de chaque cote, verifie sur un titre court et
-    # un titre long/4 lignes avant validation (aucun chevauchement dans
-    # les deux cas, cet espace est constant quel que soit le contenu).
+    # haut) -- cet espace (~60px) est constant quel que soit le contenu,
+    # verifie sur un titre court et un titre long/4 lignes avant validation.
     # Detection : nom du sous-silo (suffixe anti-collision deja retire
     # plus haut) se terminant par "Pro", insensible a la casse -- memes
     # 6 sous-silos que consigne_cible_professionnelle() dans ce fichier.
+    #
+    # Dimensionnement corrige le 02/12/2026 (chevauchement texte/cadre
+    # signale par l'operateur sur les cartes Gaz/Electricite Pro, voir
+    # CLAUDE.md) : l'ancienne formule estimait la largeur par
+    # len(texte)*8.2+22 (approximation par caractere, jamais mesuree sur le
+    # rendu reel) -- ne laissait que ~5px de marge horizontale et ~2.75px de
+    # marge verticale entre le texte et le cadre une fois rendu. Remplace par
+    # une MESURE REELLE du texte via le renderer (meme discipline que le
+    # reste de ce projet -- "toujours mesurer au pixel plutot que deviner",
+    # cf. l'historique des schemas SVG) + une marge genereuse fixe (16px
+    # horizontal, 7px vertical de chaque cote) pour "aerer" le bloc.
     if sous_silo.strip().lower().endswith(' pro'):
         badge_texte = "ENTREPRISE"
-        badge_largeur = len(badge_texte) * 8.2 + 22
-        badge_hauteur = 24
+        t_mesure = ax.text(0, 0, badge_texte, fontsize=11, fontweight='bold')
+        fig.canvas.draw()
+        bbox_texte = t_mesure.get_window_extent(renderer=fig.canvas.get_renderer())
+        (tx0, ty0), (tx1, ty1) = ax.transData.inverted().transform(bbox_texte)
+        t_mesure.remove()
+        largeur_texte, hauteur_texte = tx1 - tx0, ty1 - ty0
+        marge_h, marge_v = 16, 7
+        badge_largeur = largeur_texte + 2 * marge_h
+        badge_hauteur = hauteur_texte + 2 * marge_v
         badge_y = 565 - 59
         ax.add_patch(FancyBboxPatch((80, badge_y - badge_hauteur / 2), badge_largeur, badge_hauteur,
-                     boxstyle="round,pad=0,rounding_size=12",
+                     boxstyle=f"round,pad=0,rounding_size={badge_hauteur / 2:.2f}",
                      fill=False, edgecolor=couleur_accent, linewidth=1.8))
         ax.text(80 + badge_largeur / 2, badge_y, badge_texte, color=couleur_accent,
                 fontsize=11, fontweight='bold', va='center', ha='center')
