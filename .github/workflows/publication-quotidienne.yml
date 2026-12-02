@@ -16,17 +16,16 @@ on:
   # workflows de ce repo programmes pres de 3h UTC le meme jour ont bien
   # tourne. Voir CLAUDE.md pour le diagnostic complet.
   #
-  # Etendu de 5j/7 (Lundi-Vendredi) a 6j/7 (Lundi-Samedi) le 02/12/2026
-  # (demande operateur explicite), EN MEME TEMPS que le passage a une
-  # production allegee et alternee par groupe de jour (voir
-  # QUOTAS_SOUS_SILO/le filtre jour dans pipeline.py et CLAUDE.md,
-  # "Repartition Gaz+Electricite / Aide+Solaire par jour") : objectif
-  # explicite, faciliter l'indexation et eviter un signalement lie a un
-  # volume quotidien trop eleve, pas reduire le volume hebdomadaire total
-  # (~84 articles/semaine desormais sur 6 jours, contre 140 sur 5 jours
-  # avant ce changement).
+  # Etendu de 5j/7 (Lundi-Vendredi) a 6j/7 (Lundi-Samedi) le 02/12/2026,
+  # PUIS REVENU a 5j/7 (Lundi-Vendredi) des le lendemain, 03/12/2026
+  # (demande operateur explicite le soir du 02/12 : priorite donnee au
+  # decoupage AUTORITE VS CONVERSION -- voir QUOTAS_SOUS_SILO dans
+  # pipeline.py et CLAUDE.md, "Synthese donnees reelles" + le changement
+  # de quota du 03/12 -- plutot qu'a l'alternance thematique par jour de
+  # la veille, avec un volume confirme de 20/jour). La minute decalee a 7
+  # (voir ci-dessus) est conservee -- aucun rapport avec ce changement.
   schedule:
-    - cron: '7 3 * * 1-6'
+    - cron: '7 3 * * 1-5'
   workflow_dispatch:
     inputs:
       force:
