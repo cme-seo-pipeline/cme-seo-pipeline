@@ -1,0 +1,12 @@
+# Execution du 2026-12-02T15:16:33Z
+# Script    : scripts-maintenance/fix_lien_coupure_electricite_0212.py
+# Arguments : --apply
+
+Recuperation de tous les posts publies...
+1209 post(s) recupere(s).
+
+### post_id=663 | https://www.comprendre-mon-energie.fr/electricite/compteur/compteur-linky/
+    REMPLACE : 'https://www.comprendre-mon-energie.com/coupure-delectricite-guide-et-solutions/' -> 'https://www.comprendre-mon-energie.fr/electricite/compteur/coupure-electricite/' (texte : '.')
+    -> ECRIT avec succes
+
+APPLIQUE : 1 article(s) traite(s), 1 lien(s) corrige(s), 0 erreur(s).
