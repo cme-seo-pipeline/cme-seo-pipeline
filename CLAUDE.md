@@ -6424,3 +6424,87 @@ organique anormalement faible malgré un volume d'articles substantiel —
 sous-performance réelle vs cannibalisation par Gaz/Bouteilles, à
 investiguer séparément maintenant que ce changement de quota est en
 place.
+
+## Traitement des sous-silos convertisseurs — maillage renforcé + boost hebdomadaire (03/12/2026, suite)
+
+Suite directe de la section précédente. Demande opérateur, en réponse à
+une question explicite sur comment traiter les 3 sous-silos
+"convertisseurs à protéger" (Facture Électricité, Contrat Électricité,
+Chèque énergie) face aux 2 sous-silos "autorité pure" (Bouteilles,
+MaPrimeRénov') : *"on ne peut les écarter définitivement ou sacrifier leur
+futur, il faut renforcer en permanence leur autorité via le maillage et
+augmenter leur part dans le run (à une fréquence hebdomadaire convenable,
+pas forcément chaque jour)"*. Deux mécanismes distincts, tous deux
+implémentés le même soir (`pipeline/pipeline.py`).
+
+**1. Maillage interne renforcé, permanent** — nouvelle table
+`RENFORCEMENT_MAILLAGE_CONVERSION` + nouvelle fonction
+`inserer_lien_renforcement_conversion()`, appelée dans
+`rediger_et_publier()` juste après `inserer_lien_pilier()` existant (donc
+couverte, comme ce dernier, par `valider_et_nettoyer_liens_internes()`
+juste après — tout lien mort serait retiré automatiquement, même garde-fou
+que le reste du maillage depuis le 02/11/2026). Insère, en FIN d'article,
+un lien supplémentaire depuis un sous-silo "autorité pure" vers la page
+pilier d'un sous-silo "convertisseur" — **réutilise exclusivement des URLs
+déjà vérifiées de `LIENS_PILIERS_SOUS_SILO`**, aucune nouvelle URL
+inventée :
+- MaPrimeRénov' (Aide Énergétique) → Chèque énergie (même silo, lien
+  naturel aide-vers-aide).
+- Bouteilles (Gaz) → alterné entre Contrat Électricité et Facture
+  Électricité (aucun convertisseur confirmé dans le silo Gaz lui-même —
+  Contrat/Facture Gaz restent "diagnostic reporté", pas des convertisseurs
+  confirmés — d'où un lien cross-silo assumé ; alternance par hash du
+  titre pour répartir le lien equity entre les deux plutôt que toujours
+  favoriser le même, `post_id` non encore connu à ce stade du pipeline).
+- S'applique uniquement au run quotidien principal (`rediger_et_publier()`),
+  pas à Mode Actualité (`publier_actualites_reglementaires()`), qui
+  n'appelle déjà pas `inserer_lien_pilier()` lui-même — cohérent avec
+  l'existant, pas une régression introduite ici.
+- Testé en isolation (sans dépendance réseau, stubs `google.cloud`/
+  `requests`) : MaPrimeRénov' → lien Chèque énergie confirmé ; Bouteilles
+  → lien vers l'un des 2 convertisseurs Électricité confirmé sur 2 titres
+  différents ; sous-silo hors table (Kit solaire) → contenu inchangé ;
+  suffixe anti-collision `' (2)'` toléré.
+
+**2. Boost hebdomadaire, pas quotidien** — nouveau bloc dans
+`selectionner_silos_a_traiter()`, juste après la définition de
+`QUOTAS_SOUS_SILO` (20 entrées, voir section précédente) et avant le
+calcul de `total_vise` (donc le total affiché en log reflète déjà le
+boost le jour où il s'applique). Un seul jour fixe par semaine — **Lundi**
+(`JOUR_BOOST_CONVERSION = 0`, choix par défaut documenté ici, ajustable
+si l'opérateur préfère un autre jour) — où le quota des 3 sous-silos
+convertisseurs passe de 1 à 2 chacun, via le mécanisme d'anti-collision
+`' (2)'` déjà existant et déjà éprouvé (utilisé historiquement pour
+MaPrimeRénov' à quota 2, entre autres) : aucun nouveau code de sélection
+nécessaire. Volontairement PAS une hausse de quota quotidien uniforme
+(contredirait "pas forcément chaque jour") : **20/jour Mardi-Vendredi,
+23/jour le Lundi** (+3, un seul jour/semaine) — moyenne hebdomadaire
+~20.6/jour, hausse volontairement marginale plutôt qu'un retour à un
+palier quotidien plus élevé pour tout le roster.
+
+**Décisions prises sans nouvelle question à l'opérateur** (même logique
+que pour la composition des 8 sous-silos retirés de la section
+précédente : le principe et la contrainte "hebdo, pas quotidien" étaient
+déjà confirmés par l'opérateur ; seuls le jour exact (Lundi) et l'ampleur
+du boost (+1, soit quota 2) restaient à choisir) — documenté en détail
+ici pour que l'opérateur puisse ajuster facilement (jour différent,
+ampleur différente) une fois en prod.
+
+**Validation** : `python3 -m py_compile pipeline/pipeline.py` OK (seul le
+`SyntaxWarning` préexistant non lié). Boost testé en isolation (bloc
+`QUOTAS_SOUS_SILO`+boost extrait et exécuté avec un `datetime.weekday()`
+simulé) : Lundi → total 23/20 sous-silos, les 3 convertisseurs bien à
+quota 2 ; Mardi/Vendredi → total 20, aucun boost. **Pas encore validé en
+conditions réelles** — prend effet au prochain run (demain, jeudi
+04/12/2026, un jour sans boost — le premier Lundi réel sous ce mécanisme
+sera le 08/12/2026). À confirmer à cette date que le run affiche bien
+`📈 Lundi : boost hebdomadaire...` et un total de 23/23, avec Facture
+Électricité/Contrat Électricité/Chèque énergie publiés 2 fois ce jour-là
+(suffixe `" (2)"` visible dans le log de sélection) ; et sur les prochains
+articles Bouteilles/MaPrimeRénov' publiés (dès demain) que le nouveau lien
+de renforcement apparaît bien en fin d'article, vers une URL vivante.
+
+**Prochaine étape, toujours explicitement différée par l'opérateur** :
+diagnostiquer le trafic anormalement faible de Gaz/Contrat Gaz et
+Gaz/Facture Gaz (voir section précédente) — à traiter maintenant que ce
+chantier de traitement des convertisseurs est posé.

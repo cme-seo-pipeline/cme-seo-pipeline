@@ -553,6 +553,39 @@ def selectionner_silos_a_traiter(client_bq, config):
         # inchanges) -- simplement plus au quota quotidien.
     ]
 
+    # BOOST HEBDOMADAIRE des 3 sous-silos "convertisseurs a proteger"
+    # (ajoute le 03/12/2026, meme soir que le decoupage ci-dessus -- demande
+    # operateur explicite en reponse a "comment traiter les sous-silos qui
+    # convertissent" : "on ne peut les ecarter [...] il faut [...]
+    # augmenter leur part dans le run (a une frequence hebdomadaire
+    # convenable, pas forcement chaque jour)". Volontairement PAS une
+    # hausse de quota quotidien (contredirait "pas forcement chaque jour")
+    # -- un seul jour fixe par semaine, LUNDI (debut de semaine, choix par
+    # defaut documente ici, ajustable si l'operateur prefere un autre jour),
+    # ou leur quota passe de 1 a 2 -- mecanisme d'anti-collision ' (2)' deja
+    # existant et deja eprouve (utilise historiquement pour MaPrimeRénov'
+    # a quota 2, entre autres) : zero nouveau code de selection necessaire.
+    # Total : 20/jour les Mar-Ven, 23/jour le Lundi (+3, un jour/semaine
+    # seulement) -- moyenne hebdomadaire ~20.6/jour, hausse volontairement
+    # marginale plutot qu'un retour a un quota quotidien uniforme plus
+    # eleve. Decision du jour/de l'ampleur prise sans nouvelle question a
+    # l'operateur (meme logique que le decoupage des 8 retires ci-dessus :
+    # le principe et la contrainte "hebdo pas quotidien" etaient deja
+    # confirmes, seuls le jour exact et le +1 restaient a choisir) --
+    # ajustable si l'operateur voit les choses autrement une fois en prod.
+    JOUR_BOOST_CONVERSION = 0  # 0 = Lundi (datetime.weekday())
+    SOUS_SILOS_BOOST_CONVERSION = {
+        ("5. Électricité", "Facture Électricité"),
+        ("5. Électricité", "Contrat Électricité"),
+        ("3. Aide Énergétique", "Chèque énergie"),
+    }
+    if datetime.now().weekday() == JOUR_BOOST_CONVERSION:
+        QUOTAS_SOUS_SILO = [
+            (s, ss, (q + 1 if (s, ss) in SOUS_SILOS_BOOST_CONVERSION else q))
+            for s, ss, q in QUOTAS_SOUS_SILO
+        ]
+        print("📈 Lundi : boost hebdomadaire +1 sur Facture Électricité / Contrat Électricité / Chèque énergie (renforcement conversion)")
+
     total_vise = sum(q for _, _, q in QUOTAS_SOUS_SILO)
     print(f"📅 Run par sous-silo cible → {total_vise} articles vises sur {len(QUOTAS_SOUS_SILO)} sous-silos")
     # ANTI-DOUBLON (fix du 20/10/2026, voir CLAUDE.md) : sans ce filtre, le
@@ -4558,6 +4591,63 @@ def inserer_lien_pilier(contenu_html, silo_name, sous_silo_val):
     return lien_html + contenu_html
 
 
+# Ajoute le 03/12/2026 (demande operateur, meme soir que le decoupage
+# autorite/conversion du quota -- voir QUOTAS_SOUS_SILO et CLAUDE.md,
+# "Decoupage autorite vs conversion... 03/12/2026" et sa suite) :
+# renforcement PERMANENT du maillage interne depuis les 2 sous-silos
+# "autorite pure" (fort trafic organique, quasi aucune conversion mesuree
+# -- Bouteilles, MaPrimeRénov') vers les 3 sous-silos "convertisseurs a
+# proteger" (meilleure efficacite lead/clic du site -- Facture Electricite,
+# Contrat Electricite, Cheque energie). Objectif explicite operateur :
+# "renforcer en permanence leur autorite via le maillage" -- donc applique
+# a CHAQUE nouvel article de Bouteilles/MaPrimeRénov' desormais, pas une
+# campagne ponctuelle. Reutilise EXCLUSIVEMENT des URLs deja verifiees de
+# LIENS_PILIERS_SOUS_SILO -- jamais une nouvelle URL inventee ou non
+# verifiee. MaPrimeRénov' -> Cheque energie : meme silo (Aide Energetique),
+# lien naturel aide-vers-aide. Bouteilles (Gaz) -> pas de convertisseur
+# dans son propre silo (Contrat/Facture Gaz sont "gardes tels quels",
+# diagnostic reporte, pas confirmes convertisseurs) : lien cross-silo
+# assume vers les 2 convertisseurs Electricite, alterne entre les deux
+# pour repartir le lien equity plutot que de toujours favoriser le meme.
+RENFORCEMENT_MAILLAGE_CONVERSION = {
+    ("3. Aide Énergétique", "MaPrimeRénov'"): [
+        ("3. Aide Énergétique", "Chèque énergie"),
+    ],
+    ("1. Gaz", "Bouteilles"): [
+        ("5. Électricité", "Contrat Électricité"),
+        ("5. Électricité", "Facture Électricité"),
+    ],
+}
+
+
+def inserer_lien_renforcement_conversion(contenu_html, silo_name, sous_silo_val, brief=None):
+    """Insere, en FIN d'article, un lien interne SUPPLEMENTAIRE depuis un
+    sous-silo 'autorite pure' vers la page pilier d'un sous-silo
+    'convertisseur a proteger' (voir RENFORCEMENT_MAILLAGE_CONVERSION
+    ci-dessus). Sous-silo hors de la table : contenu retourne inchange.
+    Quand plusieurs cibles existent pour une meme source (Bouteilles),
+    alterne par hash du titre -- repartition statistique ~50/50 sur de
+    nombreux articles plutot qu'un post_id non encore connu a ce stade du
+    pipeline (assigne seulement a la creation WordPress, plus tard)."""
+    import re as re_local
+    sous_silo_base = re_local.sub(r' \(\d+\)$', '', str(sous_silo_val))
+    cle = (silo_name, sous_silo_base)
+    if cle not in RENFORCEMENT_MAILLAGE_CONVERSION:
+        return contenu_html
+    cibles = RENFORCEMENT_MAILLAGE_CONVERSION[cle]
+    if len(cibles) > 1:
+        cle_hash = (brief or {}).get('titre_seo', '') or sous_silo_base
+        cible = cibles[abs(hash(cle_hash)) % len(cibles)]
+    else:
+        cible = cibles[0]
+    if cible not in LIENS_PILIERS_SOUS_SILO:
+        return contenu_html
+    url_relative, texte_ancre = LIENS_PILIERS_SOUS_SILO[cible]
+    url_complete = f"https://www.comprendre-mon-energie.fr{url_relative}"
+    lien_html = f'\n<p>À lire aussi : <a href="{url_complete}">{texte_ancre}</a>.</p>'
+    return contenu_html + lien_html
+
+
 def _url_interne_est_vivante(url, timeout=8):
     """Verifie qu'une URL du site repond 200. HEAD d'abord (leger), repli
     en GET si HEAD echoue/est bloque (405/403) -- meme convention que
@@ -5595,6 +5685,7 @@ def rediger_et_publier(all_briefs_finaux, silos_a_traiter, wp_config, client_bq,
                 print(f"  {erreur}")
                 continue
             contenu_html = inserer_lien_pilier(contenu_html, silo_name, sous_silo_pour_maillage)
+            contenu_html = inserer_lien_renforcement_conversion(contenu_html, silo_name, sous_silo_pour_maillage, brief)
             contenu_html, nb_liens_retires = valider_et_nettoyer_liens_internes(contenu_html)
             if nb_liens_retires:
                 print(f"  🧹 {nb_liens_retires} lien(s) interne(s) mort(s) retire(s) avant publication (verification live)")
