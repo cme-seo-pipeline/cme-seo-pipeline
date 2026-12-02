@@ -31,7 +31,7 @@ CONFIG = {
     "MODEL": "claude-haiku-4-5-20251001",
     "MAX_TOKENS": 1000,
     "MAX_CHARS_PAR_URL": 3000,
-    "JOURS_PUBLICATION": [0, 1, 2, 3, 4],  # 5j/7 (Lundi-Vendredi) -- demande operateur du 11/11/2026
+    "JOURS_PUBLICATION": [0, 1, 2, 3, 4, 5],  # 6j/7 (Lundi-Samedi) -- demande operateur du 02/12/2026 (etait 5j/7 Lun-Ven depuis le 11/11/2026)
     "heure_publication": 8,
     "nb_articles_par_run": 9,  # 3 silos industrialises x 3 articles, 7j/7
     "fenetre_anti_doublon_jours": 90,
@@ -467,6 +467,23 @@ def selectionner_silos_a_traiter(client_bq, config):
     prend donc effet au prochain cron (mercredi 03/12/2026), et un
     declenchement manuel est prevu le jour meme (01/12) pour publier les 6
     sous-silos Pro sans attendre.
+
+    Repartition ALTERNEE par jour de semaine ajoutee le 02/12/2026 (demande
+    operateur explicite, objectif indexation/anti-signalement, voir
+    CLAUDE.md "Repartition Gaz+Electricite / Aide+Solaire par jour") :
+    QUOTAS_SOUS_SILO ci-dessous reste la liste COMPLETE des 28 sous-silos
+    (28 articles/jour vises en theorie) -- un filtre applique juste apres sa
+    definition la restreint ensuite, selon le jour de la semaine reel au
+    moment de l'appel, a seulement "1. Gaz"+"5. Électricité"
+    (Lundi/Mercredi/Vendredi, ~19 sous-silos/jour) ou seulement
+    "3. Aide Énergétique"+"4. Solaire" (Mardi/Jeudi/Samedi, ~9
+    sous-silos/jour). CONFIG["JOURS_PUBLICATION"] et le cron de
+    publication-quotidienne.yml etendus le meme jour de 5j/7 (Lun-Ven) a
+    6j/7 (Lun-Sam) pour compenser -- volume hebdomadaire total ~84
+    articles/semaine (etait ~140/semaine sur 5 jours avant ce changement).
+    Applique immediatement, sans attendre une periode de transition : le
+    premier run concerne est celui du jeudi 03/12/2026 (groupe Aide
+    Energetique + Solaire).
     """
     QUOTAS_SOUS_SILO = [
         ("1. Gaz", "Bouteilles", 1),
@@ -510,6 +527,43 @@ def selectionner_silos_a_traiter(client_bq, config):
         ("5. Électricité", "Compteur Électricité Pro", 1),
         ("5. Électricité", "Fournisseur Électricité Pro", 1),
     ]
+
+    # Repartition ALTERNEE par JOUR DE LA SEMAINE (demande operateur du
+    # 02/12/2026, voir CLAUDE.md "Repartition Gaz+Electricite / Aide+Solaire
+    # par jour") : allege la production quotidienne (19 ou 9 sous-silos/jour
+    # au lieu de 28 tous les jours) en echange d'une 6e journee de
+    # publication (le samedi, voir CONFIG["JOURS_PUBLICATION"] et le cron de
+    # publication-quotidienne.yml, tous deux etendus le meme jour) --
+    # objectif explicite de l'operateur : faciliter l'indexation et eviter un
+    # signalement lie a un volume quotidien trop eleve, PAS reduire le
+    # volume hebdomadaire total (~84 articles/semaine sur 6 jours au lieu de
+    # 140/semaine sur 5 jours avant ce changement). Rotation FIXE par jour de
+    # semaine (pas liee au numero de semaine ISO, meme repartition chaque
+    # semaine) :
+    #   Lundi/Mercredi/Vendredi (weekday 0/2/4) -> Gaz + Electricite
+    #   (particulier ET pro : les 6 sous-silos Pro vivent deja sous les memes
+    #   libelles de silo "1. Gaz"/"5. Électricité" que le grand public --
+    #   decision architecturale du 01/12/2026 -- donc aucun filtre
+    #   supplementaire n'est necessaire pour les inclure).
+    #   Mardi/Jeudi/Samedi (weekday 1/3/5) -> Aide Energetique + Solaire.
+    # Dimanche (weekday 6) n'est normalement jamais atteint ici
+    # (CONFIG["JOURS_PUBLICATION"] l'exclut, verifie par est_jour_publication()
+    # avant meme d'arriver jusqu'a cette fonction) -- par securite si cette
+    # fonction etait neanmoins appelee un dimanche (ex. --force manuel),
+    # aucun filtre n'est applique (liste complete, comportement d'avant ce
+    # changement) plutot que de publier 0 article sans aucun signal visible.
+    SILOS_GAZ_ELECTRICITE = ("1. Gaz", "5. Électricité")
+    SILOS_AIDE_SOLAIRE = ("3. Aide Énergétique", "4. Solaire")
+    jour_semaine = datetime.now().weekday()  # 0=Lundi ... 5=Samedi, 6=Dimanche
+    if jour_semaine in (0, 2, 4):
+        QUOTAS_SOUS_SILO = [q for q in QUOTAS_SOUS_SILO if q[0] in SILOS_GAZ_ELECTRICITE]
+        print("📆 Jour Gaz + Electricite (Lun/Mer/Ven) -- Aide Energetique et Solaire sautes aujourd'hui")
+    elif jour_semaine in (1, 3, 5):
+        QUOTAS_SOUS_SILO = [q for q in QUOTAS_SOUS_SILO if q[0] in SILOS_AIDE_SOLAIRE]
+        print("📆 Jour Aide Energetique + Solaire (Mar/Jeu/Sam) -- Gaz et Electricite sautes aujourd'hui")
+    else:
+        print("📆 Dimanche (hors cadence normale) -- aucun filtre jour applique, liste complete utilisee")
+
     total_vise = sum(q for _, _, q in QUOTAS_SOUS_SILO)
     print(f"📅 Run par sous-silo cible → {total_vise} articles vises sur {len(QUOTAS_SOUS_SILO)} sous-silos")
     # ANTI-DOUBLON (fix du 20/10/2026, voir CLAUDE.md) : sans ce filtre, le

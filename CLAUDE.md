@@ -6151,3 +6151,85 @@ demain (jeudi 03/12/2026, 13h47 Paris) ; à confirmer que le rapport
 reflète bien les 4 sections et détecte correctement l'état de
 `sync-indicateurs.yml` et des autres workflows sans bruit excessif sur
 ceux qui n'ont rien de neuf.
+
+## Répartition Gaz+Électricité / Aide+Solaire par jour, 5j/7 → 6j/7 (02/12/2026)
+
+Demande opérateur explicite, pour l'objectif indexation/anti-signalement
+("afin de facilité l'indexation et éviter le signalement") : alléger la
+production quotidienne tout en gardant le même volume de fond, en
+étalant sur une 6ᵉ journée (le samedi) plutôt qu'en réduisant le nombre
+total d'articles produits par semaine. Répartition demandée, alternée et
+fixe (pas liée au numéro de semaine ISO) :
+- **Lundi / Mercredi / Vendredi** : Gaz + Électricité (particulier ET
+  pro).
+- **Mardi / Jeudi / Samedi** : Aide Énergétique + Solaire.
+
+Même créneau horaire (3h07 UTC), même mécanisme (sélection GSC/fallback
+ancienneté, quotas par sous-silo, anti-doublon 90 jours) — seul le
+*sous-ensemble* de `QUOTAS_SOUS_SILO` traité change selon le jour.
+Application demandée immédiate, pour que le run du lendemain (jeudi
+03/12/2026) en tienne déjà compte.
+
+**Implémenté** (`pipeline/pipeline.py`, `selectionner_silos_a_traiter()`) :
+`QUOTAS_SOUS_SILO` reste la liste complète des 28 sous-silos (comme
+documenté dans son propre docstring), mais un filtre appliqué juste après
+sa définition la restreint ensuite selon `datetime.now().weekday()` :
+- `weekday() in (0, 2, 4)` (Lun/Mer/Ven) → ne garde que les entrées dont
+  le silo est `"1. Gaz"` ou `"5. Électricité"` — **19 sous-silos/jour**
+  (7 Gaz grand public + 3 Gaz Pro + 6 Électricité grand public + 3
+  Électricité Pro). Les 6 sous-silos Pro sont inclus automatiquement,
+  sans logique supplémentaire : ils vivent déjà sous les mêmes libellés
+  de silo que le grand public depuis la décision architecturale du
+  01/12/2026 ("Sous-silos pro B2B" — concentrer l'autorité SEO plutôt que
+  la disperser), donc le filtre par silo les couvre nativement — exactement
+  la clause opérateur "(pro et particulier)" sans code dédié.
+- `weekday() in (1, 3, 5)` (Mar/Jeu/Sam) → ne garde que `"3. Aide
+  Énergétique"` ou `"4. Solaire"` — **9 sous-silos/jour** (4 Aide
+  Énergétique + 5 Solaire).
+- Tout autre jour (dimanche, `weekday()==6`, normalement jamais atteint
+  ici puisque `CONFIG["JOURS_PUBLICATION"]` l'exclut déjà en amont dans
+  `run_pipeline()` via `est_jour_publication()`) : **aucun filtre
+  appliqué** (liste complète, comportement d'avant ce changement) plutôt
+  que de publier 0 article sans signal visible si la fonction était
+  neanmoins appelée un dimanche (ex. `--force` manuel).
+
+Le filtre est placé **avant** le calcul de `total_vise` (et son print),
+donc le log du run affiche désormais directement le bon total du jour
+(19 ou 9) plutôt que systématiquement 28 — aucune confusion possible à la
+lecture du log sur le volume réellement visé.
+
+**`CONFIG["JOURS_PUBLICATION"]`** (`pipeline.py`, ligne ~34) étendu de
+`[0, 1, 2, 3, 4]` (5j/7, Lundi-Vendredi, depuis le 11/11/2026) à
+`[0, 1, 2, 3, 4, 5]` (6j/7, Lundi-Samedi) — garde-fou applicatif,
+indépendant du cron GitHub Actions, double sécurité déjà pratiquée dans
+ce projet.
+
+**Cron de `.github/workflows/publication-quotidienne.yml`** étendu de
+`'7 3 * * 1-5'` à `'7 3 * * 1-6'` (même minute décalée du 02/12/2026 déjà
+en place, voir section précédente — pas de retour à la minute 0).
+
+**Volume hebdomadaire** : ~19×3 + 9×3 = **84 articles/semaine** sur 6
+jours, contre ~28×5 = 140/semaine sur 5 jours avant ce changement — baisse
+volontaire du volume total (pas seulement un étalement neutre), cohérente
+avec l'objectif explicite de l'opérateur de réduire le rythme quotidien
+pour l'indexation, pas de le préserver à l'identique.
+
+**Testé en local** (extraction isolée du bloc `QUOTAS_SOUS_SILO` + filtre
+jour, `datetime.now()` mocké pour chaque jour de la semaine, sans aucune
+dépendance réseau/BigQuery) : Lundi/Mercredi/Vendredi → 19 sous-silos,
+silos `['1. Gaz', '5. Électricité']` ; Mardi/Jeudi/Samedi → 9 sous-silos,
+silos `['3. Aide Énergétique', '4. Solaire']` ; Dimanche → 28 sous-silos,
+les 4 silos — les 7 cas passent. `python3 -m py_compile pipeline/pipeline.py`
+validé (seul le `SyntaxWarning` préexistant non lié).
+
+**Pas encore validé en conditions réelles** — prend effet dès le prochain
+run (demain, jeudi 03/12/2026, 3h07 UTC — un jeudi tombe dans le groupe
+Mardi/Jeudi/Samedi, donc ce premier run publiera uniquement Aide
+Énergétique + Solaire, 9 articles visés). À confirmer après ce run que le
+log affiche bien `📆 Jour Aide Energetique + Solaire (Mar/Jeu/Sam)` et un
+total visé de 9, qu'aucun article Gaz/Électricité n'est publié ce jour-là,
+et que le run suivant (vendredi 04/12/2026) bascule bien sur le groupe
+Gaz + Électricité (19 sous-silos) — à surveiller aussi sur plusieurs
+semaines que l'anti-doublon (fenêtre 90 jours, indépendante du jour de la
+semaine) continue de fonctionner normalement malgré la cadence par
+sous-silo désormais 3x/semaine au lieu de quotidienne.

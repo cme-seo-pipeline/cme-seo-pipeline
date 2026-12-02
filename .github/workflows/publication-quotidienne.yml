@@ -3,12 +3,10 @@ name: CME - Publication quotidienne
 on:
   # Reactive le 01/12/2026 (demande operateur), apres une pause du
   # 23/11/2026 au 01/12/2026 (voir CLAUDE.md, "Pause de la publication
-  # quotidienne depuis le 23/11/2026"). 5j/7 (Lundi-Vendredi) depuis le
-  # 11/11/2026, demande operateur -- avant : 7j/7 ('0 3 * * *'). Le
-  # pipeline a de toute facon son propre garde-fou sur
-  # CONFIG["JOURS_PUBLICATION"] (pipeline/pipeline.py,
-  # est_jour_publication()), inchange pendant la pause -- double securite
-  # coherente plutot qu'une seule source de verite.
+  # quotidienne depuis le 23/11/2026"). Le pipeline a de toute facon son
+  # propre garde-fou sur CONFIG["JOURS_PUBLICATION"] (pipeline/pipeline.py,
+  # est_jour_publication()) -- double securite coherente plutot qu'une
+  # seule source de verite.
   #
   # Minute decalee de 0 a 7 le 02/12/2026 (constat reel : aucun run,
   # meme pas en file d'attente, cree pour le cron du 02/12 a '0 3' --
@@ -17,8 +15,18 @@ on:
   # GitHub sur un creneau rond UTC trop demande -- alors que 2 autres
   # workflows de ce repo programmes pres de 3h UTC le meme jour ont bien
   # tourne. Voir CLAUDE.md pour le diagnostic complet.
+  #
+  # Etendu de 5j/7 (Lundi-Vendredi) a 6j/7 (Lundi-Samedi) le 02/12/2026
+  # (demande operateur explicite), EN MEME TEMPS que le passage a une
+  # production allegee et alternee par groupe de jour (voir
+  # QUOTAS_SOUS_SILO/le filtre jour dans pipeline.py et CLAUDE.md,
+  # "Repartition Gaz+Electricite / Aide+Solaire par jour") : objectif
+  # explicite, faciliter l'indexation et eviter un signalement lie a un
+  # volume quotidien trop eleve, pas reduire le volume hebdomadaire total
+  # (~84 articles/semaine desormais sur 6 jours, contre 140 sur 5 jours
+  # avant ce changement).
   schedule:
-    - cron: '7 3 * * 1-5'
+    - cron: '7 3 * * 1-6'
   workflow_dispatch:
     inputs:
       force:
