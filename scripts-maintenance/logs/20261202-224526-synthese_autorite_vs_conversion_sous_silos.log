@@ -1,0 +1,82 @@
+# Execution du 2026-12-02T22:45:26Z
+# Script    : scripts-maintenance/synthese_autorite_vs_conversion_sous_silos.py
+# Arguments : --jours-gsc=180
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+🔎 Synthese autorite (GSC, 180j) vs conversion (leads, tout l'historique) par sous-silo
+
+==================================================================================================================================
+Silo                Sous-silo                        Articles  Clics(180j)  Pos.moy  LeadsTotal LeadsQual. Art.avecLead Leads/100art
+==================================================================================================================================
+1. Gaz              Bouteilles                            115           45     40.3           2          2            2         1.74
+1. Gaz              Contrat Gaz                            33            2     40.2           1          1            1         3.03
+1. Gaz              Compteur gaz                            7            1     38.8           0          0            0          0.0
+1. Gaz              Facture Gaz                            63            1     41.9           0          0            0          0.0
+1. Gaz              Chauffage Gaz                          34            0     42.6           2          2            1         5.88
+1. Gaz              Contrat Gaz Pro                         2            0        —           0          0            0          0.0
+1. Gaz              Déménagement gaz                       29            0     47.1           0          0            0          0.0
+1. Gaz              Compteur Gaz Pro                        2            0        —           0          0            0          0.0
+1. Gaz              Fournisseur Gaz Pro                     2            0        —           0          0            0          0.0
+1. Gaz              Comparatifs Fournisseurs Gaz           28            0     37.9           0          0            0          0.0
+1. Gaz              general                                 1            0        —           0          0            0          0.0
+2. Rénovation ÉnergétiquePoêle                                   6            0     59.9           0          0            0          0.0
+2. Rénovation ÉnergétiquePompe à chaleur                         6            0     35.0           0          0            0          0.0
+2. Rénovation ÉnergétiqueIsolation                               6            0     46.8           0          0            0          0.0
+2. Rénovation ÉnergétiqueRénovation globale                      6            0     35.1           0          0            0          0.0
+2. Rénovation Énergétiquerenovation-globale                      2            0     35.1           0          0            0          0.0
+2. Rénovation ÉnergétiqueChauffe-eau thermodynamique             5            0     24.2           0          0            0          0.0
+2. Rénovation ÉnergétiqueChaudière                               6            0     48.7           0          0            0          0.0
+2. Rénovation ÉnergétiqueBilan énergétique                       6            0     41.8           0          0            0          0.0
+2. Rénovation ÉnergétiqueAudit énergétique                       6            0     65.3           0          0            0          0.0
+2. Rénovation Énergétiquechaudiere                               1            0     48.7           0          0            0          0.0
+3. Aide Énergétique MaPrimeRénov'                          75            3     33.2           0          0            0          0.0
+3. Aide Énergétique Chèque énergie                         77            2     40.0           3          3            2          3.9
+3. Aide Énergétique Aides combles perdus                   15            1     42.1           0          0            0          0.0
+3. Aide Énergétique Prime énergie                          15            0     50.8           1          1            1         6.67
+3. Aide Énergétique Aides chauffe-eau thermodynamique       70            0     43.4           1          1            1         1.43
+3. Aide Énergétique Aides chaudière                        15            0     53.9           1          1            1         6.67
+3. Aide Énergétique general                                 1            0        —           0          0            0          0.0
+3. Aide Énergétique Aide pompe à chaleur                   16            0     31.4           0          0            0          0.0
+3. Aide Énergétique Aides rénovation toiture               14            0     57.2           0          0            0          0.0
+3. Aide Énergétique Eco-prêt à taux zéro                   15            0     48.5           0          0            0          0.0
+3. Aide Énergétique TVA Réduite                            14            0     51.4           0          0            0          0.0
+3. Aide Énergétique Aide isolation                          9            0     49.5           0          0            0          0.0
+3. Aide Énergétique Prime Énergie                           2            0     50.8           0          0            0          0.0
+4. Solaire          Panneaux solaires                      27            1     42.0           0          0            0          0.0
+4. Solaire          Batterie panneaux solaires             29            0     44.3           2          2            2          6.9
+4. Solaire          Chauffe-eau solaire                    28            0     38.6           2          2            1         7.14
+4. Solaire          Kit solaire                            28            0     54.3           1          1            1         3.57
+4. Solaire          Système solaire combiné                28            0     43.5           0          0            0          0.0
+4. Solaire          chauffe-eau-solaire                     1            0     38.6           0          0            0          0.0
+5. Électricité      Facture Électricité                    96            8     37.2           4          4            1         4.17
+5. Électricité      Contrat Électricité                    84            2     45.9           2          2            2         2.38
+5. Électricité      Comparatifs Fournisseurs Électricité       24            2     44.3           0          0            0          0.0
+5. Électricité      Chauffage Électricité                  33            0     52.3           2          2            1         6.06
+5. Électricité      Compteur                               27            0     46.4           1          1            1          3.7
+5. Électricité      Déménagement                           27            0     47.2           0          0            0          0.0
+5. Électricité      Heures Pleines/Creuses                 18            0     52.3           0          0            0          0.0
+5. Électricité      Contrat Électricité Pro                 2            0        —           0          0            0          0.0
+5. Électricité      Compteur Électricité Pro                2            0        —           0          0            0          0.0
+5. Électricité      general                                 1            0        —           0          0            0          0.0
+5. Électricité      Fournisseur Électricité Pro             2            0        —           0          0            0          0.0
+==================================================================================================================================
+
+📊 TOTAUX PAR SILO :
+  1. Gaz               articles=316  clics(180j)=49  leads_total=5  leads_qualifies=5
+  5. Électricité       articles=316  clics(180j)=12  leads_total=9  leads_qualifies=9
+  3. Aide Énergétique  articles=338  clics(180j)=6  leads_total=6  leads_qualifies=6
+  4. Solaire           articles=141  clics(180j)=1  leads_total=5  leads_qualifies=5
+  2. Rénovation Énergétique articles=50  clics(180j)=0  leads_total=0  leads_qualifies=0
+
+📅 Fenetre GSC analysee : 180 jours. Leads : tout l'historique disponible dans leads_convertis (deja nettoye des leads de test connus).
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+
+🔧 Repartition des leads rattaches a un article, par outil :
+  contact-expert-inline          26
+  appel-header-formulaire        2
+
+Termine.
