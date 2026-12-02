@@ -6035,3 +6035,9 @@ liens entrants malveillants en cours.
 aucun risque structurel nouveau — seulement un vieux lien cassé isolé, déjà
 corrigé, et 21 fantômes de chemin sans la moindre conséquence sur le
 classement du site.
+
+**Correctif appliqué en conditions réelles le 02/12/2026** (même jour) :
+`fix_lien_coupure_electricite_0212.py --apply` exécuté via le pont GitHub
+Actions (run `46912489524`) — 1 article (`compteur-linky`, post_id=663),
+1 lien corrigé, 0 erreur. Le lien pointe désormais vers la vraie page live
+`/electricite/compteur/coupure-electricite/`. Chantier clos.
