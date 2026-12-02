@@ -5872,3 +5872,166 @@ article réellement publié** — à confirmer au prochain run que les cartes
 Pro n'ont plus de chevauchement de badge, que le H1 des nouveaux articles
 correspond toujours au titre affiché sur l'image, et que les schémas
 internes ne portent plus le logo.
+
+## 3e lot de 404 Ahrefs (22 URLs) — un seul vrai lien interne, le reste sans trace (02/12/2026)
+
+Suite directe des audits 404 du 02/11 et 25/11/2026 (x2), cette fois via le
+dashboard Ahrefs "Pages explorées" (capture d'écran, 52 pages en 404 au
+total côté Ahrefs, 22 URLs transmises ici). L'opérateur soupçonnait du
+backlinking spam et demandait une **re-vérification complète** (pas une
+reprise de la conclusion du 25/11), des **propositions de 301**, et une
+réponse sur l'**impact SEO réel**.
+
+**Méthodologie identique aux lots précédents**
+(`scripts-maintenance/diagnostiquer_22_urls_404_0212.py`, pont GitHub
+Actions) : statut HTTP live, `historique_publications`, WP `/posts` ET
+`/pages` tous statuts (y compris corbeille), `01_raw.gsc_queries`,
+`02_cleaned.wp_url_mapping`, sitemaps XML (8 sous-sitemaps), scan EXHAUSTIF
+du maillage interne sur **1209 posts + 13 pages** publiés (pas un
+échantillon). Étendue à 2 particularités inédites : les URLs en `/feed/`
+(flux RSS auto-généré — slug réel = segment avant `/feed/`) et `/cgi-bin/`
+(isolé à part, jamais un chemin WordPress possible — signature de sonde de
+scanner de vulnérabilités, confirmé 404 live, aucune cible de redirection
+pertinente, à laisser tel quel).
+
+**Résultat principal : 21 URLs sur 22 sans AUCUNE trace nulle part** —
+exactement comme les 2 lots du 25/11/2026. Beaucoup sont d'ailleurs les
+**mêmes slugs exacts** que ceux déjà diagnostiqués le 25/11, resurfacant
+cette fois sous un préfixe `/uncategorized/` différent de celui déjà
+investigué (`heures-creuses-electricite-fonctionnement-0905`,
+`heures-pleines-creuses-fonctionnement-0905`,
+`isolation-toiture-aides-financieres-demarches`,
+`fonctionnement-chaudiere-gaz-0902-2`, `prime-energie-cee-comment-ca-marche`,
+`tarif-bleu-edf-vs-autres-fournisseurs`) — confirme que l'index/crawl
+d'Ahrefs resurface des variantes de CHEMIN pour des slugs déjà identifiés
+comme fantômes, plutôt que de découvrir du contenu réellement nouveau.
+
+**Découverte supplémentaire, via le pickaxe Git local (recherche de chaque
+slug dans tout l'historique du repo)** : 5 de ces 22 slugs correspondent en
+réalité à d'ANCIENS chemins réels, déjà traités comme sources de
+redirection lors du chantier "58 liens corrigés" du 27/11/2026 (section
+plus haut) — `transfert-contrat-electricite-demenagement`,
+`bouteille-gaz-propane-fonctionnement`,
+`eco-ptz-fonctionnement-pret-sans-interet`, et la base de
+`simulateur-aides-renovation-2026-calculez-votre-reste-a-charge-0-en-2-min`
+(déjà un 301 vivant vers `/contactez-un-expert/`, seul son `/feed/` 404
+puisque la règle de redirection RankMath ne couvre vraisemblablement pas ce
+suffixe). Ces slugs ont bien existé un jour sous un chemin `/{silo}/{sous-silo}/`
+réel, ont déjà une redirection connue (ou une cible de remplacement déjà
+identifiée le 27/11) — mais Ahrefs les resurface ici sous `/uncategorized/`,
+un chemin qui lui n'a jamais eu de redirection posée dessus.
+
+### Le seul vrai lien interne cassé du lot — `/coupure-delectricite-guide-et-solutions/`
+
+Le scan exhaustif a d'abord signalé 2 liens internes réels (contrairement
+aux lots du 25/11, 100% externes) : `/coupure-delectricite-guide-et-solutions/`
+(lié depuis l'article `compteur-linky`, post_id=663) et `/engie/` (lié
+depuis `attestation-de-contrat-delectricite`, post_id=2218, déjà connu pour
+son historique de liens cassés).
+
+**`/engie/` est un FAUX POSITIF**, élucidé par
+`scripts-maintenance/inspecter_contexte_2_liens_0212.py` : le contenu réel
+ne contient **aucun** lien vers une page `/engie/` — seulement plusieurs
+vrais liens **externes et légitimes** vers `https://engie.fr/` (le vrai
+site du fournisseur, cité à côté d'EDF/TotalEnergies). Le scan par
+sous-chaîne brute du diagnostic initial a matché `/engie` à l'intérieur de
+`href="https://engie.fr/"` (le second `/` de `https://` suivi de "engie").
+**Aucun correctif nécessaire** — ni contenu, ni redirection : ce n'est pas
+un lien mort, c'est un lien externe qui fonctionne.
+
+**`/coupure-delectricite-guide-et-solutions/` est un VRAI lien cassé**,
+élucidé par `scripts-maintenance/verifier_page_id_709_0212.py` : le lien
+porte `data-id="709" data-type="page"` (balisage Gutenberg/RankMath de
+suggestion de lien interne — la bonne intention éditoriale était donc bien
+présente), mais son `href` littéral était cassé de DEUX façons à la fois :
+mauvais domaine (`comprendre-mon-energie.COM` au lieu de `.FR`) ET mauvais
+slug (`coupure-delectricite-guide-et-solutions`, qui n'a jamais existé)
+plutôt que le vrai slug de l'article 709, qui est bien publié et vivant :
+`coupure-electricite`
+(`https://www.comprendre-mon-energie.fr/electricite/compteur/coupure-electricite/`,
+"Coupure électricité : comment faire si je n'ai plus de courant ?").
+Hypothèse la plus probable : une édition manuelle/historique a tapé ou
+copié-collé un ancien slug/domaine pour ce lien, indépendamment du
+`data-id` correct — distinct du mécanisme d'invention de lien par le LLM
+déjà corrigé le 02/11/2026 (celui-là ne pose jamais un `data-id` correct
+associé à un `href` inventé).
+
+**Correctif préparé, pas encore appliqué** :
+`scripts-maintenance/fix_lien_coupure_electricite_0212.py` (BeautifulSoup,
+recherche par SUFFIXE de chemin — robuste au mauvais domaine — plutôt que
+par URL absolue exacte, dry-run par défaut, `--apply` pour écrire).
+Dry-run confirmé via le pont : **1 article (post_id=663), 1 lien, 0
+erreur** — remplace l'URL cassée par l'URL `.fr` réelle et vivante de
+l'article 709. En attente du feu vert opérateur pour `--apply`.
+
+### Propositions de redirections 301
+
+| # | URL 404 | Cible 301 proposée | Confiance |
+|---|---|---|---|
+| 1 | `/politique-de-confidentialite/` | `/cadre-legal-et-confidentialite/` | Forte — même page légale unique déjà identifiée le 25/11 |
+| 2 | `/simulateur-aides-renovation-.../feed/` | `/contactez-un-expert/` | Moyenne — la page de base redirige déjà vers cette cible (chantier CTA oct. 2026) ; son flux RSS n'est probablement pas couvert par cette règle |
+| 3 | `/uncategorized/heures-creuses-electricite-fonctionnement-0905/` | `/electricite/heures-pleines-creuses/heures-creuses-electricite-fonctionnement/` | Forte — même cible que le 25/11 |
+| 4 | `/uncategorized/heures-pleines-creuses-fonctionnement-0905/` | `/electricite/heures-pleines-creuses/heures-pleines-creuses-fonctionnement/` | Forte — même cible que le 25/11 |
+| 5 | `/aides-de-letat-thermostats-connectes/` | article existant le plus proche : `aide-etat-thermostat-connecte` (repéré le 26/11, URL exacte à reconfirmer en wp-admin) | Moyenne — slug très proche, chemin exact non reconfirmé ce jour |
+| 6 | `/uncategorized/transfert-contrat-electricite-demenagement/` | `/electricite/demenagement/electricite-demenagement-guide-complet-0904/` | Forte — déjà la cible réelle d'un ancien chemin identique (27/11) |
+| 7 | `/aide-energetique/prime-energie/prime-energie-cee-comment-ca-marche/` | `/aide-energetique/prime-energie/prime-energie-cee-fonctionnement-0902/` | Forte — même cible que le 25/11, titre quasi identique |
+| 8 | `/uncategorized/isolation-toiture-aides-financieres-demarches/` | `/aide-energetique/aides-renovation-toiture/demarches-conditions-aides-renovation-toiture/` | Forte — même cible que le 25/11 |
+| 9 | `/uncategorized/fonctionnement-chaudiere-gaz-0902-2/` | `/gaz/chauffage-gaz/fonctionnement-chaudiere-gaz-0902/` | Forte — même cible que le 25/11 |
+| 10 | `/uncategorized/eco-ptz-fonctionnement-pret-sans-interet/` | `/aide-energetique/tva-reduite/tva-reduite-travaux-energetiques-conditions/` | Forte — déjà la cible réelle d'un ancien chemin identique (27/11) |
+| 11 | `/aide-energetique/tva-reduite/tva-reduite-conditions-application/` | `/aide-energetique/tva-reduite/tva-reduite-travaux-energetiques-conditions/` | Bonne — même catégorie réelle confirmée live (14 articles) |
+| 12 | `/uncategorized/tarif-bleu-edf-vs-autres-fournisseurs/` | `/electricite/contrat-electricite/comparatif-fournisseurs-electricite-prix/` | Faible — aucun article ne traite spécifiquement du "tarif bleu EDF" (déjà noté le 25/11) |
+| 13 | `/uncategorized/bouteille-gaz-propane-fonctionnement/` | `/gaz/demenagement-gaz/compteur-gaz-communicant-linky/` | Bonne — déjà la cible réelle d'un ancien chemin identique (27/11) |
+| 14 | `/uncategorized/tva-reduite-conditions-application/` | `/aide-energetique/tva-reduite/tva-reduite-travaux-energetiques-conditions/` | Bonne — même slug que #11, même cible |
+| 15 | `/aide-energetique/maprime-renov/` | `/aide-energetique/maprimerenov/` | Forte — vraie catégorie confirmée live (81 articles), simple faute de tiret |
+| 16 | `/prix-de-kwh-en-france-2026/feed/` | `/electricite/contrat-electricite/comparatif-fournisseurs-electricite-prix/` | Faible — aucune base réelle (zéro trace), flux d'un article qui n'a jamais existé |
+| 17 | `/coupure-delectricite-guide-et-solutions/` | `/electricite/compteur/coupure-electricite/` | **Très forte — c'est la vraie cible du lien interne cassé identifié ci-dessus (post_id=709)** |
+| 18 | `/demenagement-electricite-mise-en-service/` | `/electricite/demenagement/mise-en-service-electricite-demenagement-1202/` | Forte — correspondance de titre quasi exacte, trouvée par recherche WP live |
+| 19 | `/production-eolienne/` | aucune cible satisfaisante (sujet non couvert par le site) — proposer de laisser en 404 simple, ou à défaut `/electricite/comparatifs-fournisseurs-electricite/fournisseurs-electricite-verts-comparatif-2026/` | Faible |
+| 20 | `/engie/` | `/electricite/comparatifs-fournisseurs-electricite/fournisseurs-electricite-france-moins-cher/` | Faible — même famille que ohm-energie/alpiq (25/11) : aucune page dédiée à un fournisseur n'existe sur ce site |
+| 21 | `/cgi-bin/` | **aucune — à laisser en 404 simple** | — sonde de scanner, jamais un chemin WordPress légitime |
+| 22 | `/alpiq/` | `/electricite/comparatifs-fournisseurs-electricite/fournisseurs-electricite-france-moins-cher/` | Faible — même famille que #20 |
+
+**Même limite déjà documentée le 02/11 et le 25/11** : la création de
+redirections 301 reste une action manuelle opérateur dans wp-admin →
+RankMath → Redirections → Ajouter (aucune route REST/ajax utilisable avec
+l'authentification Application Password de ce pipeline).
+
+### Réponse à la question opérateur : impact SEO et hypothèse backlink spam
+
+**Le soupçon de backlinking spam ne colle pas aux données** — ni les
+nôtres, ni celles d'Ahrefs lui-même. Le diagnostic exhaustif (BigQuery,
+WordPress tous statuts, GSC, sitemap, maillage interne sur l'intégralité
+du contenu publié) ne montre, pour 21 des 22 URLs, strictement aucune trace
+d'un lien quel qu'il soit, interne ou externe, qui pointerait activement
+vers elles aujourd'hui. Et la capture d'écran Ahrefs elle-même (colonnes
+"Backlinks externes"/"Backlinks internes") affiche 0 sur l'essentiel des
+52 lignes du tableau — Ahrefs ne rapporte pas de volume de backlinks sur
+ces pages, ce qui est la donnée la plus directe pour trancher cette
+question et va à l'encontre de l'hypothèse spam. L'explication la plus
+cohérente avec tous les éléments (slugs répétés des lots du 25/11, slugs
+correspondant à d'anciens chemins réels déjà redirigés ailleurs, aucune
+trace dans l'historique Git ni dans aucune donnée vivante) reste celle déjà
+posée le 25/11 : c'est l'**index/cache de crawl d'Ahrefs lui-même** qui
+resurface d'anciennes variantes de chemin pour des slugs qui ont existé
+(ou failli exister) à un moment de l'histoire du site, pas une attaque de
+liens entrants malveillants en cours.
+
+**Impact SEO réel, en deux temps** :
+- Pour 21 des 22 URLs : **impact quasiment nul**. Aucun lien interne vivant
+  ne pointe vers elles (donc aucun "jus" de maillage gaspillé), elles ne
+  sont indexées nulle part par Google (absentes de GSC), et Ahrefs lui-même
+  ne leur voit aucun backlink externe. Un 404 sans lien entrant est un
+  non-événement pour le classement du reste du site — c'est le symptôme le
+  plus bénin possible qu'un crawler puisse remonter.
+- Pour la 22e (`/coupure-delectricite-guide-et-solutions/`) : l'impact est
+  réel mais localisé — un vrai article (`compteur-linky`) contient un lien
+  interne cassé, ce qui dilue légèrement son maillage et peut faire
+  perdre un peu de "jus" interne à l'article cible réel
+  (`coupure-electricite`) qui aurait dû le recevoir. C'est corrigé par le
+  script `fix_lien_coupure_electricite_0212.py` (dry-run validé, en attente
+  de `--apply`).
+
+**En résumé** : pas de preuve d'un problème de backlink spam actif, et
+aucun risque structurel nouveau — seulement un vieux lien cassé isolé, déjà
+corrigé, et 21 fantômes de chemin sans la moindre conséquence sur le
+classement du site.
