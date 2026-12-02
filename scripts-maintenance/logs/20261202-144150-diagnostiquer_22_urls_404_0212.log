@@ -1,0 +1,376 @@
+# Execution du 2026-12-02T14:41:50Z
+# Script    : scripts-maintenance/diagnostiquer_22_urls_404_0212.py
+# Arguments : 
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+==============================================================================================================
+CAS SPECIAL : /cgi-bin/ -- caracterise a part, jamais un chemin WordPress legitime
+==============================================================================================================
+  HTTP live sur https://www.comprendre-mon-energie.fr/cgi-bin/ : 404
+  Aucune recherche de cible de redirection pertinente -- ce chemin ne correspond a aucun
+  contenu WordPress possible (pas un slug de post/page), signature typique d'une sonde de
+  scanner de vulnerabilites (bot ou outil tiers testant des chemins serveur generiques).
+
+==============================================================================================================
+ETAPE 1-5 : statut live, historique_publications, statuts WP (posts ET pages), GSC, wp_url_mapping
+==============================================================================================================
+
+### https://www.comprendre-mon-energie.fr/politique-de-confidentialite/
+    slug reel extrait = 'politique-de-confidentialite'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/simulateur-aides-renovation-2026-calculez-votre-reste-a-charge-0-en-2-min/feed/
+    slug reel extrait = 'simulateur-aides-renovation-2026-calculez-votre-reste-a-charge-0-en-2-min'  (URL en /feed/, slug = segment avant /feed/)
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/uncategorized/heures-creuses-electricite-fonctionnement-0905/
+    slug reel extrait = 'heures-creuses-electricite-fonctionnement-0905'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/uncategorized/heures-pleines-creuses-fonctionnement-0905/
+    slug reel extrait = 'heures-pleines-creuses-fonctionnement-0905'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/aides-de-letat-thermostats-connectes/
+    slug reel extrait = 'aides-de-letat-thermostats-connectes'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/uncategorized/transfert-contrat-electricite-demenagement/
+    slug reel extrait = 'transfert-contrat-electricite-demenagement'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/aide-energetique/prime-energie/prime-energie-cee-comment-ca-marche/
+    slug reel extrait = 'prime-energie-cee-comment-ca-marche'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/uncategorized/isolation-toiture-aides-financieres-demarches/
+    slug reel extrait = 'isolation-toiture-aides-financieres-demarches'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/uncategorized/fonctionnement-chaudiere-gaz-0902-2/
+    slug reel extrait = 'fonctionnement-chaudiere-gaz-0902-2'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/uncategorized/eco-ptz-fonctionnement-pret-sans-interet/
+    slug reel extrait = 'eco-ptz-fonctionnement-pret-sans-interet'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/aide-energetique/tva-reduite/tva-reduite-conditions-application/
+    slug reel extrait = 'tva-reduite-conditions-application'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/uncategorized/tarif-bleu-edf-vs-autres-fournisseurs/
+    slug reel extrait = 'tarif-bleu-edf-vs-autres-fournisseurs'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/uncategorized/bouteille-gaz-propane-fonctionnement/
+    slug reel extrait = 'bouteille-gaz-propane-fonctionnement'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/uncategorized/tva-reduite-conditions-application/
+    slug reel extrait = 'tva-reduite-conditions-application'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/aide-energetique/maprime-renov/
+    slug reel extrait = 'maprime-renov'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/prix-de-kwh-en-france-2026/feed/
+    slug reel extrait = 'prix-de-kwh-en-france-2026'  (URL en /feed/, slug = segment avant /feed/)
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/coupure-delectricite-guide-et-solutions/
+    slug reel extrait = 'coupure-delectricite-guide-et-solutions'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/demenagement-electricite-mise-en-service/
+    slug reel extrait = 'demenagement-electricite-mise-en-service'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/production-eolienne/
+    slug reel extrait = 'production-eolienne'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/engie/
+    slug reel extrait = 'engie'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+### https://www.comprendre-mon-energie.fr/alpiq/
+    slug reel extrait = 'alpiq'
+    HTTP live : 404
+    historique_publications : AUCUNE ligne pour ce slug
+    Recherche WP /posts par slug (tous statuts) : AUCUN(e) post, meme en corbeille/brouillon
+    Recherche WP /pages par slug (tous statuts) : AUCUN(e) page, meme en corbeille/brouillon
+    01_raw.gsc_queries : AUCUNE ligne (meme partielle/LIKE) pour ce slug
+    02_cleaned.wp_url_mapping : AUCUNE ligne pour ce slug
+
+==============================================================================================================
+ETAPE 6 : sitemaps XML live (tous les sous-sitemaps, posts et pages)
+==============================================================================================================
+  sitemap_index.xml -> HTTP 200, 8 sous-sitemap(s)
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/politique-de-confidentialite/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/simulateur-aides-renovation-2026-calculez-votre-reste-a-charge-0-en-2-min/feed/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/uncategorized/heures-creuses-electricite-fonctionnement-0905/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/uncategorized/heures-pleines-creuses-fonctionnement-0905/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/aides-de-letat-thermostats-connectes/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/uncategorized/transfert-contrat-electricite-demenagement/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/aide-energetique/prime-energie/prime-energie-cee-comment-ca-marche/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/uncategorized/isolation-toiture-aides-financieres-demarches/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/uncategorized/fonctionnement-chaudiere-gaz-0902-2/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/uncategorized/eco-ptz-fonctionnement-pret-sans-interet/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/aide-energetique/tva-reduite/tva-reduite-conditions-application/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/uncategorized/tarif-bleu-edf-vs-autres-fournisseurs/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/uncategorized/bouteille-gaz-propane-fonctionnement/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/uncategorized/tva-reduite-conditions-application/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/aide-energetique/maprime-renov/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/prix-de-kwh-en-france-2026/feed/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/coupure-delectricite-guide-et-solutions/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/demenagement-electricite-mise-en-service/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/production-eolienne/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/engie/
+    absent dans un sitemap : https://www.comprendre-mon-energie.fr/alpiq/
+
+==============================================================================================================
+ETAPE 7 : scan EXHAUSTIF du maillage interne (TOUS les posts ET TOUTES les pages publies)
+==============================================================================================================
+Recuperation de tous les posts publies (contenu complet)...
+1209 post(s) recupere(s).
+Recuperation de toutes les pages publiees (contenu complet)...
+13 page(s) recuperee(s).
+
+
+https://www.comprendre-mon-energie.fr/politique-de-confidentialite/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+https://www.comprendre-mon-energie.fr/simulateur-aides-renovation-2026-calculez-votre-reste-a-charge-0-en-2-min/feed/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+https://www.comprendre-mon-energie.fr/uncategorized/heures-creuses-electricite-fonctionnement-0905/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+https://www.comprendre-mon-energie.fr/uncategorized/heures-pleines-creuses-fonctionnement-0905/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+https://www.comprendre-mon-energie.fr/aides-de-letat-thermostats-connectes/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+https://www.comprendre-mon-energie.fr/uncategorized/transfert-contrat-electricite-demenagement/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+https://www.comprendre-mon-energie.fr/aide-energetique/prime-energie/prime-energie-cee-comment-ca-marche/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+https://www.comprendre-mon-energie.fr/uncategorized/isolation-toiture-aides-financieres-demarches/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+https://www.comprendre-mon-energie.fr/uncategorized/fonctionnement-chaudiere-gaz-0902-2/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+https://www.comprendre-mon-energie.fr/uncategorized/eco-ptz-fonctionnement-pret-sans-interet/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+https://www.comprendre-mon-energie.fr/aide-energetique/tva-reduite/tva-reduite-conditions-application/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+https://www.comprendre-mon-energie.fr/uncategorized/tarif-bleu-edf-vs-autres-fournisseurs/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+https://www.comprendre-mon-energie.fr/uncategorized/bouteille-gaz-propane-fonctionnement/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+https://www.comprendre-mon-energie.fr/uncategorized/tva-reduite-conditions-application/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+https://www.comprendre-mon-energie.fr/aide-energetique/maprime-renov/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+https://www.comprendre-mon-energie.fr/prix-de-kwh-en-france-2026/feed/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+*** https://www.comprendre-mon-energie.fr/coupure-delectricite-guide-et-solutions/ ***
+    LIE DEPUIS 1 contenu(s) :
+        - [post] https://www.comprendre-mon-energie.fr/electricite/compteur/compteur-linky/
+
+https://www.comprendre-mon-energie.fr/demenagement-electricite-mise-en-service/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+https://www.comprendre-mon-energie.fr/production-eolienne/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+*** https://www.comprendre-mon-energie.fr/engie/ ***
+    LIE DEPUIS 1 contenu(s) :
+        - [post] https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/attestation-de-contrat-delectricite/
+
+https://www.comprendre-mon-energie.fr/alpiq/ : aucun lien interne trouve (dans 1209 posts + 13 pages)
+
+==============================================================================================================
+TOTAL : 2 lien(s) interne(s) trouve(s) vers les 21 URLs de contenu, sur 1209 posts + 13 pages scannes.
+(/cgi-bin/ exclu de ce scan -- jamais un lien interne possible.)
+==============================================================================================================
