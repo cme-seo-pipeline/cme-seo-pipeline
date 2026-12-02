@@ -6233,3 +6233,90 @@ Gaz + Électricité (19 sous-silos) — à surveiller aussi sur plusieurs
 semaines que l'anti-doublon (fenêtre 90 jours, indépendante du jour de la
 semaine) continue de fonctionner normalement malgré la cadence par
 sous-silo désormais 3x/semaine au lieu de quotidienne.
+
+## Synthèse données réelles — autorité de trafic vs conversion réelle par sous-silo (02/12/2026)
+
+Suite directe de la discussion sur le découpage du run par groupe de jour
+(section précédente) : l'opérateur a formulé une hypothèse précise —
+Gaz (Bouteilles/Facture/Contrat), puis Aide Énergétique (MaPrimeRénov'/
+Chèque énergie), puis Électricité (Facture/Contrat) porteraient le plus
+d'autorité de trafic du site, mais la conversion ne suivrait pas cette
+autorité — avec Solaire qui monte doucement en trafic sans conversion
+confirmée non plus. Demande explicite : vérifier avec les vraies données
+plutôt qu'à l'intuition, et en faire une synthèse.
+
+**Nouveau diagnostic lecture seule**
+(`scripts-maintenance/synthese_autorite_vs_conversion_sous_silos.py`, pont
+GitHub Actions) — aucune table ne croisait jusqu'ici trafic et conversion
+par sous-silo : jointure `leads_convertis.source_post_id` →
+`historique_publications` (pour retrouver silo/sous_silo_strategique de
+chaque lead) + agrégat `01_raw.gsc_queries` (180 jours) par silo/sous-silo,
+les deux rapprochés en Python via `to_slug()` (copie exacte de la fonction
+de `pipeline.py`, le sous_silo de `gsc_queries` étant stocké en slug alors
+que `sous_silo_strategique` est un libellé affiché).
+
+**Résultat, run du 02/12/2026** :
+
+| Silo | Articles | Clics (180j) | Leads | Leads/clic |
+|---|---|---|---|---|
+| 1. Gaz | 316 | **49** (72% du trafic total mesuré) | 5 | 0,10 |
+| 5. Électricité | 316 | 12 | 9 | 0,75 |
+| 3. Aide Énergétique | 338 | 6 | 6 | 1,0 |
+| 4. Solaire | 141 | 1 | 5 | non significatif |
+| 2. Rénovation Énergétique | 50 | 0 | 0 | — |
+
+**L'hypothèse opérateur se confirme, mais seulement sur 2 des 6 sous-silos
+cités — pas sur l'ensemble du lot** :
+- **Gaz/Bouteilles** (115 articles, 45 des 49 clics du silo — le plus gros
+  générateur de trafic organique de tout le site) : 2 leads seulement.
+  Cas le plus pur de la thèse "autorité sans conversion".
+- **Aide/MaPrimeRénov'** (75 articles, 3 des 6 clics du silo) : 0 lead.
+  Même profil.
+- **Gaz/Contrat et Gaz/Facture** (33 et 63 articles) n'ont en réalité
+  presque aucun trafic mesurable (2 et 1 clics sur 180 jours) — ils ne
+  jouent PAS aujourd'hui le rôle d'autorité supposé, contrairement à
+  l'hypothèse de départ. À diagnostiquer séparément (sous-performance vs
+  cannibalisation par Bouteilles, déjà documentée par ailleurs) avant de
+  leur assigner un rôle.
+- **Électricité/Facture et Contrat font les deux à la fois** : 10 des 12
+  clics du silo ET 6 des 9 leads du silo (Facture seule = 4 leads, le
+  meilleur score absolu de tout le site) — ce ne sont pas des sous-silos
+  "autorité pure", ce sont les meilleurs convertisseurs mesurés.
+- **Aide/Chèque énergie** pareil : 2 clics, 3 leads (2ᵉ meilleur score du
+  site) — pas un cas d'autorité sans conversion non plus.
+- **Solaire** : trafic organique quasi invisible (1 clic sur 180 jours,
+  tout le silo confondu) — "monte doucement" est optimiste au vu de GSC.
+  Mais 5 leads tout de même : ces conversions ne s'expliquent pas par le
+  trafic organique mesuré ici (direct/réseaux/bouche-à-oreille, ou simple
+  bruit sur un très petit volume) — aucune conclusion SEO à en tirer pour
+  l'instant.
+
+**Signal le plus net, plus affûté que l'hypothèse de départ** : Gaz porte
+72% du trafic organique mesuré du site pour seulement 0,10 lead/clic,
+tandis qu'Électricité et Aide Énergétique convertissent 7 à 10x mieux par
+visite avec une fraction du trafic. Ce n'est pas "l'autorité ne convertit
+jamais" en général — c'est que le silo le plus voyant (Gaz, via Bouteilles
+spécifiquement) est structurellement un silo de couverture/notoriété,
+pendant que les deux silos à plus faible volume de trafic sont ceux qui
+font le travail de conversion réel.
+
+**Réserve à garder en tête** : volumes petits (5 à 9 leads par silo sur
+toute la période disponible) — un ratio comme "0,75 lead/clic" peut
+bouger fortement avec 2-3 conversions de plus ou de moins, à ne pas traiter
+comme une loi stable. Écart mineur non investigué : le total des leads
+rattachés à un article recompté sous-silo par sous-silo (25) est inférieur
+de 3 au total par outil (`contact-expert-inline` 26 + `appel-header-formulaire`
+2 = 28) — quelques leads avec un `source_post_id` ne correspondant à aucun
+`post_id` connu de `historique_publications` (article supprimé, ancien
+format, ou test résiduel) ; volume trop faible pour justifier un diagnostic
+dédié à ce stade.
+
+**Implication pratique pour un futur découpage "autorité vs conversion"
+dans `QUOTAS_SOUS_SILO`** (discuté la même session, pas encore implémenté) :
+seuls Gaz/Bouteilles et Aide/MaPrimeRénov' sont des cas propres de pur
+sous-silo de couverture, sans attente de leads. Contrat/Facture Électricité
+et Chèque énergie ne doivent PAS être classés comme "autorité sans
+conversion" — ce sont au contraire les sous-silos à protéger/investir en
+priorité d'après cette donnée. Contrat/Facture Gaz restent à qualifier
+(sous-performance de trafic à expliquer) avant de leur assigner un rôle
+dans un tel découpage.
