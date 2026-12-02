@@ -28,6 +28,18 @@ pas un probleme de classement.
 USAGE :
   python3 auditer_ctr_potentiel_perdu.py                          # defaut : 90j, position<=20, 50 impr. min, top 15
   python3 auditer_ctr_potentiel_perdu.py --jours=28 --position-max=10 --impressions-min=30 --top=20
+
+Filtre optionnel ajoute le 03/12/2026 (demande operateur -- audit CTR
+cible sur les 3 sous-silos "convertisseurs a proteger", voir CLAUDE.md
+"Decoupage autorite vs conversion") : --sous-silo=<slug1,slug2,...>.
+IMPORTANT -- attend des SLUGS, pas des libelles affiches : la colonne
+`01_raw.gsc_queries.sous_silo` est ecrite par apps-scripts/cme-gsc-to-bq.gs
+(`parseUrl()`) a partir du 2e segment de l'URL (ex. "facture-electricite",
+pas "Facture Électricité") -- meme piege deja documente le 16/11/2026 pour
+`03_final.seo_opportunities`. Sans ce filtre (comportement par defaut,
+inchange) : bilan sur tout le site, identique a avant ce changement --
+utilise tel quel par le run recurrent `audit-ctr-hebdomadaire.yml`.
+  python3 auditer_ctr_potentiel_perdu.py --sous-silo=facture-electricite,contrat-electricite,cheque-energie --jours=180 --top=30
 """
 import sys
 
@@ -61,6 +73,7 @@ def parse_args():
     position_max = 20.0
     impressions_min = 50
     top = 15
+    sous_silos = None  # None = aucun filtre (comportement historique)
     for arg in sys.argv:
         if arg.startswith("--jours="):
             jours = int(arg.split("=", 1)[1])
@@ -70,11 +83,13 @@ def parse_args():
             impressions_min = int(arg.split("=", 1)[1])
         elif arg.startswith("--top="):
             top = int(arg.split("=", 1)[1])
-    return jours, position_max, impressions_min, top
+        elif arg.startswith("--sous-silo="):
+            sous_silos = [s.strip() for s in arg.split("=", 1)[1].split(",") if s.strip()]
+    return jours, position_max, impressions_min, top, sous_silos
 
 
 def main():
-    jours, position_max, impressions_min, top = parse_args()
+    jours, position_max, impressions_min, top, sous_silos = parse_args()
     client = bigquery.Client(project=PROJECT_ID)
 
     print(f"🔎 Bilan CTR — fenetre glissante : {jours} derniers jours — "
@@ -84,6 +99,18 @@ def main():
           "(pas une courbe propre a ce site, volume encore trop faible "
           "pour en construire une fiable) -- a lire comme un ordre de "
           "grandeur, pas une cible exacte.\n")
+    if sous_silos:
+        print(f"🎯 Filtre --sous-silo actif, slugs ciblés : {sous_silos}\n")
+
+    # Filtre optionnel sur sous_silo (slugs), parametre -- jamais de
+    # concatenation de chaine sur une valeur fournie en argument, meme
+    # precaution que la famille de bugs d'echappement d'apostrophe deja
+    # documentee ailleurs dans ce projet pour des valeurs concatenees.
+    filtre_sous_silo_sql = ""
+    query_params = []
+    if sous_silos:
+        filtre_sous_silo_sql = "AND sous_silo IN UNNEST(@sous_silos)"
+        query_params.append(bigquery.ArrayQueryParameter("sous_silos", "STRING", sous_silos))
 
     # --- 1) Bilan global + par silo sur la fenetre.
     query_silo = f"""
@@ -96,16 +123,18 @@ def main():
         FROM `{PROJECT_ID}.01_raw.gsc_queries`
         WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL {jours} DAY)
           AND silo IS NOT NULL AND silo != ''
+          {filtre_sous_silo_sql}
         GROUP BY silo
         ORDER BY clics DESC
     """
+    job_config = bigquery.QueryJobConfig(query_parameters=query_params) if query_params else None
     try:
-        df_silo = client.query(query_silo).to_dataframe()
+        df_silo = client.query(query_silo, job_config=job_config).to_dataframe()
     except Exception as e:
         sys.exit(f"❌ Erreur BigQuery (bilan silo) : {e}")
 
     print(f"{'='*90}")
-    print("BILAN CTR PAR SILO")
+    print(f"BILAN CTR PAR SILO{' (filtre sous-silo actif)' if sous_silos else ''}")
     print(f"{'='*90}")
     if df_silo.empty:
         print("⚠️ Aucune donnee sur cette fenetre.")
@@ -137,11 +166,12 @@ def main():
             SAFE_DIVIDE(SUM(position * impressions), SUM(impressions)) AS position_moyenne
         FROM `{PROJECT_ID}.01_raw.gsc_queries`
         WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL {jours} DAY)
+          {filtre_sous_silo_sql}
         GROUP BY page
         HAVING impressions >= {impressions_min}
     """
     try:
-        df_pages = client.query(query_pages).to_dataframe()
+        df_pages = client.query(query_pages, job_config=job_config).to_dataframe()
     except Exception as e:
         sys.exit(f"❌ Erreur BigQuery (pages) : {e}")
 
