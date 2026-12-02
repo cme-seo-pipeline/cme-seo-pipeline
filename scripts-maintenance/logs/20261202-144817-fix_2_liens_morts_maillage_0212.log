@@ -1,0 +1,9 @@
+# Execution du 2026-12-02T14:48:17Z
+# Script    : scripts-maintenance/fix_2_liens_morts_maillage_0212.py
+# Arguments : 
+
+Recuperation de tous les posts publies...
+1209 post(s) recupere(s).
+
+
+DRY-RUN (pas de --apply) : 0 article(s) traite(s), 0 lien(s) corrige(s), 0 erreur(s).
