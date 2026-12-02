@@ -6508,3 +6508,135 @@ de renforcement apparaît bien en fin d'article, vers une URL vivante.
 diagnostiquer le trafic anormalement faible de Gaz/Contrat Gaz et
 Gaz/Facture Gaz (voir section précédente) — à traiter maintenant que ce
 chantier de traitement des convertisseurs est posé.
+
+## Diagnostic Contrat Gaz / Facture Gaz : root cause confirmée — cannibalisation éditoriale massive, pas un bug technique (03/12/2026)
+
+Suite directe de la section précédente. Diagnostic lecture seule demandé
+par l'opérateur
+(`scripts-maintenance/diagnostiquer_trafic_contrat_facture_gaz.py`, pont
+GitHub Actions, run `46994292369`, 4 hypothèses testées).
+
+**H1 (bug de slug, même famille que le 16/11/2026) — écartée** : les 3
+slugs (`contrat-gaz`, `facture-gaz`, `bouteilles`) correspondent exactement
+à `to_slug()`, confirmé via l'API REST WordPress publique (34/64/118
+articles). Aucun problème de jointure.
+
+**H2 (ancienneté de publication) — écartée** : Bouteilles (162j),
+Facture Gaz (158j), Contrat Gaz (160j) — quasiment le même âge. La
+recency n'explique rien.
+
+**H3 (position réelle sur les requêtes à plus fort volume) — confirmée,
+mauvaise** : les requêtes les plus vues des deux sous-silos se classent
+très majoritairement en position 20-90 (ex. Contrat Gaz : "changer
+fournisseur gaz" pos 32-92 selon la page ; Facture Gaz : "facture gaz"
+pos 11-93 selon la page, "facturation gaz naturel" pos 44-93). Pas un
+problème de demande de recherche — "changer de fournisseur de gaz" cumule
+plusieurs centaines d'impressions — un problème de classement réel.
+
+**H4 (cannibalisation) — confirmée et identifiée comme la cause
+principale, de deux natures distinctes** :
+
+1. **Auto-cannibalisation massive, INTRA-sous-silo** — le mécanisme le
+   plus flagrant. Sur une seule requête, de nombreux articles quasi-
+   identiques du MÊME sous-silo se font concurrence entre eux, aucun
+   assez fort pour sortir du lot :
+   - Facture Gaz / "facture gaz" : **17 URLs distinctes de `facture-gaz`**
+     rivalisent sur cette seule requête (`lire-facture-gaz-decryptage-
+     lignes-1030`, `lire-facture-gaz-comprendre-lignes`, `lire-facture-
+     gaz-lignes-tarifaires`, `comment-lire-facture-gaz-1020`,
+     `lire-facture-gaz-guide-complet-1019`, `-1024`, `lire-facture-gaz-
+     explications`, `comprendre-facture-gaz-details`, etc.) — même
+     famille de clusters de doublons éditoriaux déjà documentée le
+     20/10/2026 ("Duplication éditoriale — root cause et correctif"),
+     mais dont l'impact réel sur le classement n'avait encore jamais été
+     mesuré par un vrai diagnostic GSC jusqu'à aujourd'hui.
+   - Facture Gaz / "facturation gaz naturel" : **18 URLs** `facture-gaz`
+     en concurrence.
+   - Contrat Gaz / "résiliation contrat gaz" : **9 URLs** `resilier-
+     contrat-gaz-*`/`resilition-contrat-gaz-*` en concurrence (positions
+     24 à 72).
+   - Contrat Gaz / "changer fournisseur gaz" : 4 variantes quasi-
+     identiques en interne (`changement-fournisseur-gaz`,
+     `-0810`, `changer-fournisseur-gaz-demarches`,
+     `-procedure-economies`).
+   Les dates suffixées dans les slugs (`-0717`, `-0805`, `-0810`, `-0815`,
+   `-1019`, `-1020`, `-1024`, `-1030`, `-1119`) confirment des republications
+   quasi-mensuelles sur le même sujet exact — Google ne sait auquel donner
+   l'autorité, et split son signal entre une dizaine de pages au lieu de
+   le concentrer sur une seule.
+2. **Cannibalisation CROSS-sous-silo**, secondaire mais réelle : pour les
+   requêtes de type "comparateur gaz"/"comparatif gaz", c'est
+   systématiquement `comparatifs-fournisseurs-gaz` (sous-silo **hors
+   quota actif depuis le 03/12**, retiré faute de signal) qui rank le
+   mieux (pos 23-41), devant `facture-gaz`/`contrat-gaz` (pos 36-55) —
+   trafic captable mais dispersé sur 3 sous-silos différents. Pour
+   "changer de fournisseur (de) gaz", `demenagement-gaz` et
+   `contrat-electricite` apparaissent aussi en concurrence croisée, sans
+   qu'aucun ne gagne clairement.
+
+**Conclusion** : ce n'est ni un bug technique ni un problème de demande
+de recherche — c'est le symptôme différé, maintenant mesuré au niveau
+GSC, du problème de duplication éditoriale déjà identifié et partiellement
+corrigé le 20/10/2026 (le correctif de ce jour-là a empêché nos nouvelles
+publications de refaire la même erreur, mais n'a jamais traité
+l'historique déjà publié pour Contrat Gaz/Facture Gaz spécifiquement).
+Ces deux sous-silos ont accumulé, au fil des mois, des dizaines
+d'articles quasi-identiques sur les mêmes 3-4 sujets phares (lire sa
+facture, résilier son contrat, changer de fournisseur), ce qui a dilué
+leur autorité sur ces requêtes au lieu de la concentrer.
+
+**Aucune action corrective prise** (lecture seule, demande explicite
+opérateur). Pistes à soumettre à l'opérateur si ce chantier est repris :
+(a) fusionner/rediriger les clusters de quasi-doublons les plus flagrants
+vers un seul article consolidé par sujet (même logique que les fusions de
+cannibalisation déjà proposées pour le silo Électricité le 02/11/2026,
+jamais appliquées faute de mécanisme de redirection 301 automatisable —
+même limite RankMath déjà documentée) ; (b) pour le volet cross-silo,
+réévaluer si `comparatifs-fournisseurs-gaz` devrait réintégrer le quota
+actif (il gagne déjà sur les requêtes de comparaison) plutôt que de
+laisser `facture-gaz`/`contrat-gaz` se battre dessus sans jamais gagner.
+
+## Audit CTR ciblé sur les 3 sous-silos convertisseurs (03/12/2026)
+
+Demande opérateur, dans la continuité directe du chantier "convertisseurs
+à protéger" : lancer `auditer_ctr_potentiel_perdu.py` (script récurrent
+existant, `audit-ctr-hebdomadaire.yml`) spécifiquement sur Facture
+Électricité / Contrat Électricité / Chèque énergie — rationnel explicite
+de l'opérateur : vu leur excellent taux de conversion par visite, chaque
+clic gagné ici vaut largement plus qu'un clic gagné sur Bouteilles.
+
+**Ajout non-cassant** : nouveau filtre optionnel `--sous-silo=<slugs>` sur
+`auditer_ctr_potentiel_perdu.py` (sans ce filtre, comportement strictement
+inchangé — toujours utilisé tel quel par le run hebdomadaire récurrent).
+Attend des SLUGS (pas des libellés), même piège déjà documenté plusieurs
+fois dans ce fichier pour `01_raw.gsc_queries.sous_silo`. Requête
+paramétrée (`ArrayQueryParameter`), jamais de concaténation de chaîne.
+
+**Résultat** (run `46994303768`, `--sous-silo=facture-electricite,
+contrat-electricite,cheque-energie --jours=180 --position-max=60
+--impressions-min=5 --top=30` — seuils élargis car la position moyenne
+réelle de ces 3 sous-silos tourne autour de 40, bien au-delà du défaut
+20 du script) :
+
+- Bilan par silo (filtré) : `5. Électricité` clics=10, impr=23088,
+  pos.moy=40.5, CTR réel 0.04% vs attendu 0.20% ; `3. Aide Énergétique`
+  clics=2, impr=7440, pos.moy=40.0, CTR réel 0.03% vs attendu 0.20%.
+- **Plus gros gisement unique, de loin** :
+  `.../electricite/facture-electricite/justificatif-de-domicile/` — pos
+  13.1, 1677 impressions, 1 seul clic réel, CTR réel 0.06% vs attendu
+  1.50% → **≈24,2 clics manqués estimés sur 180j** (≈30% du total du
+  top 30 à lui seul). Position déjà très correcte (13.1) — le problème
+  est très probablement le titre/snippet, pas le classement.
+- Autres gisements notables : `.../contrat-electricite/resilition-
+  contrat-electricite-delais-legaux/` (pos 8.0, 352 impr, 0 clic,
+  ≈14,1 manqués) ; `.../facture-electricite/estimation-facture-
+  electricite-simuler-consommation/` (pos 35.7, 2767 impr, 0 clic,
+  ≈5,5 manqués) ; `.../cheque-energie/cheque-energie-eligibilite-2026-
+  qui-peut-recevoir/` (pos 15.4, 421 impr, 1 clic, ≈3,2 manqués).
+- **Total top 30 : ≈80,3 clics manqués estimés sur 180 jours.**
+
+**Aucune action corrective prise** (lecture seule). Piste proposée à
+l'opérateur pour un futur chantier CTR plus systématique : voir la
+discussion ouverte dans la réponse du 03/12/2026 dans la conversation —
+pas encore conçue ni implémentée à ce stade, volontairement, en attente
+d'une décision de portée/méthode avec l'opérateur.
