@@ -6090,3 +6090,64 @@ plusieurs semaines (les prix réglementés CRE/TRVE ne bougent que
 périodiquement, pas quotidiennement) — le seul vrai changement de toute la
 période (début novembre) a été correctement absorbé par l'article déjà
 publié dessus plutôt que dupliqué. Aucune action corrective nécessaire.
+
+## Extension du rituel quotidien à tout l'écosystème, pas seulement le pipeline principal (02/12/2026)
+
+Demande opérateur, dans la continuité directe de la vérification Mode
+Actualité du même jour : étendre le rituel quotidien existant (scheduled
+task "Audit quotidien pipeline CME", créé le 18/11/2026, jusqu'ici limité
+à `publication-quotidienne.yml`) à **tous les autres pipelines du
+projet** — audit réglementaire, actualités, et le reste — pour garder la
+maîtrise des cycles de publication au rythme du secteur/des algorithmes
+Google.
+
+**Décision de conception** (pas demandée explicitement dans le détail,
+mais tranchée pour éviter deux écueils symétriques) : un seul scheduled
+task étendu plutôt que N scheduled tasks séparés calés sur la cadence de
+chaque workflow (un par semaine pour les hebdos, un par mois pour les
+mensuels, etc.) — plus simple à maintenir (un seul prompt à mettre à
+jour), et surtout mieux armé contre le risque le plus concret déjà
+rencontré DEUX FOIS dans ce projet en une semaine (`audit-mensuel.yml` le
+01/12, `publication-quotidienne.yml` le 02/12) : un déclenchement cron
+**silencieusement abandonné** par GitHub Actions (créneau rond trop
+demandé, aucun run créé, pas même en file d'attente) — un passage
+quotidien, même sur des workflows qui ne tournent pas tous les jours, est
+la seule façon de détecter ce symptôme précis avant qu'il ne traîne des
+jours sans que personne ne s'en aperçoive.
+
+**Renommé** "Audit quotidien pipeline CME" → "Audit quotidien écosystème
+CME" (même cron, lundi-vendredi 13h47 heure de Paris, inchangé). Nouveau
+prompt (`mcp__claude-code-remote__update_trigger`), structuré en 4
+couches au lieu d'une :
+1. **Les deux pipelines à cadence quotidienne, analyse complète comme
+   avant** : `publication-quotidienne.yml` (déjà couvert) +
+   **`sync-indicateurs.yml`/Mode Actualité, nouvellement ajouté** — même
+   grille de lecture que la vérification manuelle du jour même (détection
+   de changement, anti-doublon, erreurs de rafraîchissement par
+   indicateur).
+2. **Sweep léger de tous les autres workflows récurrents**
+   (`audit-mensuel.yml`, `audit-liens-hebdomadaire.yml`,
+   `audit-cannibalisation-mensuel.yml`, `audit-ctr-hebdomadaire.yml`, les
+   4 bilans CTR mensuel/trimestriel/semestriel/annuel,
+   `sync-clarity.yml`/`sync-clarity-par-page.yml`/`sync-leads-app.yml`,
+   et tout nouveau workflow trouvé en lisant `.github/workflows/*.yml`
+   plutôt qu'une liste figée dans le prompt — les cadences ont déjà
+   changé plusieurs fois sans que CLAUDE.md soit à jour le jour même) :
+   pas un audit détaillé chaque jour (bruit inutile pour des workflows
+   hebdo/mensuels), seulement une vérification de fraîcheur (dernier run
+   cohérent avec le cron lu en direct dans le fichier, ni absent ni en
+   retard suspect) + un résumé bref SEULEMENT si un nouveau run a eu lieu
+   depuis la veille.
+3. **Garde-fou explicite sur le symptôme du cron silencieusement
+   abandonné** : instruction dédiée pour ne jamais confondre "aucune trace
+   d'un run, même pas en file d'attente" (le symptôme déjà rencontré deux
+   fois) avec un échec ordinaire — à signaler explicitement comme tel.
+4. **Rapport final étendu à 4 sections** (au lieu de 3) : ✅ / ⚠️ / nouvelle
+   section **📅 Autres pipelines** (tout à jour, ou liste précise de ce
+   qui a tourné/est en retard/a échoué) / 💡.
+
+**Pas encore validé en conditions réelles** — le prochain tir est prévu
+demain (jeudi 03/12/2026, 13h47 Paris) ; à confirmer que le rapport
+reflète bien les 4 sections et détecte correctement l'état de
+`sync-indicateurs.yml` et des autres workflows sans bruit excessif sur
+ceux qui n'ont rien de neuf.
