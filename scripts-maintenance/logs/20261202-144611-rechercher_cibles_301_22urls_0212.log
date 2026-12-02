@@ -1,0 +1,74 @@
+# Execution du 2026-12-02T14:46:11Z
+# Script    : scripts-maintenance/rechercher_cibles_301_22urls_0212.py
+# Arguments : 
+
+====================================================================================================
+RECHERCHE PUBLIQUE WORDPRESS (/wp/v2/posts?search=...) — candidats de redirection 301
+====================================================================================================
+
+### recherche : 'thermostat connecté aide'
+    - https://www.comprendre-mon-energie.fr/gaz/compteur-gaz-pro/gazpar-professionnel-fonctionnement-donnees/  |  Gazpar professionnel : interprétation des données
+    - https://www.comprendre-mon-energie.fr/gaz/chauffage-gaz/installer-chaudiere-gaz-etapes-couts-1201/  |  Installer une chaudière gaz : checklist sécurité et normes de conformité
+    - https://www.comprendre-mon-energie.fr/electricite/facture-electricite/heures-creuses-economies-facture/  |  Heures creuses électricité : calculer votre économie réelle
+    - https://www.comprendre-mon-energie.fr/solaire/kit-solaire/kit-solaire-autonome-vs-raccorde-1123/  |  Kit solaire autonome vs raccordé : critères de décision
+    - https://www.comprendre-mon-energie.fr/solaire/chauffe-eau-solaire/installation-chauffe-eau-solaire-etapes-budget/  |  Chauffe-eau solaire : guide complet d&rsquo;installation
+    - https://www.comprendre-mon-energie.fr/gaz/facture-gaz/aides-facture-gaz-allocations-demander/  |  Aides facture gaz 2026 : liste complète des allocations
+    - https://www.comprendre-mon-energie.fr/gaz/chauffage-gaz/entretien-chaudiere-gaz-optimisation/  |  Entretien chaudière gaz : fréquence, coûts et obligations
+    - https://www.comprendre-mon-energie.fr/electricite/chauffage-electricite/installation-radiateur-electrique-branchement/  |  Branchement radiateur électrique : norme électrique et sécurité
+
+### recherche : 'coupure électricité'
+    - https://www.comprendre-mon-energie.fr/electricite/fournisseur-electricite-pro/comparer-fournisseurs-electricite-pro-guide/  |  Comparer fournisseurs électricité pro : négocier
+    - https://www.comprendre-mon-energie.fr/electricite/facture-electricite/comprendre-facture-electricite-explications-lignes/  |  Facture électricité : structure tarifaire détaillée
+    - https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/comparer-offres-electricite-guide-1202/  |  Simulateur de comparaison électricité : outil de simulation
+    - https://www.comprendre-mon-energie.fr/electricite/compteur-electricite-pro/compteur-triphas-fonctionnement-lecture-pro/  |  Compteur triphasé professionnel : spécificités
+    - https://www.comprendre-mon-energie.fr/electricite/comparatifs-fournisseurs-electricite/fournisseurs-electricite-france-moins-cher/  |  Fournisseurs électricité France : guide comparatif
+    - https://www.comprendre-mon-energie.fr/solaire/batterie-panneaux-solaires/installer-batterie-solaire-etapes-securite/  |  Batterie solaire : checklist de sécurité avant
+    - https://www.comprendre-mon-energie.fr/electricite/fournisseur-electricite-pro/comparer-fournisseurs-electricite-professionnels/  |  Électricité pro : négocier les meilleures conditions tarifaires avec les fournisseurs
+    - https://www.comprendre-mon-energie.fr/electricite/comparatifs-fournisseurs-electricite/fournisseurs-electricite-verts-comparatif-2026/  |  Électricité verte : critères de certification et labels à vérifier
+
+### recherche : 'panne électricité que faire'
+    - https://www.comprendre-mon-energie.fr/electricite/fournisseur-electricite-pro/comparer-fournisseurs-electricite-pro-guide/  |  Comparer fournisseurs électricité pro : négocier
+    - https://www.comprendre-mon-energie.fr/electricite/facture-electricite/comprendre-facture-electricite-explications-lignes/  |  Facture électricité : structure tarifaire détaillée
+    - https://www.comprendre-mon-energie.fr/electricite/comparatifs-fournisseurs-electricite/fournisseurs-electricite-france-moins-cher/  |  Fournisseurs électricité France : guide comparatif
+    - https://www.comprendre-mon-energie.fr/solaire/panneaux-solaires/maprimerenov-solaire-aides-conditions/  |  MaPrimeRénov&rsquo; solaire : guide complet des aides 2026
+    - https://www.comprendre-mon-energie.fr/solaire/kit-solaire/maprimerenov-kit-solaire-aides-2026/  |  MaPrimeRénov&rsquo; kit solaire 2026 : simulation aide
+    - https://www.comprendre-mon-energie.fr/solaire/batterie-panneaux-solaires/installer-batterie-solaire-etapes-securite/  |  Batterie solaire : checklist de sécurité avant
+    - https://www.comprendre-mon-energie.fr/electricite/fournisseur-electricite-pro/comparer-fournisseurs-electricite-professionnels/  |  Électricité pro : négocier les meilleures conditions tarifaires avec les fournisseurs
+    - https://www.comprendre-mon-energie.fr/solaire/systeme-solaire-combine/fonctionnement-systeme-solaire-combine-1201/  |  Système solaire combiné : déboguer les pannes et dysfonctionnement courantes
+
+### recherche : 'Engie fournisseur'
+    - https://www.comprendre-mon-energie.fr/electricite/fournisseur-electricite-pro/comparer-fournisseurs-electricite-pro-guide/  |  Comparer fournisseurs électricité pro : négocier
+    - https://www.comprendre-mon-energie.fr/electricite/facture-electricite/comprendre-facture-electricite-explications-lignes/  |  Facture électricité : structure tarifaire détaillée
+    - https://www.comprendre-mon-energie.fr/electricite/demenagement/mise-en-service-electricite-demenagement-1202/  |  Mise en service électricité déménagement : checklist
+    - https://www.comprendre-mon-energie.fr/electricite/contrat-electricite-pro/comparer-fournisseurs-electricite-pro/  |  Fournisseurs électricité pro : critères de sélection
+    - https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/comparer-offres-electricite-guide-1202/  |  Simulateur de comparaison électricité : outil de simulation
+    - https://www.comprendre-mon-energie.fr/electricite/compteur-electricite-pro/compteur-triphas-fonctionnement-lecture-pro/  |  Compteur triphasé professionnel : spécificités
+    - https://www.comprendre-mon-energie.fr/electricite/compteur/compteur-electricite-fonctionnement-lecture/  |  Compteur électrique : interprétation des chiffres et unités
+    - https://www.comprendre-mon-energie.fr/electricite/comparatifs-fournisseurs-electricite/fournisseurs-electricite-france-moins-cher/  |  Fournisseurs électricité France : guide comparatif
+
+### recherche : 'éolienne production électricité'
+    - https://www.comprendre-mon-energie.fr/electricite/comparatifs-fournisseurs-electricite/fournisseurs-electricite-verts-comparatif-2026/  |  Électricité verte : critères de certification et labels à vérifier
+    - https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/types-contrats-electricite-conditions/  |  Types de contrats électricité : fixe, variable, heures creuses/pleines
+    - https://www.comprendre-mon-energie.fr/aide-energetique/aides-chauffe-eau-thermodynamique/fonctionnement-chauffe-eau-thermodynamique-1024/  |  Chauffe-eau thermodynamique : schéma et étapes du cycle
+    - https://www.comprendre-mon-energie.fr/electricite/facture-electricite/comparer-fournisseurs-electricite-economiser/  |  Comparer les fournisseurs d&rsquo;électricité : économisez
+    - https://www.comprendre-mon-energie.fr/electricite/comparatifs-fournisseurs-electricite/electricite-verte-vs-standard-comparatif-prix/  |  Électricité verte vs électricité standard
+    - https://www.comprendre-mon-energie.fr/electricite/comparatifs-fournisseurs-electricite/electricite-verte-vs-classique-fournisseur/  |  Électricité verte vs électricité classique : Tout savoir
+    - https://www.comprendre-mon-energie.fr/electricite/facture-electricite/fournisseur-electricite-comment-choisir/  |  Fournisseur électricité : comment choisir le meilleur
+    - https://www.comprendre-mon-energie.fr/electricite/comparatifs-fournisseurs-electricite/fournisseurs-electricite-verts-comparatif/  |  Fournisseurs électricité verts : comparatif et économies
+
+### recherche : 'déménagement électricité mise en service'
+    - https://www.comprendre-mon-energie.fr/electricite/demenagement/mise-en-service-electricite-demenagement-1202/  |  Mise en service électricité déménagement : checklist
+    - https://www.comprendre-mon-energie.fr/electricite/comparatifs-fournisseurs-electricite/fournisseurs-electricite-france-moins-cher/  |  Fournisseurs électricité France : guide comparatif
+    - https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/aides-demenagement-gaz-1202/  |  Aides au déménagement gaz pour locataires vs propriétaires
+    - https://www.comprendre-mon-energie.fr/gaz/compteur-gaz/fonctionnement-compteur-gaz-gazpar/  |  Compteur Gazpar : composants internes et technologie
+    - https://www.comprendre-mon-energie.fr/electricite/fournisseur-electricite-pro/comparer-fournisseurs-electricite-professionnels/  |  Électricité pro : négocier les meilleures conditions tarifaires avec les fournisseurs
+    - https://www.comprendre-mon-energie.fr/electricite/facture-electricite/cheque-energie-electricite-obtenir/  |  Chèque énergie électricité : simulateur d&rsquo;éligibilité et demande en ligne
+    - https://www.comprendre-mon-energie.fr/electricite/demenagement/aides-electricite-demenagement-reductions-tarifaires/  |  Aides électricité déménagement : comment obtenir les aides tarifaires
+    - https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/installation-gaz-demenagement-etapes-delais/  |  Installation gaz déménagement : guide complet pour les primo-accédants
+
+====================================================================================================
+VERIFICATION DE CATEGORIES (slug exact, count d'articles)
+====================================================================================================
+    slug='maprimerenov' -> TROUVEE : id=41, name="MaPrimeRénov'", link='https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/', count=81
+    slug='maprime-renov' -> AUCUNE categorie avec ce slug exact
+    slug='tva-reduite' -> TROUVEE : id=43, name='TVA réduite', link='https://www.comprendre-mon-energie.fr/aide-energetique/tva-reduite/', count=14
