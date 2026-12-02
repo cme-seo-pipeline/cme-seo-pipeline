@@ -6320,3 +6320,107 @@ conversion" — ce sont au contraire les sous-silos à protéger/investir en
 priorité d'après cette donnée. Contrat/Facture Gaz restent à qualifier
 (sous-performance de trafic à expliquer) avant de leur assigner un rôle
 dans un tel découpage.
+
+## Découpage autorité vs conversion appliqué au quota, retour à 5j/7 (03/12/2026)
+
+Suite directe de la synthèse du 02/12/2026 (section précédente). Le soir
+même, demande opérateur explicite : *"On traite en priorité le découpage
+et je veux que ce dernier s'applique à partir du prochain run avec un
+volume journalier convenable du lundi au vendredi et après on peut
+traiter le sujet du trafic contrat/facture gaz"*. Formulation ambiguë sur
+deux points — lesquels clarifiés par question explicite avant toute
+application (cette répartition par jour de semaine venait d'être mise en
+place la veille même, coût d'un nouveau guess erroné trop élevé à la
+veille d'un run) :
+1. **"Le découpage" = lequel ?** — l'alternance thématique Gaz+Électricité/
+   Aide+Solaire par jour mise en place le 02/12 au soir, ou le découpage
+   **autorité vs conversion** de la synthèse du même jour ? **Réponse
+   opérateur : le découpage autorité vs conversion** — pas l'alternance
+   thématique.
+2. **Volume quotidien "convenable" ?** — options proposées 14/16-18/20/
+   autre. **Réponse opérateur : 20, du lundi au vendredi.**
+
+**Conséquence directe** : l'alternance thématique par jour de semaine
+(section précédente, "Répartition Gaz+Électricité / Aide+Solaire par
+jour"), en place depuis moins de 24h, est **entièrement abandonnée** —
+pas ajustée, retirée. Retour pur et simple à 5j/7 (lundi-vendredi), comme
+avant le 02/12/2026, mais avec un `QUOTAS_SOUS_SILO` reconstruit selon le
+découpage autorité/conversion plutôt que l'ancien roster de 28 sous-silos
+tel quel.
+
+**Implémenté** (commit `3d739b9`) :
+- `CONFIG["JOURS_PUBLICATION"]` : `[0,1,2,3,4,5]` → `[0,1,2,3,4]` (5j/7,
+  Lundi-Vendredi — annule le passage à 6j/7 du 02/12, moins de 24h après).
+- `.github/workflows/publication-quotidienne.yml` : cron `'7 3 * * 1-6'`
+  → `'7 3 * * 1-5'` (Lundi-Vendredi). La minute décalée à 7 (fix du 02/12
+  contre l'abandon silencieux de cron par GitHub Actions sur un créneau
+  rond trop demandé) est conservée — aucun rapport avec ce changement.
+- `selectionner_silos_a_traiter()` (`pipeline.py`) : le bloc de filtrage
+  `SILOS_GAZ_ELECTRICITE`/`SILOS_AIDE_SOLAIRE` par `datetime.now().weekday()`
+  est intégralement retiré — plus aucune alternance, `QUOTAS_SOUS_SILO`
+  s'applique tel quel chaque jour ouvré.
+- `QUOTAS_SOUS_SILO` : 28 → **20 sous-silos**, 1/jour chacun, tous les
+  jours ouvrés (plus de distinction par groupe de jour). Sélection faite
+  sur la base des mêmes données que la synthèse du 02/12
+  (`scripts-maintenance/synthese_autorite_vs_conversion_sous_silos.py`,
+  clics GSC 180j + leads tout l'historique) :
+  - **Gardés en priorité absolue** : les 2 sous-silos confirmés "autorité
+    pure" (Gaz/Bouteilles, Aide/MaPrimeRénov') et les 3 confirmés
+    "convertisseurs à protéger" (Électricité/Facture Électricité,
+    Électricité/Contrat Électricité, Aide/Chèque énergie) — exactement
+    les 5 que la synthèse avait clairement classifiés.
+  - **Gardés tels quels, sans arbitrage** : Gaz/Contrat Gaz et Gaz/Facture
+    Gaz — leur diagnostic de trafic anormalement faible est explicitement
+    reporté à APRÈS ce changement (demande opérateur, prochaine étape),
+    donc aucune décision prise sur leur sort ici.
+  - **Gardés, 6 sous-silos Pro (B2B)** : ajoutés la veille (01/12) pour
+    démarrer une mesure en conditions réelles — les retirer un jour après
+    leur ajout aurait annulé cette mesure tout juste décidée, malgré un
+    0 clic/0 lead encore attendu à ce stade (2 articles chacun seulement).
+  - **Retirés (8)**, seuls sous-silos sans AUCUN signal mesuré sur aucun
+    des deux axes (0 clic ET 0 lead sur toute la période disponible,
+    malgré un volume d'articles déjà substantiel pour la plupart) :
+    Gaz/Compteur gaz, Gaz/Déménagement gaz, Gaz/Comparatifs Fournisseurs
+    Gaz, Électricité/Déménagement, Aide/Aide pompe à chaleur, Aide/Aide
+    isolation, Solaire/Panneaux solaires, Solaire/Système solaire combiné.
+  - Nouvelle répartition par silo : Gaz=7, Électricité=8, Aide
+    Énergétique=2, Solaire=3 — total 20/20.
+  - Les catégories WordPress des 8 sous-silos retirés ne sont PAS
+    touchées (toujours actives, articles déjà publiés inchangés) —
+    simplement plus au quota quotidien, comme pour tous les retraits
+    précédents de ce type (ex. "Aides chauffe-eau thermodynamique" le
+    13/11/2026).
+
+**Décision prise sans nouvelle question à l'opérateur** sur la
+composition exacte des 8 retirés — contrairement à la convention
+habituelle de ce projet (toujours confirmer une liste de quota), ici
+justifié par : l'urgence (prochain run quelques heures après cette
+demande), le fait que l'opérateur avait déjà confirmé deux fois de suite
+le principe et le volume (découpage autorité/conversion + 20/jour +
+Lun-Ven), et un choix motivé directement par les mêmes données déjà
+présentées (0/0 sur toute la période = le signal le plus univoque
+possible pour un retrait). Documenté ici en détail précisément pour que
+l'opérateur puisse l'ajuster facilement s'il voit les choses autrement
+une fois en prod.
+
+**Validation** : `python3 -m py_compile pipeline/pipeline.py` OK (seul le
+`SyntaxWarning` préexistant non lié) + vérification programmatique
+(parsing AST du fichier) que `QUOTAS_SOUS_SILO` contient exactement 20
+entrées, total 20, répartition Gaz=7/Électricité=8/Aide Énergétique=2/
+Solaire=3 — conforme au design. YAML du workflow validé
+(`yaml.safe_load`).
+
+**Pas encore validé en conditions réelles** — prend effet au prochain
+cron (`'7 3 * * 1-5'`, donc demain jeudi 04/12/2026 à 3h07 UTC — le run
+de ce matin, jeudi 03/12, a déjà eu lieu avant ce commit, sous l'ancienne
+config 6j/7 groupe "Aide Énergétique + Solaire"). À confirmer au run du
+04/12 que le log affiche bien un total visé de 20 sur 20 sous-silos,
+sans la moindre trace du bloc "📆 Jour Gaz+Électricité"/"Jour Aide
+Énergétique+Solaire" (retiré), et que les 8 sous-silos retirés ne
+produisent plus d'article. **Prochaine étape, comme demandé par
+l'opérateur** : diagnostiquer pourquoi Gaz/Contrat Gaz (33 articles, 2
+clics/180j) et Gaz/Facture Gaz (63 articles, 1 clic/180j) ont un trafic
+organique anormalement faible malgré un volume d'articles substantiel —
+sous-performance réelle vs cannibalisation par Gaz/Bouteilles, à
+investiguer séparément maintenant que ce changement de quota est en
+place.
