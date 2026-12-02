@@ -6041,3 +6041,52 @@ classement du site.
 Actions (run `46912489524`) — 1 article (`compteur-linky`, post_id=663),
 1 lien corrigé, 0 erreur. Le lien pointe désormais vers la vraie page live
 `/electricite/compteur/coupure-electricite/`. Chantier clos.
+
+## Mode Actualité — vérification "ça fonctionne encore ?", aucun bug trouvé (02/12/2026)
+
+Demande opérateur : début décembre, aucun nouvel article publié par le
+Mode Actualité (`publier_actualites_reglementaires()`, déclenché
+quotidiennement par `sync-indicateurs.yml`) — seuls le pipeline principal
+et l'audit réglementaire mensuel ont tourné. Le mécanisme fonctionne-t-il
+toujours ?
+
+**Méthodologie** : lecture directe du LOG RÉEL de chaque run (`gh run view
+<id> --log`) — jamais se contenter du statut `success`/`failure` seul,
+leçon déjà documentée le 01/12/2026 (incident `retrofit_promesse_cta_articles.py`,
+où deux runs `success` avaient en réalité 100% d'échec interne, invisible
+sans lire le contenu du log). Contrairement aux scripts de
+`scripts-maintenance/` (logs committés dans le repo), `sync-indicateurs.yml`
+exécute son script directement sans passer par le pont
+`maintenance-a-la-demande.yml` — mais son log de run s'est avéré
+**entièrement lisible** via `gh run view --log` (pas besoin de contournement).
+
+**Vérifié sur 18 runs répartis du 23/10/2026 au 01/12/2026 (tous `success`,
+cadence quotidienne ininterrompue, y compris le run du 01/12)** :
+- **17/18 runs** : `📰 MODE ACTUALITE — detection des changements
+  reglementaires... ℹ️ Aucun changement detecte, rien a publier` — aucune
+  nouvelle valeur réglementaire détectée ce jour-là (PRVG/TRVE/écrêtement
+  identiques au relevé précédent), donc rien à publier. **Comportement
+  normal et attendu**, pas un signe de panne.
+- **1/18 runs (10/11/2026, run `42812793756`)** : un vrai changement a été
+  détecté (`🔎 1 changement(s) detecte(s)`, "Facture Gaz : hausse de 5.8%
+  en novembre 2026") mais **volontairement ignoré par le garde-fou
+  anti-doublon** (`⏭️ ... deja couvert recemment (anti-doublon), ignore`)
+  — `verifier_doublons()` a correctement trouvé qu'un article couvrant
+  déjà ce sujet existait récemment. **Comportement voulu, pas un bug** :
+  c'est exactement le mécanisme ajouté le 20/10/2026 pour éviter les
+  doublons éditoriaux.
+- **Aucune erreur, exception ni trace d'échec silencieux** sur l'ensemble
+  des 18 runs vérifiés — ni à l'étape de rafraîchissement des indicateurs
+  (`RAFRAICHISSEMENT INDICATEURS`, 12 lignes insérées à chaque run, sauf
+  une fois 11 lignes le 27/11 pour une erreur isolée sur un seul champ
+  "Aides", sans rapport avec Mode Actualité), ni à l'étape de détection/
+  publication elle-même.
+
+**Conclusion : le mécanisme fonctionne normalement, aucun bug trouvé.**
+L'absence de nouvel article début décembre n'est pas une panne — c'est le
+reflet fidèle du fait qu'aucune valeur réglementaire suivie (PRVG gaz,
+TRVE électricité part fixe/variable, écrêtement aides) n'a changé depuis
+plusieurs semaines (les prix réglementés CRE/TRVE ne bougent que
+périodiquement, pas quotidiennement) — le seul vrai changement de toute la
+période (début novembre) a été correctement absorbé par l'article déjà
+publié dessus plutôt que dupliqué. Aucune action corrective nécessaire.
