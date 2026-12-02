@@ -9,8 +9,16 @@ on:
   # CONFIG["JOURS_PUBLICATION"] (pipeline/pipeline.py,
   # est_jour_publication()), inchange pendant la pause -- double securite
   # coherente plutot qu'une seule source de verite.
+  #
+  # Minute decalee de 0 a 7 le 02/12/2026 (constat reel : aucun run,
+  # meme pas en file d'attente, cree pour le cron du 02/12 a '0 3' --
+  # meme phenomene que celui deja documente le 01/12/2026 sur
+  # audit-mensuel.yml, cron abandonne silencieusement par le scheduler
+  # GitHub sur un creneau rond UTC trop demande -- alors que 2 autres
+  # workflows de ce repo programmes pres de 3h UTC le meme jour ont bien
+  # tourne. Voir CLAUDE.md pour le diagnostic complet.
   schedule:
-    - cron: '0 3 * * 1-5'
+    - cron: '7 3 * * 1-5'
   workflow_dispatch:
     inputs:
       force:

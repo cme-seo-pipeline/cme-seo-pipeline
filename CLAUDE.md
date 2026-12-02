@@ -5721,7 +5721,49 @@ BigQuery/Sheets déjà en place (clés réutilisées inchangées, décision du
 01/12/2026).
 
 **Validation** : `php -l` + extraction du bloc JS et `node --check`, les
-deux OK. **Pas encore déployé en cPanel** — même contrainte habituelle
-pour ce fichier (`cloudshell download`, `.bak` horodaté, upload dans
-`/wp-content/mu-plugins/`, purge des 2 caches LiteSpeed, vérifier avec
-`?t=$RANDOM` sur l'article Pro qui a révélé l'écart).
+deux OK. **Déployé en cPanel et confirmé fonctionnel par l'opérateur le
+02/12/2026** (même procédure habituelle : clone frais + vérification du
+marqueur avant `cloudshell download`, upload, purge des 2 caches
+LiteSpeed) — chantier clos.
+
+## Cron de `publication-quotidienne.yml` abandonné silencieusement par GitHub Actions (02/12/2026)
+
+Demande opérateur : vérifier l'état du run du jour (mercredi 02/12,
+13:40 heure Paris, rien de publié). Diagnostic (`gh run list`/`gh api
+.../actions/runs`, pont GitHub Actions) : **aucun run n'a été créé pour
+`publication-quotidienne.yml` aujourd'hui, pas même en file d'attente**
+— ni succès, ni échec, rien du tout. Le fichier workflow est pourtant
+correct (cron `'0 3 * * 1-5'` actif depuis le 01/12, mercredi est un
+jour ouvré), le workflow est `active`, le repo n'est ni archivé ni
+désactivé. **Deux autres workflows programmés près de 3h UTC le même
+jour ont bien tourné avec succès** ("Bilan CTR mensuel" 03:13 UTC,
+"Rappel fraîcheur prix marché comparateur" 03:41 UTC) — pas une panne
+générale de GitHub Actions sur ce repo ce jour-là.
+
+**Exactement le même phénomène que celui déjà documenté le 01/12/2026**
+sur `audit-mensuel.yml` ("Audit mensuel du 01/12/2026 — déclenchement
+cron absent" plus haut) : un cron ancré sur une minute ronde UTC (`0 3`)
+à une heure très demandée sur toute la plateforme GitHub Actions peut
+être abandonné silencieusement par le scheduler plutôt que simplement
+retardé. **Deuxième occurrence confirmée de ce mécanisme, sur un
+workflow différent, dans la même semaine** — pas un hasard isolé.
+
+**Corrigé** : run manuel déclenché immédiatement pour ne pas perdre la
+journée de publication (`gh api .../actions/workflows/
+publication-quotidienne.yml/dispatches`, run `46884486357`, lancé
+12:46 UTC) — `gh workflow run` échoue dans ce sandbox (résolution de la
+branche par défaut via GraphQL, bloqué, `HTTP 403`), la route REST
+`dispatches` directe fonctionne. Cron décalé de la minute 0 à la minute
+7 (`'0 3 * * 1-5'` → `'7 3 * * 1-5'`) — même mitigation que celle déjà
+recommandée (mais jamais appliquée) pour `audit-mensuel.yml` le
+01/12/2026, pour réduire le risque de retomber sur ce créneau saturé.
+
+**Pas encore validé en conditions réelles** — à confirmer au prochain
+cron (jeudi 03/12/2026, 3h07 UTC) qu'un run est bien créé. Si
+l'abandon silencieux se reproduit malgré le décalage de minute,
+reconsidérer `audit-mensuel.yml` (toujours à `'0 3 1,8,15,22 * *'`,
+jamais corrigé malgré la même recommandation) comme candidat au même
+correctif, et envisager un filet de sécurité plus robuste qu'un simple
+décalage de minute (ex. vérification quotidienne, via le rituel d'audit
+déjà en place, qu'un run a bien été créé pour le jour, avec
+déclenchement manuel de rattrapage si absent).
