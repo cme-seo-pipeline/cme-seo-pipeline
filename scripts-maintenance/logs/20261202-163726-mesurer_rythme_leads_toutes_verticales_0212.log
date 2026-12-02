@@ -1,0 +1,44 @@
+# Execution du 2026-12-02T16:37:26Z
+# Script    : scripts-maintenance/mesurer_rythme_leads_toutes_verticales_0212.py
+# Arguments : 
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+======================================================================
+RYTHME DE LEADS, TOUTES VERTICALES -- 30 derniers jours
+======================================================================
+
+--- Par outil de capture ---
+                   tool  nb_leads  leads_par_jour
+  contact-expert-inline        20            0.67
+appel-header-formulaire         2            0.07
+
+>>> TOTAL toutes verticales/tous outils : 22 leads sur 30j => 0.73 leads/jour en moyenne.
+
+--- Par silo (1er segment d'URL) x outil ---
+       silo_slug                    tool  nb_leads
+     electricite   contact-expert-inline         7
+aide-energetique   contact-expert-inline         6
+             gaz   contact-expert-inline         4
+         solaire   contact-expert-inline         3
+     electricite appel-header-formulaire         1
+             gaz appel-header-formulaire         1
+
+--- Sous-silos Pro (B2B) specifiquement ---
+(0 lead sur un sous-silo Pro -- attendu, quota tout juste etendu le 01/12)
+
+--- Tendance recente (7j vs 7j precedents) ---
+           fenetre  nb_leads
+  7 derniers jours         6
+7 jours precedents         5
+
+======================================================================
+Fin.
