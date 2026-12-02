@@ -1,0 +1,8 @@
+# Execution du 2026-12-02T14:51:49Z
+# Script    : scripts-maintenance/verifier_page_id_709_0212.py
+# Arguments : 
+
+### /wp/v2/pages/709 (tous statuts) :
+    HTTP 404 : {"code":"rest_post_invalid_id","message":"Identifiant de l\u2019article non valide.","data":{"status":404}}
+### /wp/v2/posts/709 (tous statuts) :
+    TROUVE : id=709, status='publish', slug='coupure-electricite', link='https://www.comprendre-mon-energie.fr/electricite/compteur/coupure-electricite/', titre='Coupure électricité : comment faire si je n&rsquo;ai plus de courant ?'
