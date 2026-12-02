@@ -1,0 +1,381 @@
+# Execution du 2026-12-02T23:24:45Z
+# Script    : scripts-maintenance/diagnostiquer_trafic_contrat_facture_gaz.py
+# Arguments : --jours=180
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+====================================================================================================
+HYPOTHESE 1 — correspondance slug WordPress reel vs to_slug()
+====================================================================================================
+  Contrat Gaz      → slug reel='contrat-gaz'  to_slug()='contrat-gaz'  ✅ identique  (34 articles WP)
+  Facture Gaz      → slug reel='facture-gaz'  to_slug()='facture-gaz'  ✅ identique  (64 articles WP)
+  Bouteilles       → slug reel='bouteilles'  to_slug()='bouteilles'  ✅ identique  (118 articles WP)
+
+====================================================================================================
+HYPOTHESE 2 — anciennete de publication (moins de temps pour accumuler du trafic ?)
+====================================================================================================
+  Bouteilles       articles=115   1ere pub=2026-06-23  derniere pub=2026-12-02  age du plus vieux=162j
+  Facture Gaz      articles=63    1ere pub=2026-06-27  derniere pub=2026-12-02  age du plus vieux=158j
+  Contrat Gaz      articles=33    1ere pub=2026-06-25  derniere pub=2026-12-02  age du plus vieux=160j
+
+====================================================================================================
+HYPOTHESE 3 — top requetes par impressions (180j), position reelle
+====================================================================================================
+
+  --- Contrat Gaz (slug='contrat-gaz') ---
+    'changer de fournisseur de gaz' → impr=173 clics=0 pos=58.9 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-demarches/)
+    'changer fournisseur gaz' → impr=61 clics=0 pos=38.6 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-demarches/)
+    'comparateur gaz' → impr=59 clics=0 pos=36.6 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/comparer-contrats-gaz-moins-cher/)
+    'changer de fournisseur de gaz' → impr=52 clics=0 pos=73.8 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changement-fournisseur-gaz-0810/)
+    'changer fournisseur énergie' → impr=50 clics=0 pos=16.0 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-demarches/)
+    'résilier contrat gaz de bordeaux' → impr=49 clics=0 pos=51.6 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz/)
+    'installation chaudière gaz' → impr=49 clics=0 pos=38.3 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/installer-chaudiere-gaz-demarches-couts/)
+    'comparateur fournisseur gaz' → impr=48 clics=0 pos=26.7 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/comparer-contrats-gaz-moins-cher/)
+    'changer de fournisseur d énergie' → impr=47 clics=0 pos=16.0 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-demarches/)
+    'changer de fournisseur de gaz' → impr=43 clics=0 pos=76.7 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changement-fournisseur-gaz/)
+
+  --- Facture Gaz (slug='facture-gaz') ---
+    'comparateur gaz' → impr=145 clics=0 pos=55.3 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/)
+    'comparateur fournisseur gaz' → impr=67 clics=0 pos=41.9 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/)
+    'fournisseur gaz' → impr=56 clics=0 pos=40.1 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-tarifs-offres/)
+    'comparateur prix gaz' → impr=55 clics=0 pos=37.0 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/)
+    'comparateur gaz' → impr=52 clics=0 pos=23.9 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-tarifs-offres/)
+    'meilleur fournisseur gaz' → impr=49 clics=0 pos=38.6 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-tarifs-offres/)
+    'facture de gaz trop élevée' → impr=43 clics=0 pos=45.1 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/facture-gaz/facture-gaz-trop-elevee-causes-solutions/)
+    'comparatif gaz' → impr=40 clics=0 pos=39.9 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/)
+    'quel fournisseur de gaz choisir' → impr=39 clics=0 pos=45.1 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-tarifs-offres/)
+    'simulation gaz' → impr=35 clics=0 pos=17.6 ctr=0.00%  (https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/)
+
+====================================================================================================
+HYPOTHESE 4 — cannibalisation : meme requete, une autre page ranke-t-elle mieux ?
+====================================================================================================
+
+  --- Contrat Gaz : 15 requete(s) testee(s) pour cannibalisation ---
+    'changer de fournisseur de gaz' :
+       pos=19.0 impr=1 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/ ⚠️ AUTRE SOUS-SILO
+       pos=30.6 impr=34 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-economiser/ ⚠️ AUTRE SOUS-SILO
+       pos=34.1 impr=35 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-procedure-economies/
+       pos=42.6 impr=31 sous_silo=contrat-electricite https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/changer-fournisseur-electricite-guide/ ⚠️ AUTRE SOUS-SILO
+       pos=58.9 impr=173 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-demarches/
+       pos=68.1 impr=9 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/changer-fournisseur-gaz-demenagement/ ⚠️ AUTRE SOUS-SILO
+       pos=70.5 impr=4 sous_silo=contrat-electricite https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/changer-fournisseur-electricite-procedure/ ⚠️ AUTRE SOUS-SILO
+       pos=73.8 impr=52 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changement-fournisseur-gaz-0810/
+       pos=76.7 impr=43 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changement-fournisseur-gaz/
+       pos=79.0 impr=15 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/changement-fournisseur-gaz-demenagement-1119/ ⚠️ AUTRE SOUS-SILO
+       pos=85.1 impr=24 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/changement-fournisseur-gaz-demenagement/ ⚠️ AUTRE SOUS-SILO
+       pos=87.4 impr=8 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-tarifs/ ⚠️ AUTRE SOUS-SILO
+    'résiliation contrat gaz' :
+       pos=24.0 impr=3 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-procedure/
+       pos=32.4 impr=7 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-demarches/
+       pos=33.0 impr=3 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/
+       pos=36.3 impr=20 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-0805/
+       pos=36.6 impr=8 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/resilier-contrat-gaz-demenagement/ ⚠️ AUTRE SOUS-SILO
+       pos=44.3 impr=16 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilition-contrat-gaz-delais-frais/
+       pos=44.6 impr=9 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-0717/
+       pos=48.3 impr=21 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz/
+       pos=50.2 impr=13 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-procedures/
+       pos=54.9 impr=7 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-procedure/
+       pos=72.3 impr=10 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-conditions/
+    'changer fournisseur gaz' :
+       pos=10.0 impr=4 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/ ⚠️ AUTRE SOUS-SILO
+       pos=21.2 impr=21 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-economiser/ ⚠️ AUTRE SOUS-SILO
+       pos=32.0 impr=16 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changement-fournisseur-gaz/
+       pos=35.1 impr=15 sous_silo=contrat-electricite https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/changer-fournisseur-electricite-guide/ ⚠️ AUTRE SOUS-SILO
+       pos=38.6 impr=61 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-demarches/
+       pos=43.2 impr=19 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changement-fournisseur-gaz-0810/
+       pos=44.4 impr=12 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-procedure-economies/
+       pos=62.5 impr=2 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/changer-fournisseur-gaz-demenagement/ ⚠️ AUTRE SOUS-SILO
+       pos=82.7 impr=6 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/changement-fournisseur-gaz-demenagement/ ⚠️ AUTRE SOUS-SILO
+       pos=88.0 impr=2 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-tarifs/ ⚠️ AUTRE SOUS-SILO
+       pos=92.3 impr=3 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/changement-fournisseur-gaz-demenagement-1119/ ⚠️ AUTRE SOUS-SILO
+    'résiliation contrat grdf' :
+       pos=13.0 impr=1 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/changement-fournisseur-gaz-demenagement-1119/ ⚠️ AUTRE SOUS-SILO
+       pos=20.0 impr=3 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/resilier-contrat-gaz-demenagement/ ⚠️ AUTRE SOUS-SILO
+       pos=31.5 impr=2 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-procedure/
+       pos=39.7 impr=3 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-procedures/
+       pos=43.1 impr=17 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-conditions/
+       pos=69.4 impr=19 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-0805/
+       pos=75.0 impr=2 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-procedure/
+       pos=77.4 impr=24 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz/
+       pos=78.1 impr=12 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilition-contrat-gaz-delais-frais/
+       pos=79.1 impr=9 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-0717/
+       pos=86.0 impr=1 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilition-contrat-gaz-droits-demarches/
+    'resiliation gaz' :
+       pos=11.0 impr=1 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-demarches/
+       pos=18.5 impr=4 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-procedure/
+       pos=23.0 impr=3 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/resilier-contrat-gaz-demenagement/ ⚠️ AUTRE SOUS-SILO
+       pos=33.8 impr=11 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilition-contrat-gaz-delais-frais/
+       pos=34.0 impr=32 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz/
+       pos=45.0 impr=1 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-procedure/
+       pos=56.2 impr=6 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-0717/
+       pos=62.2 impr=8 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-0805/
+       pos=78.3 impr=6 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-conditions/
+       pos=82.4 impr=5 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-procedures/
+    'changement fournisseur gaz' :
+       pos=19.0 impr=2 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-economiser/ ⚠️ AUTRE SOUS-SILO
+       pos=22.3 impr=3 sous_silo=contrat-electricite https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/changer-fournisseur-electricite-guide/ ⚠️ AUTRE SOUS-SILO
+       pos=28.0 impr=2 sous_silo=contrat-electricite https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/changer-fournisseur-electricite-procedure/ ⚠️ AUTRE SOUS-SILO
+       pos=30.9 impr=9 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-procedure-economies/
+       pos=31.0 impr=27 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-demarches/
+       pos=38.5 impr=23 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changement-fournisseur-gaz-0810/
+       pos=50.0 impr=1 sous_silo=contrat-electricite https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/changement-fournisseur-electricite/ ⚠️ AUTRE SOUS-SILO
+       pos=50.8 impr=15 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changement-fournisseur-gaz/
+       pos=70.7 impr=3 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-tarifs/ ⚠️ AUTRE SOUS-SILO
+       pos=71.5 impr=8 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/changement-fournisseur-gaz-demenagement/ ⚠️ AUTRE SOUS-SILO
+       pos=81.7 impr=3 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/changer-fournisseur-gaz-demenagement/ ⚠️ AUTRE SOUS-SILO
+       pos=92.0 impr=1 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/changement-fournisseur-gaz-demenagement-1119/ ⚠️ AUTRE SOUS-SILO
+    'résiliation abonnement gaz' :
+       pos=12.8 impr=5 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-procedure/
+       pos=14.1 impr=7 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-demarches/
+       pos=27.0 impr=4 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/
+       pos=27.0 impr=3 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-procedure-economies/
+       pos=30.6 impr=7 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/resilier-contrat-gaz-demenagement/ ⚠️ AUTRE SOUS-SILO
+       pos=37.6 impr=12 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilition-contrat-gaz-delais-frais/
+       pos=42.3 impr=11 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-procedures/
+       pos=54.8 impr=12 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz/
+       pos=58.0 impr=2 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-0717/
+       pos=76.8 impr=6 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-0805/
+       pos=90.0 impr=1 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-conditions/
+    'resilier gaz tarif reglementé' :
+       pos=24.8 impr=12 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-conditions/
+       pos=37.8 impr=20 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz/
+       pos=43.9 impr=9 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-procedure/
+       pos=46.2 impr=17 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilition-contrat-gaz-delais-frais/
+       pos=71.8 impr=5 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-0717/
+    'résilier contrat gaz de bordeaux' :
+       pos=38.3 impr=3 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-conditions/
+       pos=45.0 impr=1 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-procedures/
+       pos=51.6 impr=49 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz/
+       pos=70.5 impr=2 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-0717/
+       pos=88.8 impr=4 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilition-contrat-gaz-delais-frais/
+    'comparateur gaz' :
+       pos=23.4 impr=42 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/meilleur-fournisseur-gaz-2024-comparatif/ ⚠️ AUTRE SOUS-SILO
+       pos=23.9 impr=52 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-tarifs-offres/ ⚠️ AUTRE SOUS-SILO
+       pos=26.1 impr=29 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/page/2/ ⚠️ AUTRE SOUS-SILO
+       pos=35.5 impr=4 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/comparatif-fournisseurs/ ⚠️ AUTRE SOUS-SILO
+       pos=36.6 impr=59 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/comparer-contrats-gaz-moins-cher/
+       pos=40.9 impr=89 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/fournisseurs-gaz-moins-chers-classement/ ⚠️ AUTRE SOUS-SILO
+       pos=55.3 impr=145 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/ ⚠️ AUTRE SOUS-SILO
+       pos=61.3 impr=8 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/ ⚠️ AUTRE SOUS-SILO
+       pos=81.2 impr=38 sous_silo= https://www.comprendre-mon-energie.fr/comparateur-energie-electricite-gaz/ ⚠️ AUTRE SOUS-SILO
+       pos=94.8 impr=6 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/meilleurs-fournisseurs-gaz-comparatif-tarifs-2024/ ⚠️ AUTRE SOUS-SILO
+    'comment changer de fournisseur de gaz' :
+       pos=53.0 impr=20 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-demarches/
+       pos=59.7 impr=17 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changement-fournisseur-gaz-0810/
+       pos=61.2 impr=5 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-procedure-economies/
+       pos=66.0 impr=6 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/changer-fournisseur-gaz-demenagement/ ⚠️ AUTRE SOUS-SILO
+       pos=70.7 impr=6 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/changement-fournisseur-gaz-demenagement/ ⚠️ AUTRE SOUS-SILO
+       pos=73.8 impr=13 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changement-fournisseur-gaz/
+       pos=77.0 impr=2 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-tarifs/ ⚠️ AUTRE SOUS-SILO
+    'résiliation gaz' :
+       pos=26.0 impr=5 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-procedures/
+       pos=28.0 impr=4 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-demarches/
+       pos=34.7 impr=15 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz/
+       pos=40.0 impr=1 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/
+       pos=45.8 impr=4 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/resilier-contrat-gaz-demenagement/ ⚠️ AUTRE SOUS-SILO
+       pos=45.8 impr=5 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-procedure/
+       pos=55.0 impr=2 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-procedure/
+       pos=56.2 impr=4 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilition-contrat-gaz-delais-frais/
+       pos=59.5 impr=4 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-0717/
+       pos=68.3 impr=6 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-0805/
+       pos=71.7 impr=6 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-delais-conditions/
+    'changer de fournisseur gaz' :
+       pos=7.0 impr=1 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/ ⚠️ AUTRE SOUS-SILO
+       pos=17.5 impr=2 sous_silo=contrat-electricite https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/changer-fournisseur-electricite-guide/ ⚠️ AUTRE SOUS-SILO
+       pos=34.7 impr=9 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changement-fournisseur-gaz-0810/
+       pos=36.0 impr=7 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changement-fournisseur-gaz/
+       pos=39.5 impr=30 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-demarches/
+       pos=40.8 impr=4 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-procedure-economies/
+       pos=58.0 impr=2 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/changer-fournisseur-gaz-demenagement/ ⚠️ AUTRE SOUS-SILO
+       pos=59.1 impr=8 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/changement-fournisseur-gaz-demenagement/ ⚠️ AUTRE SOUS-SILO
+       pos=86.0 impr=2 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-tarifs/ ⚠️ AUTRE SOUS-SILO
+       pos=88.0 impr=2 sous_silo=demenagement-gaz https://www.comprendre-mon-energie.fr/gaz/demenagement-gaz/changement-fournisseur-gaz-demenagement-1119/ ⚠️ AUTRE SOUS-SILO
+    'changer fournisseur énergie' :
+       pos=16.0 impr=50 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-demarches/
+       pos=27.8 impr=13 sous_silo=demenagement https://www.comprendre-mon-energie.fr/electricite/demenagement/changement-fournisseur-electricite-demarches/ ⚠️ AUTRE SOUS-SILO
+       pos=33.2 impr=5 sous_silo=contrat-electricite https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/changement-fournisseur-electricite-guide-complet/ ⚠️ AUTRE SOUS-SILO
+       pos=37.0 impr=6 sous_silo=contrat-electricite https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/changement-fournisseur-electricite-demarches-delais/ ⚠️ AUTRE SOUS-SILO
+       pos=38.7 impr=12 sous_silo=facture-electricite https://www.comprendre-mon-energie.fr/electricite/facture-electricite/comparer-fournisseurs-electricite-economiser-1014/ ⚠️ AUTRE SOUS-SILO/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+
+       pos=39.4 impr=8 sous_silo=demenagement https://www.comprendre-mon-energie.fr/electricite/demenagement/changer-fournisseur-electricite-demenagement-0924/ ⚠️ AUTRE SOUS-SILO
+       pos=42.0 impr=8 sous_silo=contrat-electricite https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/changer-fournisseur-electricite-procedure/ ⚠️ AUTRE SOUS-SILO
+       pos=42.3 impr=7 sous_silo=comparatifs-fournisseurs-electricite https://www.comprendre-mon-energie.fr/electricite/comparatifs-fournisseurs-electricite/changer-fournisseur-electricite/ ⚠️ AUTRE SOUS-SILO
+       pos=47.7 impr=6 sous_silo=contrat-electricite https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/changer-fournisseur-electricite-procedure-delais/ ⚠️ AUTRE SOUS-SILO
+       pos=50.0 impr=7 sous_silo=contrat-electricite https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/changer-fournisseur-electricite-guide/ ⚠️ AUTRE SOUS-SILO
+       pos=53.3 impr=9 sous_silo=contrat-electricite https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/changer-fournisseur-electricite-demarches-1030/ ⚠️ AUTRE SOUS-SILO
+       pos=57.6 impr=5 sous_silo=contrat-electricite https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/changer-fournisseur-electricite-guide-1022/ ⚠️ AUTRE SOUS-SILO
+       pos=63.6 impr=10 sous_silo=contrat-electricite https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/changement-fournisseur-electricite/ ⚠️ AUTRE SOUS-SILO
+       pos=74.0 impr=2 sous_silo= https://www.comprendre-mon-energie.fr/changer-de-fournisseur/ ⚠️ AUTRE SOUS-SILO
+       pos=76.0 impr=5 sous_silo=contrat-electricite https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/changer-fournisseur-electricite-0928/ ⚠️ AUTRE SOUS-SILO
+       pos=79.0 impr=5 sous_silo=contrat-electricite https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/changer-fournisseur-electricite-demarches/ ⚠️ AUTRE SOUS-SILO
+    'installation chaudière gaz' :
+       pos=38.3 impr=49 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/installer-chaudiere-gaz-demarches-couts/
+       pos=66.5 impr=28 sous_silo=chauffage-gaz https://www.comprendre-mon-energie.fr/gaz/chauffage-gaz/installation-chaudiere-gaz-etapes-cout/ ⚠️ AUTRE SOUS-SILO
+       pos=68.1 impr=30 sous_silo=chauffage-gaz https://www.comprendre-mon-energie.fr/gaz/chauffage-gaz/installation-chaudiere-gaz/ ⚠️ AUTRE SOUS-SILO
+       pos=72.1 impr=71 sous_silo=chauffage-gaz https://www.comprendre-mon-energie.fr/gaz/chauffage-gaz/installation-chaudiere-gaz-etapes-normes/ ⚠️ AUTRE SOUS-SILO
+       pos=78.0 impr=3 sous_silo=chauffage-gaz https://www.comprendre-mon-energie.fr/gaz/chauffage-gaz/installation-chaudiere-gaz-etapes-normes-0815/ ⚠️ AUTRE SOUS-SILO
+       pos=87.3 impr=17 sous_silo=chaudiere https://www.comprendre-mon-energie.fr/renovation-energetique/chaudiere/installation-chaudiere-gaz-condensation/ ⚠️ AUTRE SOUS-SILO
+       pos=90.4 impr=9 sous_silo=aides-chaudiere https://www.comprendre-mon-energie.fr/aide-energetique/aides-chaudiere/installer-chaudiere-gaz-etapes-couts/ ⚠️ AUTRE SOUS-SILO
+
+  --- Facture Gaz : 15 requete(s) testee(s) pour cannibalisation ---
+    'comparateur gaz' :
+       pos=23.4 impr=42 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/meilleur-fournisseur-gaz-2024-comparatif/ ⚠️ AUTRE SOUS-SILO
+       pos=23.9 impr=52 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-tarifs-offres/
+       pos=26.1 impr=29 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/page/2/ ⚠️ AUTRE SOUS-SILO
+       pos=35.5 impr=4 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/comparatif-fournisseurs/ ⚠️ AUTRE SOUS-SILO
+       pos=36.6 impr=59 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/comparer-contrats-gaz-moins-cher/ ⚠️ AUTRE SOUS-SILO
+       pos=40.9 impr=89 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/fournisseurs-gaz-moins-chers-classement/ ⚠️ AUTRE SOUS-SILO
+       pos=55.3 impr=145 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/
+       pos=61.3 impr=8 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/ ⚠️ AUTRE SOUS-SILO
+       pos=81.2 impr=38 sous_silo= https://www.comprendre-mon-energie.fr/comparateur-energie-electricite-gaz/ ⚠️ AUTRE SOUS-SILO
+       pos=94.8 impr=6 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/meilleurs-fournisseurs-gaz-comparatif-tarifs-2024/ ⚠️ AUTRE SOUS-SILO
+    'facture gaz' :
+       pos=11.0 impr=2 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comprendre-facture-gaz-decryptage/
+       pos=24.2 impr=24 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-decryptage-lignes-1030/
+       pos=33.1 impr=10 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-comprendre-lignes/
+       pos=33.9 impr=7 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/
+       pos=37.9 impr=14 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/page/2/
+       pos=40.0 impr=1 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-facture-gaz/
+       pos=57.6 impr=7 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-lignes-tarifaires/
+       pos=59.9 impr=12 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comment-lire-facture-gaz-1020/
+       pos=64.3 impr=3 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-guide-complet-1019/
+       pos=65.5 impr=15 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-explications/
+       pos=71.0 impr=1 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-comprendre/
+       pos=71.9 impr=16 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-guide-complet-1024/
+       pos=78.4 impr=19 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comprendre-facture-gaz-details/
+       pos=81.8 impr=4 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-decryptage-lignes/
+       pos=87.0 impr=6 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-decryptage/
+       pos=88.0 impr=1 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/
+       pos=93.0 impr=4 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comprendre-et-reduire-facture-gaz/
+    'facturation gaz naturel' :
+       pos=44.5 impr=11 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-comprendre-facture-gaz/
+       pos=46.5 impr=2 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-guide-decryptage-1015/
+       pos=50.0 impr=1 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-comprendre-lignes/
+       pos=57.2 impr=8 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-facture-gaz/
+       pos=57.6 impr=5 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/
+       pos=58.2 impr=5 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/facture-gaz-ttc-vs-ht-taxes/
+       pos=59.2 impr=5 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-guide-complet-1024/
+       pos=61.0 impr=3 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/fournisseurs-gaz-moins-chers-comparatif/ ⚠️ AUTRE SOUS-SILO
+       pos=61.3 impr=6 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comment-lire-facture-gaz-1020/
+       pos=64.8 impr=9 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comprendre-facture-gaz-tarifs-reductions/
+       pos=67.0 impr=18 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comprendre-facture-gaz-details/
+       pos=70.8 impr=4 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comprendre-et-reduire-facture-gaz/
+       pos=71.0 impr=2 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/page/5/
+       pos=71.8 impr=4 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-guide/
+       pos=72.2 impr=8 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-decryptage-lignes-1030/
+       pos=73.0 impr=4 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-lignes-tarifaires/
+       pos=75.2 impr=9 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-decryptage-lignes/
+       pos=76.2 impr=4 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/page/2/
+       pos=78.5 impr=2 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-explications/
+       pos=79.0 impr=5 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-prix/
+    'comparateur fournisseur gaz' :
+       pos=24.7 impr=11 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/page/2/ ⚠️ AUTRE SOUS-SILO
+       pos=26.7 impr=48 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/comparer-contrats-gaz-moins-cher/ ⚠️ AUTRE SOUS-SILO
+       pos=29.0 impr=42 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/fournisseurs-gaz-moins-chers-classement/ ⚠️ AUTRE SOUS-SILO
+       pos=36.0 impr=2 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/comparatif-fournisseurs/ ⚠️ AUTRE SOUS-SILO
+       pos=41.9 impr=67 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/
+       pos=44.8 impr=32 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-tarifs-offres/
+       pos=45.8 impr=20 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/meilleur-fournisseur-gaz-2024-comparatif/ ⚠️ AUTRE SOUS-SILO
+       pos=50.5 impr=6 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/ ⚠️ AUTRE SOUS-SILO
+       pos=91.3 impr=3 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/meilleurs-fournisseurs-gaz-comparatif-tarifs-2024/ ⚠️ AUTRE SOUS-SILO
+       pos=94.0 impr=1 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/meilleur-fournisseur-gaz-comparatif-2024/ ⚠️ AUTRE SOUS-SILO
+    'facture de gaz trop élevée' :
+       pos=30.3 impr=6 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/facture-gaz-trop-elevee-comparer-prix/
+       pos=41.1 impr=9 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-facture-gaz/
+       pos=45.1 impr=43 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/facture-gaz-trop-elevee-causes-solutions/
+       pos=48.8 impr=5 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/facture-gaz-trop-elevee-solutions/
+       pos=74.1 impr=34 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/augmentation-facture-gaz-causes-solutions/
+    'calcul consommation gaz' :
+       pos=28.9 impr=17 sous_silo=bouteilles https://www.comprendre-mon-energie.fr/gaz/bouteilles/consommation-bouteille-gaz-economies/ ⚠️ AUTRE SOUS-SILO
+       pos=32.6 impr=10 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-prix/
+       pos=32.7 impr=34 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-guide-complet-1024/
+       pos=35.0 impr=1 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/
+       pos=39.0 impr=8 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-comprendre-lignes/
+       pos=42.5 impr=2 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comprendre-facture-gaz-details/
+       pos=42.9 impr=7 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-facture-gaz/
+       pos=47.5 impr=2 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-gaz-naturel-calcul/
+       pos=50.4 impr=16 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/
+       pos=51.2 impr=6 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-gaz-calcul-impact-facture/
+    'estimation consommation gaz' :
+       pos=6.0 impr=1 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-economiser/
+       pos=17.2 impr=12 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-comprendre-lignes/
+       pos=28.9 impr=13 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-prix/
+       pos=32.9 impr=18 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/
+       pos=35.9 impr=28 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-guide-complet-1024/
+       pos=68.5 impr=11 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-facture-gaz/
+       pos=78.0 impr=2 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-gaz-naturel-calcul/
+    'facture gaz moyenne' :
+       pos=34.0 impr=9 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comprendre-facture-gaz-decryptage/
+       pos=35.7 impr=11 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-prix/
+       pos=35.8 impr=22 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-guide-complet-1024/
+       pos=41.3 impr=10 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/
+       pos=53.0 impr=3 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-explications/
+       pos=65.4 impr=14 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comprendre-facture-gaz-details/
+       pos=68.5 impr=10 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-facture-gaz/
+    'calcul facture gaz' :
+       pos=21.0 impr=1 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-economiser/
+       pos=31.3 impr=7 sous_silo=facture-electricite https://www.comprendre-mon-energie.fr/electricite/facture-electricite/estimation-facture-electricite-simuler-consommation/ ⚠️ AUTRE SOUS-SILO
+       pos=36.8 impr=14 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-comprendre-lignes/
+       pos=44.0 impr=2 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-guide-complet-1019/
+       pos=45.2 impr=5 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-facture-gaz/
+       pos=48.4 impr=7 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/
+       pos=48.5 impr=8 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comprendre-facture-gaz-tarifs-reductions/
+       pos=51.5 impr=11 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-guide-complet-1024/
+       pos=58.8 impr=5 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-explications/
+       pos=65.9 impr=8 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-lignes-tarifaires/
+       pos=76.0 impr=1 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-gaz-naturel-calcul/
+       pos=76.3 impr=8 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comprendre-facture-gaz-details/
+       pos=83.1 impr=7 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-gaz-calcul-impact-facture/
+    'estimer consommation gaz' :
+       pos=15.5 impr=11 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-prix/
+       pos=18.3 impr=10 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-comprendre-lignes/
+       pos=37.6 impr=25 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-guide-complet-1024/
+       pos=47.3 impr=16 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/
+       pos=56.7 impr=11 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-facture-gaz/
+       pos=79.0 impr=2 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-gaz-naturel-calcul/
+    'estimation facture gaz' :
+       pos=7.0 impr=1 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-economiser/
+       pos=12.0 impr=1 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/
+       pos=32.4 impr=20 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-guide-complet-1024/
+       pos=32.4 impr=13 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/
+       pos=32.6 impr=7 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-facture-gaz/
+       pos=38.7 impr=7 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comprendre-facture-gaz-details/
+       pos=46.3 impr=11 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-comprendre-lignes/
+    'estimation gaz' :
+       pos=22.6 impr=24 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/
+       pos=31.7 impr=23 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-guide-complet-1024/
+       pos=47.5 impr=12 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-economiser/
+    'comparatif gaz' :
+       pos=25.8 impr=19 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-tarifs-offres/
+       pos=27.7 impr=15 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/meilleur-fournisseur-gaz-2024-comparatif/ ⚠️ AUTRE SOUS-SILO
+       pos=32.2 impr=12 sous_silo=contrat-gaz https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/comparer-contrats-gaz-moins-cher/ ⚠️ AUTRE SOUS-SILO
+       pos=37.4 impr=17 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/page/2/ ⚠️ AUTRE SOUS-SILO
+       pos=39.9 impr=40 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/
+       pos=42.3 impr=26 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/fournisseurs-gaz-moins-chers-classement/ ⚠️ AUTRE SOUS-SILO
+       pos=55.0 impr=10 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/ ⚠️ AUTRE SOUS-SILO
+       pos=70.6 impr=5 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/meilleur-fournisseur-gaz-comparatif-2024/ ⚠️ AUTRE SOUS-SILO
+       pos=99.3 impr=3 sous_silo=comparatifs-fournisseurs-gaz https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/meilleurs-fournisseurs-gaz-comparatif-tarifs-2024/ ⚠️ AUTRE SOUS-SILO
+    'simulation consommation gaz' :
+       pos=35.2 impr=4 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-facture-gaz/
+       pos=36.0 impr=21 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/
+       pos=36.1 impr=16 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-guide-complet-1024/
+       pos=39.0 impr=2 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-economiser/
+       pos=41.9 impr=14 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-comprendre-lignes/
+       pos=63.0 impr=1 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-gaz-naturel-calcul/
+    'consommation gaz' :
+       pos=20.6 impr=30 sous_silo=bouteilles https://www.comprendre-mon-energie.fr/gaz/bouteilles/consommation-bouteille-gaz-economies/ ⚠️ AUTRE SOUS-SILO
+       pos=38.4 impr=31 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/lire-facture-gaz-guide-complet-1024/
+       pos=59.6 impr=5 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-gaz-naturel-calcul/
+       pos=65.9 impr=20 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/consommation-facture-gaz/
+       pos=68.0 impr=1 sous_silo=facture-gaz https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comprendre-et-reduire-facture-gaz/
+
+Fin du diagnostic -- lecture seule, aucune ecriture.
