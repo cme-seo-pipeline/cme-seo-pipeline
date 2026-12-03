@@ -4,13 +4,18 @@ listees par generer_recommandations_ctr_convertisseurs.py (03/12/2026),
 sur demande explicite de l'operateur ("tu me genere les liens complet
 pour que je puisse faire les changement directement").
 
-Lecture seule, aucune ecriture : resout le post_id de chaque URL via
-02_cleaned.wp_url_mapping (meme table/jointure que
-recuperer_titre_meta_actuels() dans generer_recommandations_ctr_convertisseurs.py,
-reutilisee ici plutot que redupliquee), puis construit le lien d'edition
-RankMath direct : wp-admin/post.php?post={id}&action=edit#rank-math-meta-box
--- ouvre l'article en edition ET scrolle directement sur la meta-box
-RankMath (titre SEO / meta description), pas seulement l'editeur Gutenberg
+Lecture seule, aucune ecriture. 1er essai (commit precedent) resolvait le
+post_id via 02_cleaned.wp_url_mapping -- insuffisant en pratique (table
+rafraichie par rafraichir_wp_url_mapping(), snapshot qui peut dater :
+seulement 3 des 15 URLs resolues au 1er run reel). Corrige : resolution
+DIRECTE en LIVE via l'API REST WordPress publique (`?slug=...`, lecture
+seule, aucune authentification necessaire pour un article publie) --
+plus fiable, pas de snapshot a jour a esperer.
+
+Construit, pour chaque URL resolue, le lien d'edition RankMath direct :
+wp-admin/post.php?post={id}&action=edit#rank-math-meta-box -- ouvre
+l'article en edition ET scrolle directement sur la meta-box RankMath
+(titre SEO / meta description), pas seulement l'editeur Gutenberg
 generique.
 
 USAGE :
@@ -19,11 +24,10 @@ USAGE :
 import sys
 
 try:
-    from google.cloud import bigquery
+    import requests
 except ImportError:
-    sys.exit("❌ google-cloud-bigquery manquant")
+    sys.exit("❌ requests manquant")
 
-PROJECT_ID = "seo-data-hub-cme"
 WP_URL = "https://www.comprendre-mon-energie.fr"
 
 # Les 15 URLs du run du 03/12/2026 (scripts-maintenance/logs/20261203-120136-
@@ -48,47 +52,56 @@ URLS_ORDRE = [
 ]
 
 
-def main():
-    client = bigquery.Client(project=PROJECT_ID)
+def slug_depuis_url(url):
+    """Dernier segment de chemin non vide -- meme convention que le reste
+    du projet (ex. to_slug()/verification de collision de slug)."""
+    segments = [s for s in url.replace(WP_URL, "").split("/") if s]
+    return segments[-1] if segments else ""
 
-    query = f"""
-        SELECT url, post_id
-        FROM `{PROJECT_ID}.02_cleaned.wp_url_mapping`
-        WHERE url IN UNNEST(@urls) OR RTRIM(url, '/') IN UNNEST(@urls)
-    """
-    job_config = bigquery.QueryJobConfig(
-        query_parameters=[bigquery.ArrayQueryParameter("urls", "STRING", URLS_ORDRE)]
-    )
+
+def resoudre_post_id(slug):
+    """Lecture seule, API REST publique -- aucune authentification
+    necessaire pour un article deja publie."""
     try:
-        df = client.query(query, job_config=job_config).to_dataframe()
+        r = requests.get(
+            f"{WP_URL}/wp-json/wp/v2/posts",
+            params={"slug": slug, "_fields": "id,link"},
+            timeout=20,
+        )
+        r.raise_for_status()
+        data = r.json()
     except Exception as e:
-        sys.exit(f"❌ Erreur BigQuery (wp_url_mapping) : {e}")
+        return None, f"erreur requete : {e}"
+    if not data:
+        return None, "aucun article avec ce slug (API REST publique)"
+    return data[0]["id"], None
 
-    post_id_par_url = dict(zip(df["url"], df["post_id"]))
-    # tolerance slash final, meme principe que recuperer_titre_meta_actuels()
-    post_id_par_url_sans_slash = {u.rstrip("/"): pid for u, pid in post_id_par_url.items()}
 
+def main():
     print("=" * 100)
     print("LIENS D'EDITION DIRECTS — 15 pages, recommandations CTR du 03/12/2026")
     print("=" * 100)
+    print("Resolution EN LIVE via l'API REST WordPress publique (par slug) -- "
+          "pas de snapshot BigQuery a esperer a jour.")
     print("Clique sur le lien wp-admin pour ouvrir l'article en edition, scroll "
           "automatique sur la meta-box RankMath (Titre SEO / Meta description).\n")
 
     manquants = []
     for i, url in enumerate(URLS_ORDRE, start=1):
-        pid = post_id_par_url.get(url) or post_id_par_url_sans_slash.get(url.rstrip("/"))
+        slug = slug_depuis_url(url)
+        pid, erreur = resoudre_post_id(slug)
         print(f"#{i} — {url}")
         if pid:
             lien_edit = f"{WP_URL}/wp-admin/post.php?post={int(pid)}&action=edit#rank-math-meta-box"
             print(f"   Edition  : {lien_edit}")
         else:
-            print("   ⚠️ post_id introuvable dans wp_url_mapping -- editer via la recherche wp-admin")
+            print(f"   ⚠️ post_id introuvable ({erreur}) -- editer via la recherche wp-admin")
             manquants.append(url)
         print()
 
     if manquants:
-        print(f"⚠️ {len(manquants)} URL(s) sans post_id resolu (wp_url_mapping peut-etre "
-              f"pas encore rafraichi) -- a rechercher manuellement dans wp-admin → Articles.")
+        print(f"⚠️ {len(manquants)} URL(s) sans post_id resolu -- a rechercher "
+              f"manuellement dans wp-admin → Articles.")
     print("LECTURE SEULE : aucune ecriture WordPress ni BigQuery.")
 
 
