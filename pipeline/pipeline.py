@@ -1315,6 +1315,42 @@ def nettoyer_texte_ia(texte, annee_courante=None):
     return texte
 
 
+# Ajoutee le 03/12/2026 -- demande operateur explicite, dans la continuite
+# directe du chantier "Recommandations CTR (Option 1)" du meme jour
+# (scripts-maintenance/generer_recommandations_ctr_convertisseurs.py,
+# cible au depart sur les 3 sous-silos convertisseurs) : "ce principe
+# j'aimerais bien l'appliquer a notre pipeline et a tous les articles du
+# run quotidien" -- donc injectee ICI, de maniere INCONDITIONNELLE (pas de
+# sous-silo filtre comme consigne_disambiguation_compteur/
+# consigne_cible_professionnelle juste au-dessus), pour s'appliquer a
+# chaque brief genere par generer_brief_silo(), donc a tous les articles du
+# run quotidien (rediger_et_publier()) ainsi qu'aux chemins annexes qui
+# reutilisent la meme fonction (publier_articles_transactionnels_solaire.py,
+# patch_collision_bug.py).
+#
+# Meme banque de marques et meme discipline anti-invention que le script
+# d'audit du 03/12/2026 (MARQUES_INSPIRATION, meme liste) -- jamais copier
+# un slogan/une formulation protegee, jamais inventer de chiffre/promesse
+# absent du brief lui-meme. Rappel du constat issu de cet audit : 13 des 15
+# pages candidates n'avaient AUCUN titre/meta RankMath volontaire -- cette
+# consigne agit donc en amont, directement a la generation, plutot qu'en
+# correction a posteriori.
+CONSIGNE_STYLE_SNIPPET_MARQUE = (
+    "\n\n⚠️ STYLE titre_seo / meta_description -- demande opérateur du "
+    "03/12/2026, à respecter sur TOUS les articles : inspire-toi du style "
+    "des snippets Google (titre + meta) des grandes marques françaises du "
+    "secteur énergie (EDF, Engie, TotalEnergies, Enedis, GRDF, Selectra) "
+    "pour maximiser le taux de clic -- bénéfice concret annoncé dès le "
+    "début, formulation active et directe, signaux de réassurance quand ils "
+    "sont vraiment justifiés par l'article (gratuit, sans engagement, "
+    "officiel, immédiat). INTERDIT : copier le nom, le slogan ou une "
+    "formulation propre à l'une de ces marques ; inventer un chiffre, un "
+    "prix, un pourcentage ou une promesse qui ne serait pas déjà établi par "
+    "ce brief lui-même -- la réassurance doit rester honnête, jamais un "
+    "clickbait que l'article ne tient pas."
+)
+
+
 def generer_brief_silo(contexte, config, titres_existants=None, mot_cle_force=None, angle_force=None):
     silo = contexte.get('silo', '')
     sous_silo = contexte.get('sous_silo', '')
@@ -1379,6 +1415,7 @@ STRUCTURE URL : /{slug_silo}/{slug_sous_silo}/[slug-article]/
 {contrainte_force_str}
 {consigne_compteur_str}
 {consigne_pro_str}
+{CONSIGNE_STYLE_SNIPPET_MARQUE}
 
 Génère un brief en JSON STRICT :
 {{

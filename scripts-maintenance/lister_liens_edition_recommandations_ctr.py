@@ -1,0 +1,96 @@
+"""
+CME — Genere les liens d'edition wp-admin DIRECTS pour les 15 pages
+listees par generer_recommandations_ctr_convertisseurs.py (03/12/2026),
+sur demande explicite de l'operateur ("tu me genere les liens complet
+pour que je puisse faire les changement directement").
+
+Lecture seule, aucune ecriture : resout le post_id de chaque URL via
+02_cleaned.wp_url_mapping (meme table/jointure que
+recuperer_titre_meta_actuels() dans generer_recommandations_ctr_convertisseurs.py,
+reutilisee ici plutot que redupliquee), puis construit le lien d'edition
+RankMath direct : wp-admin/post.php?post={id}&action=edit#rank-math-meta-box
+-- ouvre l'article en edition ET scrolle directement sur la meta-box
+RankMath (titre SEO / meta description), pas seulement l'editeur Gutenberg
+generique.
+
+USAGE :
+  python3 lister_liens_edition_recommandations_ctr.py
+"""
+import sys
+
+try:
+    from google.cloud import bigquery
+except ImportError:
+    sys.exit("❌ google-cloud-bigquery manquant")
+
+PROJECT_ID = "seo-data-hub-cme"
+WP_URL = "https://www.comprendre-mon-energie.fr"
+
+# Les 15 URLs du run du 03/12/2026 (scripts-maintenance/logs/20261203-120136-
+# generer_recommandations_ctr_convertisseurs.log), dans l'ordre d'affichage
+# de ce log (classees par clics manques estimes decroissants).
+URLS_ORDRE = [
+    f"{WP_URL}/electricite/facture-electricite/justificatif-de-domicile/",
+    f"{WP_URL}/electricite/contrat-electricite/resilition-contrat-electricite-delais-legaux/",
+    f"{WP_URL}/electricite/facture-electricite/estimation-facture-electricite-simuler-consommation/",
+    f"{WP_URL}/aide-energetique/cheque-energie/cheque-energie-eligibilite-2026-qui-peut-recevoir/",
+    f"{WP_URL}/electricite/facture-electricite/tarif-social-electricite-conditions-demande/",
+    f"{WP_URL}/electricite/contrat-electricite/types-contrats-electricite-conditions/",
+    f"{WP_URL}/electricite/facture-electricite/cheques-energie-electricite-obtenir-utiliser/",
+    f"{WP_URL}/aide-energetique/cheque-energie/cheque-energie-montant-conditions-beneficiaires/",
+    f"{WP_URL}/electricite/contrat-electricite/duree-conditions-legales-contrat-electricite/",
+    f"{WP_URL}/electricite/facture-electricite/tarif-electricite-comprendre-calcul-prix/",
+    f"{WP_URL}/electricite/facture-electricite/cout-tarif-electricite-facteurs/",
+    f"{WP_URL}/electricite/facture-electricite/comparer-fournisseurs-electricite-tarifs/",
+    f"{WP_URL}/aide-energetique/cheque-energie/cheque-energie-vs-maprimerenov-lequel-choisir/",
+    f"{WP_URL}/electricite/facture-electricite/tarifs-facture-electricite-explication/",
+    f"{WP_URL}/aide-energetique/cheque-energie/cheque-energie-eligibilite-conditions-1001/",
+]
+
+
+def main():
+    client = bigquery.Client(project=PROJECT_ID)
+
+    query = f"""
+        SELECT url, post_id
+        FROM `{PROJECT_ID}.02_cleaned.wp_url_mapping`
+        WHERE url IN UNNEST(@urls) OR RTRIM(url, '/') IN UNNEST(@urls)
+    """
+    job_config = bigquery.QueryJobConfig(
+        query_parameters=[bigquery.ArrayQueryParameter("urls", "STRING", URLS_ORDRE)]
+    )
+    try:
+        df = client.query(query, job_config=job_config).to_dataframe()
+    except Exception as e:
+        sys.exit(f"❌ Erreur BigQuery (wp_url_mapping) : {e}")
+
+    post_id_par_url = dict(zip(df["url"], df["post_id"]))
+    # tolerance slash final, meme principe que recuperer_titre_meta_actuels()
+    post_id_par_url_sans_slash = {u.rstrip("/"): pid for u, pid in post_id_par_url.items()}
+
+    print("=" * 100)
+    print("LIENS D'EDITION DIRECTS — 15 pages, recommandations CTR du 03/12/2026")
+    print("=" * 100)
+    print("Clique sur le lien wp-admin pour ouvrir l'article en edition, scroll "
+          "automatique sur la meta-box RankMath (Titre SEO / Meta description).\n")
+
+    manquants = []
+    for i, url in enumerate(URLS_ORDRE, start=1):
+        pid = post_id_par_url.get(url) or post_id_par_url_sans_slash.get(url.rstrip("/"))
+        print(f"#{i} — {url}")
+        if pid:
+            lien_edit = f"{WP_URL}/wp-admin/post.php?post={int(pid)}&action=edit#rank-math-meta-box"
+            print(f"   Edition  : {lien_edit}")
+        else:
+            print("   ⚠️ post_id introuvable dans wp_url_mapping -- editer via la recherche wp-admin")
+            manquants.append(url)
+        print()
+
+    if manquants:
+        print(f"⚠️ {len(manquants)} URL(s) sans post_id resolu (wp_url_mapping peut-etre "
+              f"pas encore rafraichi) -- a rechercher manuellement dans wp-admin → Articles.")
+    print("LECTURE SEULE : aucune ecriture WordPress ni BigQuery.")
+
+
+if __name__ == "__main__":
+    main()

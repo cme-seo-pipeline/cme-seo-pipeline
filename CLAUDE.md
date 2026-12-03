@@ -6751,3 +6751,68 @@ empruntée) pour les 15 pages** : voir le log committé
 demandé. L'application (ou non) de chaque recommandation reste éditoriale
 et manuelle, opérateur uniquement (wp-admin → RankMath, champ "Titre SEO"/
 "Meta description" par article).
+
+## Liens d'édition directs pour les 15 pages + extension du style "grande marque" à tout le run quotidien (03/12/2026, suite)
+
+Suite directe de la section précédente, même jour. Demande opérateur en
+deux volets : *"tu me génère les liens complet pour que je puisse faire
+les changement directement, et se principe j'aimerais bien l'appliquer à
+notre pipeline et à tous les articles du run quotidien"*.
+
+**1. Liens d'édition directs** — nouveau script
+`scripts-maintenance/lister_liens_edition_recommandations_ctr.py`
+(lecture seule) : résout le `post_id` des 15 URLs via
+`02_cleaned.wp_url_mapping` (même jointure que
+`recuperer_titre_meta_actuels()` dans
+`generer_recommandations_ctr_convertisseurs.py`, réutilisée plutôt que
+redupliquée) et construit, pour chacune, un lien direct
+`{WP_URL}/wp-admin/post.php?post={id}&action=edit#rank-math-meta-box` —
+ouvre l'article en édition avec un scroll automatique sur la meta-box
+RankMath (Titre SEO / Meta description), plutôt qu'un simple lien
+front-end. Aucune écriture WordPress/BigQuery.
+
+**2. Style "grande marque" étendu, de manière INCONDITIONNELLE, à TOUS
+les articles du run quotidien** — contrairement au script d'audit
+(volontairement limité aux 3 sous-silos convertisseurs), cette demande
+porte sur le pipeline lui-même : nouvelle constante
+`CONSIGNE_STYLE_SNIPPET_MARQUE` (`pipeline/pipeline.py`, juste avant
+`generer_brief_silo()`), injectée dans le prompt de **chaque** brief
+généré par cette fonction — donc tous les articles du run quotidien
+(`rediger_et_publier()`), plus les chemins annexes qui réutilisent la
+même fonction (`publier_articles_transactionnels_solaire.py`,
+`patch_collision_bug.py`). Contrairement à
+`consigne_disambiguation_compteur()`/`consigne_cible_professionnelle()`
+(conditionnelles par sous-silo, juste au-dessus dans le fichier), celle-ci
+ne dépend d'aucune condition — comportement voulu, le périmètre demandé
+étant explicitement "tous les articles".
+
+Même banque de marques que le script d'audit
+(`MARQUES_INSPIRATION` : EDF, Engie, TotalEnergies, Enedis, GRDF,
+Selectra) et même discipline anti-invention (jamais copier un slogan/une
+formulation propre à une marque, jamais inventer un chiffre/une promesse
+absent du brief) — directive injectée après les consignes existantes
+(`contrainte_force_str`/`consigne_compteur_str`/`consigne_pro_str`), juste
+avant la demande de JSON. Rappel du constat ayant motivé ce changement :
+13 des 15 pages candidates de l'audit du jour n'avaient AUCUN titre/meta
+RankMath volontaire — cette consigne agit donc en AMONT, à la génération,
+plutôt qu'en correction a posteriori.
+
+**Validation** : `python3 -m py_compile pipeline/pipeline.py` OK (seul le
+`SyntaxWarning` préexistant non lié). Testé en local (stubs
+`google.cloud`/`google.auth`, interception de `requests.post` pour
+capturer le prompt réellement envoyé, aucun appel réseau réel) sur 2 cas :
+un brief standard (Bouteilles) et un brief combinant sous-silo Pro +
+`angle_force` — la nouvelle consigne est bien présente dans le prompt des
+deux cas, sans jamais entrer en conflit avec les consignes déjà
+existantes (compteur/pro/contrainte forcée).
+
+**Pas encore validé en conditions réelles** — prend effet automatiquement
+au prochain run de `publication-quotidienne.yml` (demain, vendredi
+04/12/2026, 3h07 UTC). À confirmer sur les premiers articles publiés
+après ce commit que `rank_math_title`/`rank_math_description` (et le H1,
+`titre_seo` — voir le correctif du 02/12/2026 sur le découplage
+H1/meta SEO) adoptent bien un style plus proche des grandes marques du
+secteur (bénéfice en tête, réassurance quand justifiée), sans aucune
+dérive vers une promesse ou un chiffre inventé, et sans dépassement des
+bornes de longueur déjà imposées par ailleurs dans le même prompt (50-60
+caractères pour le titre, 140-160 pour la meta).
