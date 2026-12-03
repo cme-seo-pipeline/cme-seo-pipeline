@@ -1,0 +1,63 @@
+# Execution du 2026-12-03T20:49:10Z
+# Script    : scripts-maintenance/publier_articles_pro_vides_0312.py
+# Arguments : 
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+======================================================================
+Mode : DRY-RUN (lecture/génération seule, rien n’est publié)
+======================================================================
+
+======================================================================
+📂 1. Gaz | Facture Gaz Pro — mot-clé imposé : facture gaz professionnelle entreprise comprendre réduire
+======================================================================
+  📝 Titre SEO : Facture gaz professionnelle entreprise : comprendre et réduire
+  🔑 Mot-clé retenu par le brief : facture gaz professionnelle entreprise comprendre réduire
+  🔎 Donnees officielles pour 1. Gaz | Facture Gaz Pro : aucune
+  📊 5141 mots | 1 lien(s) interne(s)
+  🔍 [DRY-RUN] Article généré mais NON publié -- relancer avec --apply pour publier.
+  Aperçu texte : Qu'est-ce qu'une facture gaz professionnelle ? Les spécificités B2B Une facture gaz professionnelle n'est pas un simple agrandissement de sa version résidentielle. Elle obéit à des règles tarifaires, à une structure contractuelle et à une dynamique commerciale radicalement différentes, qui impactent directement votre budget énergétique. Contrairement aux particuliers soumis au tarif réglementé (fi...
+
+======================================================================
+📂 1. Gaz | Marché de Gros Gaz — mot-clé imposé : marché de gros du gaz naturel prix entreprise
+======================================================================
+  📝 Titre SEO : Marché de gros du gaz naturel : prix entreprise
+  🔑 Mot-clé retenu par le brief : marché de gros du gaz naturel prix entreprise
+  🔎 Donnees officielles pour 1. Gaz | Marché de Gros Gaz : aucune
+  📊 2515 mots | 6 lien(s) interne(s)
+  🔍 [DRY-RUN] Article généré mais NON publié -- relancer avec --apply pour publier.
+  Aperçu texte : Qu'est-ce que le marché de gros du gaz naturel ? Le marché de gros du gaz naturel est une plateforme d'échange où industriels, fournisseurs d'énergie et traders achètent et vendent du gaz en volumes importants. Contrairement à ce qu'on pourrait croire, il n'existe pas un seul marché unique en Europe, mais plusieurs hubs régionaux où les cotations fluctuent en continu selon l'offre et la demande. E...
+
+======================================================================
+📂 5. Électricité | Facture Électricité Pro — mot-clé imposé : facture électricité professionnelle entreprise comprendre réduire
+======================================================================
+  ❌ Brief : ❌ Erreur : Expecting ',' delimiter: line 91 column 25 (char 5922)
+
+======================================================================
+📂 5. Électricité | Multi-sites Électricité — mot-clé imposé : gérer électricité plusieurs sites entreprise contrats compteurs
+======================================================================
+  📝 Titre SEO : Gérer électricité plusieurs sites entreprise : contrats et compteurs
+  🔑 Mot-clé retenu par le brief : gérer électricité plusieurs sites entreprise contrats compteurs
+  🔎 Donnees officielles pour 5. Électricité | Multi-sites Électricité : aucune
+  📊 3416 mots | 0 lien(s) interne(s)
+  🔍 [DRY-RUN] Article généré mais NON publié -- relancer avec --apply pour publier.
+  Aperçu texte : Pourquoi consolider la gestion électrique multi-sites ? Gérer l'électricité de plusieurs établissements sans stratégie centralisée crée des problèmes opérationnels et financiers concrets. Chaque site fonctionne en silo : contrats distincts, fournisseurs différents, factures traitées séparément, vision éparse des consommations. Cette fragmentation a des conséquences directes sur votre résultat. D'a...
+
+======================================================================
+BILAN : 3/4 article(s) généré(s) avec succès (dry-run, rien publié)
+======================================================================
+  - Facture gaz professionnelle entreprise : comprendre et réduire [facture gaz professionnelle entreprise comprendre réduire] (non publié)
+  - Marché de gros du gaz naturel : prix entreprise [marché de gros du gaz naturel prix entreprise] (non publié)
+  - Gérer électricité plusieurs sites entreprise : contrats et compteurs [gérer électricité plusieurs sites entreprise contrats compteurs] (non publié)
