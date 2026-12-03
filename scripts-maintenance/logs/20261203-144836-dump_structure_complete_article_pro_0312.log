@@ -1,0 +1,14 @@
+# Execution du 2026-12-03T14:48:36Z
+# Script    : scripts-maintenance/dump_structure_complete_article_pro_0312.py
+# Arguments : 
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+Longueur totale du HTML stocke : 29036 caracteres
+
+#  0 <h2> class=""  mots=    9  | Les principaux fournisseurs gaz pour les professionnels en France
+#  1 <figure> class="wp-block-image size-large"  mots=   11  | Schéma : Les principaux fournisseurs gaz pour les professionnels en France
+#  2 <p> class=""  mots=   27  | Le marché français du gaz professionnel s’organise autour d’acteurs de taille très variabl
+#  3 <p> class=""  mots=   60  | GRDF n’est pas un fournisseur mais le gestionnaire du réseau de distribution. C’est lui qu
+#  4 <p> class=""  mots=   11  | Les fournisseurs historiques et alternatifs se répartissent en deux catégories :
+#  5 <ul> class=""  mots= 3590  | Fournisseurs traditionnels : Engie, TotalEnergies, Vattenfall, Leclerc Énergie couvrent l’
