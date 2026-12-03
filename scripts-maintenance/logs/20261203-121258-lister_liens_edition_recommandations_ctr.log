@@ -1,0 +1,60 @@
+# Execution du 2026-12-03T12:12:58Z
+# Script    : scripts-maintenance/lister_liens_edition_recommandations_ctr.py
+# Arguments : 
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+====================================================================================================
+LIENS D'EDITION DIRECTS — 15 pages, recommandations CTR du 03/12/2026
+====================================================================================================
+Clique sur le lien wp-admin pour ouvrir l'article en edition, scroll automatique sur la meta-box RankMath (Titre SEO / Meta description).
+
+#1 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/justificatif-de-domicile/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=699&action=edit#rank-math-meta-box
+
+#2 — https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/resilition-contrat-electricite-delais-legaux/
+   ⚠️ post_id introuvable dans wp_url_mapping -- editer via la recherche wp-admin
+
+#3 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/estimation-facture-electricite-simuler-consommation/
+   ⚠️ post_id introuvable dans wp_url_mapping -- editer via la recherche wp-admin
+
+#4 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-eligibilite-2026-qui-peut-recevoir/
+   ⚠️ post_id introuvable dans wp_url_mapping -- editer via la recherche wp-admin
+
+#5 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/tarif-social-electricite-conditions-demande/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=5235&action=edit#rank-math-meta-box
+
+#6 — https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/types-contrats-electricite-conditions/
+   ⚠️ post_id introuvable dans wp_url_mapping -- editer via la recherche wp-admin
+
+#7 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/cheques-energie-electricite-obtenir-utiliser/
+   ⚠️ post_id introuvable dans wp_url_mapping -- editer via la recherche wp-admin
+
+#8 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-montant-conditions-beneficiaires/
+   ⚠️ post_id introuvable dans wp_url_mapping -- editer via la recherche wp-admin
+
+#9 — https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/duree-conditions-legales-contrat-electricite/
+   ⚠️ post_id introuvable dans wp_url_mapping -- editer via la recherche wp-admin
+
+#10 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/tarif-electricite-comprendre-calcul-prix/
+   ⚠️ post_id introuvable dans wp_url_mapping -- editer via la recherche wp-admin
+
+#11 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/cout-tarif-electricite-facteurs/
+   ⚠️ post_id introuvable dans wp_url_mapping -- editer via la recherche wp-admin
+
+#12 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/comparer-fournisseurs-electricite-tarifs/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=6883&action=edit#rank-math-meta-box
+
+#13 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-vs-maprimerenov-lequel-choisir/
+   ⚠️ post_id introuvable dans wp_url_mapping -- editer via la recherche wp-admin
+
+#14 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/tarifs-facture-electricite-explication/
+   ⚠️ post_id introuvable dans wp_url_mapping -- editer via la recherche wp-admin
+
+#15 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-eligibilite-conditions-1001/
+   ⚠️ post_id introuvable dans wp_url_mapping -- editer via la recherche wp-admin
+
+⚠️ 12 URL(s) sans post_id resolu (wp_url_mapping peut-etre pas encore rafraichi) -- a rechercher manuellement dans wp-admin → Articles.
+LECTURE SEULE : aucune ecriture WordPress ni BigQuery.
