@@ -1,0 +1,23 @@
+# Execution du 2026-12-03T14:47:13Z
+# Script    : scripts-maintenance/diagnostiquer_structure_html_article_pro_0312.py
+# Arguments : 
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+post_id=15055, slug=fournisseur-gaz-professionnel-comparatif-choix
+Nombre d'enfants effectifs de .entry-content : 6
+
+Répartition par tag :
+  p            x  3  QUALIFIANT
+  h2           x  1  
+  figure       x  1  QUALIFIANT
+  ul           x  1  QUALIFIANT
+
+Total mots comptés par la simulation : 3708
+Nombre de poses simulées : 0
+
+Journal détaillé (slot franchis/rejetés) :
+  enfant#  5 <ul        > mots_vus= 3708 seuil=  300  REJETE : suivant absent/CTA/vide
+
+⚠️  AUCUNE pose simulée -- la structure du contenu empêche
+    structurellement toute insertion (cause probable trouvée).
