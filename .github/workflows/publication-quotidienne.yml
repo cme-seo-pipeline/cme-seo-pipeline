@@ -22,10 +22,31 @@ on:
   # decoupage AUTORITE VS CONVERSION -- voir QUOTAS_SOUS_SILO dans
   # pipeline.py et CLAUDE.md, "Synthese donnees reelles" + le changement
   # de quota du 03/12 -- plutot qu'a l'alternance thematique par jour de
-  # la veille, avec un volume confirme de 20/jour). La minute decalee a 7
-  # (voir ci-dessus) est conservee -- aucun rapport avec ce changement.
+  # la veille, avec un volume confirme de 20/jour).
+  #
+  # Heure deplacee a 6h du matin heure francaise le 03/12/2026 (demande
+  # operateur), ET le decalage de minute (0->7 le 02/12) s'est lui-meme
+  # revele insuffisant : toujours aucun run cree pour le cron du 03/12
+  # a '7 3' (constat reel, meme symptome que le 01/12 et le 02/12 --
+  # GitHub Actions abandonne silencieusement un creneau cron, pas
+  # seulement sur les minutes rondes). Minute re-decalee a 13 (toujours
+  # pas ronde) a tout hasard, mais le vrai filet de securite n'est plus
+  # le choix de l'heure -- voir le scheduled task "Audit quotidien
+  # ecosysteme CME", qui verifie desormais chaque jour ouvre qu'un run
+  # `schedule` a bien ete cree pour ce workflow et declenche lui-meme un
+  # rattrapage manuel (`workflow_dispatch`) sinon.
+  #
+  # 5h13 UTC = 6h13 heure de Paris en HIVER (UTC+1, cas actuel, decembre).
+  # Au changement d'heure d'ete (dernier dimanche de mars, Paris passe a
+  # UTC+2), ce cron fixe en UTC glissera a 7h13 heure de Paris jusqu'au
+  # changement d'heure d'hiver suivant -- meme limite deja acceptee
+  # ailleurs dans ce projet pour un cron a heure locale approximative
+  # (voir audit-ctr-hebdomadaire.yml, "7h heure de Paris en hiver"),
+  # GitHub Actions n'offrant pas de cron a fuseau horaire natif. A
+  # recaler de 1h si une heure pile a 6h00 Paris toute l'annee est
+  # jugee necessaire par l'operateur.
   schedule:
-    - cron: '7 3 * * 1-5'
+    - cron: '13 5 * * 1-5'
   workflow_dispatch:
     inputs:
       force:
