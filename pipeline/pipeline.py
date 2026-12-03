@@ -78,6 +78,15 @@ NEGATIVE_WORDS = ['voiture', 'gpl', 'véhicule', 'auto', 'occasion', 'emploi']
 MAPPING_CATEGORIES_WP = {
     'Gaz': 'gaz',
     'Chauffage Gaz': 'chauffage-gaz',
+    # Ajoute le 03/12/2026 (voir CLAUDE.md, "Campagne ponctuelle — 4
+    # sous-silos Pro vides") : to_slug('Marché de Gros Gaz') produit
+    # 'marche-de-gros-gaz' (garde "de"), alors que le slug REEL choisi a
+    # la main dans creer_sous_silos_pro.py (01/12/2026) est
+    # 'marche-gros-gaz' (sans "de") -- sans cette entree,
+    # get_ou_creer_categorie() ne trouve jamais la vraie categorie (id=75)
+    # et en cree une seconde en doublon a chaque article (deja arrive une
+    # fois, cf. post_id=15200, corrige manuellement le meme jour).
+    'Marché de Gros Gaz': 'marche-gros-gaz',
     'Comparatifs Fournisseurs Gaz': 'comparatifs-fournisseurs-gaz',
     'Contrat Gaz': 'contrat-gaz',
     'Facture Gaz': 'facture-gaz',
