@@ -1,0 +1,227 @@
+# Execution du 2026-12-03T12:01:36Z
+# Script    : scripts-maintenance/generer_recommandations_ctr_convertisseurs.py
+# Arguments : --jours=180 --top=15 --sous-silo=facture-electricite,contrat-electricite,cheque-energie
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+🎯 Recommandations CTR (LECTURE SEULE, aucune ecriture) -- sous-silos : ['facture-electricite', 'contrat-electricite', 'cheque-energie']
+   Fenetre : 180j, position<=60.0, >=5 impr., top 15
+
+
+==========================================================================================
+#1 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/justificatif-de-domicile/
+5. Electricite / facture-electricite — position 13.1 — CTR reel 0.06% vs attendu 1.50% — ≈25.1 clics manques
+Mot-cle : Justificatif de domicile
+
+ACTUEL
+  Titre : Justificatif de Domicile : Obtenez votre Attestation 
+  Meta  : Justificatif de Domicile : Je fais ma demande en ligne (2 minutes), ou bien appeler un conseiller pour le recevoir par courrier.
+
+RECOMMANDE
+  Titre : Justificatif de Domicile : Demande Gratuite en Ligne
+  Meta  : Obtenez votre justificatif de domicile rapidement et gratuitement. Demande en ligne en 2 minutes ou par courrier. Sans engagement.
+  Technique empruntee : Mise en avant du bénéfice gratuit en premier, suivi de la solution concrète et du temps nécessaire, reprenant le style direct et rassurant des énergéticiens français.
+
+==========================================================================================
+#2 — https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/resilition-contrat-electricite-delais-legaux/
+5. Electricite / contrat-electricite — position 8.1 — CTR reel 0.00% vs attendu 3.00% — ≈10.7 clics manques
+Mot-cle : preavis edf ouverture
+
+ACTUEL
+  Titre : AUCUN
+  Meta  : AUCUNE
+
+RECOMMANDE
+  Titre : Préavis EDF ouverture : délais et démarches
+  Meta  : Délais légaux de préavis EDF pour ouverture de compteur. Infos officielles, démarches simples et sans frais. Découvrez vos obligations.
+  Technique empruntee : Mise en avant du bénéfice concret (délais clairs) en titre, puis rassurance via mots-clés « officiels » et « sans frais » en description, calquée sur la transparence informative des sites institutionnels énergétiques français.
+
+==========================================================================================
+#3 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/estimation-facture-electricite-simuler-consommation/
+5. Electricite / facture-electricite — position 35.1 — CTR reel 0.00% vs attendu 0.20% — ≈5.8 clics manques
+Mot-cle : coût calcul laforcedelage.fr
+
+ACTUEL
+  Titre : AUCUN
+  Meta  : AUCUNE
+
+RECOMMANDE
+  Titre : Simuler votre consommation électrique - Estimation
+  Meta  : Estimez votre facture d'électricité gratuitement. Simulateur de consommation sans engagement pour anticiper vos dépenses énergétiques.
+  Technique empruntee : Approche directe EDF/Engie : bénéfice immédiat (gratuit, sans engagement) + verbe d'action (Estimez) + rassurance + clarté du service offert.
+
+==========================================================================================
+#4 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-eligibilite-2026-qui-peut-recevoir/
+3. Aide Energetique / cheque-energie — position 15.2 — CTR reel 0.23% vs attendu 1.00% — ≈3.4 clics manques
+Mot-cle : cheque energie 2026
+
+ACTUEL
+  Titre : AUCUN
+  Meta  : AUCUNE
+
+RECOMMANDE
+  Titre : Chèque Énergie 2026 : Qui est Éligible ?
+  Meta  : Vérifiez votre éligibilité au chèque énergie 2026. Aide financière officielle, sans engagement. Découvrez les critères et conditions d'accès.
+  Technique empruntee : Mise en avant du bénéfice concret (vérification d'éligibilité) + marqueurs de confiance (officiel, sans engagement) + call-to-action active, inspirée du style direct et rassurant des majors énergétiques.
+
+==========================================================================================
+#5 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/tarif-electricite-comprendre-calcul-prix/
+5. Electricite / facture-electricite — position 55.0 — CTR reel 0.00% vs attendu 0.20% — ≈2.5 clics manques
+Mot-cle : prix du kwh
+
+ACTUEL
+  Titre : AUCUN
+  Meta  : AUCUNE
+
+RECOMMANDE
+  Titre : Prix du kWh électricité : comprendre votre calcul
+  Meta  : Découvrez comment se calcule le prix de votre électricité. Explication simple des tarifs kWh et facteurs qui les influencent.
+  Technique empruntee : Approche pédagogique + bénéfice utilisateur (clarté/compréhension) en tête, style informatif des sites institutionnels EDF/Enedis sans jargon marketing agressif.
+
+==========================================================================================
+#6 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/tarif-social-electricite-conditions-demande/
+5. Electricite / facture-electricite — position 12.3 — CTR reel 1.14% vs attendu 1.50% — ≈2.2 clics manques
+Mot-cle : tarif social électricité
+
+ACTUEL
+  Titre : Tarif social électricité 2026 : conditions et demande
+  Meta  : Découvrez le tarif social électricité 2026 : qui est éligible, comment en bénéficier et les économies réelles. Explications et démarches complètes.
+
+RECOMMANDE
+  Titre : Tarif social électricité : conditions et demande 2026
+  Meta  : Accédez au tarif social électricité si vous êtes éligible. Vérifiez les conditions, lancez votre demande et réalisez des économies.
+  Technique empruntee : Mise en avant immédiate du bénéfice concis (accès + économies) et appel à l'action direct, style EDF/Engie qui privilégient l'action utilisateur avant l'information.
+
+==========================================================================================
+#7 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/cheques-energie-electricite-obtenir-utiliser/
+5. Electricite / facture-electricite — position 39.5 — CTR reel 0.00% vs attendu 0.20% — ≈2.2 clics manques
+Mot-cle : chèque énergie
+
+ACTUEL
+  Titre : AUCUN
+  Meta  : AUCUNE
+
+RECOMMANDE
+  Titre : Chèque Énergie : Comment l'Obtenir et l'Utiliser
+  Meta  : Découvrez comment bénéficier du chèque énergie, les conditions d'éligibilité et les étapes pour l'utiliser. Guide complet et gratuit.
+  Technique empruntee : Formule interrogative + bénéfice immédiat + énumération des étapes clés, reprenant la structure pédagogique et rassurante (gratuit explicite) des fiches conseils d'EDF/Engie.
+
+==========================================================================================
+#8 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/cout-tarif-electricite-facteurs/
+5. Electricite / facture-electricite — position 25.9 — CTR reel 0.00% vs attendu 0.50% — ≈2.1 clics manques
+Mot-cle : coût calcul laforcedelage.fr
+
+ACTUEL
+  Titre : AUCUN
+  Meta  : AUCUNE
+
+RECOMMANDE
+  Titre : Coût et calcul de l'électricité : tous les facteurs
+  Meta  : Comprendre les facteurs qui influencent votre facture d'électricité. Guide complet et gratuit pour maîtriser vos dépenses énergétiques.
+  Technique empruntee : Approche pédagogique avec bénéfice utilisateur immédiat (comprendre/maîtriser) + mention de la gratuité pour rassurer, calquée sur le style informatif et transparent des grands énergéticiens français.
+
+==========================================================================================
+#9 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-montant-conditions-beneficiaires/
+3. Aide Energetique / cheque-energie — position 23.4 — CTR reel 0.00% vs attendu 0.50% — ≈2.1 clics manques
+Mot-cle : plafond chèque énergie
+
+ACTUEL
+  Titre : AUCUN
+  Meta  : AUCUNE
+
+RECOMMANDE
+  Titre : Plafond Chèque Énergie : Montants et Conditions
+  Meta  : Découvrez les montants du chèque énergie selon vos revenus. Conditions d'éligibilité, barèmes officiels et comment en bénéficier facilement.
+  Technique empruntee : Mise en avant du bénéfice concret (montants/conditions) en titre + formulation active avec verbe d'action en meta-description, style GRDF/Selectra
+
+==========================================================================================
+#10 — https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/types-contrats-electricite-conditions/
+5. Electricite / contrat-electricite — position 26.2 — CTR reel 0.00% vs attendu 0.50% — ≈2.0 clics manques
+Mot-cle : edf vert électrique ou tarif bleu
+
+ACTUEL
+  Titre : AUCUN
+  Meta  : AUCUNE
+
+RECOMMANDE
+  Titre : Types de contrats électricité | Conditions EDF Bleu
+  Meta  : Découvrez les différents types de contrats électricité et conditions EDF Bleu. Comprendre les offres disponibles pour bien choisir votre contrat.
+  Technique empruntee : Mise en avant du bénéfice utilisateur (Découvrez/Comprendre) combinée à la clarté structurelle et l'ancrage sur les termes commerciaux reconnus (EDF Bleu), inspirée de la transparence informative des grands fournisseurs.
+
+==========================================================================================
+#11 — https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/duree-conditions-legales-contrat-electricite/
+5. Electricite / contrat-electricite — position 8.7 — CTR reel 0.00% vs attendu 3.00% — ≈1.8 clics manques
+Mot-cle : électricité durée coursdubricoleur.fr
+
+ACTUEL
+  Titre : AUCUN
+  Meta  : AUCUNE
+
+RECOMMANDE
+  Titre : Durée et conditions légales d'un contrat d'électricité
+  Meta  : Comprendre les durées de contrat électricité et vos droits légaux. Informations officielles sur les conditions, résiliations et obligations.
+  Technique empruntee : Approche informative des majors énergétiques : bénéfice direct (comprendre/clarifier) + mots-clés explicites + tonalité de confiance/officialité sans promesse chiffrée.
+
+==========================================================================================
+#12 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/comparer-fournisseurs-electricite-tarifs/
+5. Electricite / facture-electricite — position 40.0 — CTR reel 0.00% vs attendu 0.20% — ≈1.7 clics manques
+Mot-cle : comparer fournisseurs électricité
+
+ACTUEL
+  Titre : Comparer les fournisseurs électricité : tarifs et offres
+  Meta  : Comparez les meilleurs fournisseurs d'électricité en France et économisez jusqu'à 15% sur votre facture. Trouvez l'offre adaptée à vos besoins en 5 minutes.
+
+RECOMMANDE
+  Titre : Comparer fournisseurs électricité : trouvez votre meilleure offre
+  Meta  : Comparez les fournisseurs d'électricité en France. Gratuit et sans engagement. Accédez aux meilleures offres et tarifs du marché en quelques clics.
+  Technique empruntee : Mise en avant du bénéfice concret (meilleure offre) en titre, formulation active + rassurance (gratuit/sans engagement) en meta, calquée sur le style direct et transactionnel des comparateurs officiels du secteur.
+
+==========================================================================================
+#13 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-vs-maprimerenov-lequel-choisir/
+3. Aide Energetique / cheque-energie — position 16.4 — CTR reel 0.00% vs attendu 1.00% — ≈1.6 clics manques
+Mot-cle : ma-gestion-renovation.fr chaudière acier
+
+ACTUEL
+  Titre : AUCUN
+  Meta  : AUCUNE
+
+RECOMMANDE
+  Titre : Chèque Énergie ou MaPrimeRénov : Quel aide choisir
+  Meta  : Comparez Chèque Énergie et MaPrimeRénov pour vos travaux de rénovation. Découvrez quelle aide est faite pour vous, sans engagement.
+  Technique empruntee : Mise en avant du bénéfice concret (comparaison utile) + formulation interrogative engageante + rassurance par l'absence d'engagement, sur le modèle Selectra/EDF.
+
+==========================================================================================
+#14 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/tarifs-facture-electricite-explication/
+5. Electricite / facture-electricite — position 43.1 — CTR reel 0.00% vs attendu 0.20% — ≈1.5 clics manques
+Mot-cle : prix du kwh
+
+ACTUEL
+  Titre : AUCUN
+  Meta  : AUCUNE
+
+RECOMMANDE
+  Titre : Prix du kWh électricité : comprendre votre tarif
+  Meta  : Découvrez comment se calcule le prix du kWh de votre électricité. Explication simple des tarifs et facteurs qui influencent votre facture.
+  Technique empruntee : Formulation active avec bénéfice immédiat (« Découvrez comment ») + clarté pédagogique (« explication simple ») inspirée du positionnement rassurant et didactique d'EDF et Engie.
+
+==========================================================================================
+#15 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-eligibilite-conditions-1001/
+3. Aide Energetique / cheque-energie — position 42.6 — CTR reel 0.00% vs attendu 0.20% — ≈1.4 clics manques
+Mot-cle : plafond chèque énergie
+
+ACTUEL
+  Titre : AUCUN
+  Meta  : AUCUNE
+
+RECOMMANDE
+  Titre : Plafond Chèque Énergie : Conditions et Montants
+  Meta  : Découvrez les plafonds de revenus et montants du chèque énergie. Vérifiez votre éligibilité sans engagement. Aide officielle pour vos factures énergétiques.
+  Technique empruntee : Mise en avant du bénéfice concret (plafonds/montants) en titre, suivi de la réassurance (vérification sans engagement, caractère officiel) en meta, calquée sur le style direct et actionnable des grands énergéticiens français.
+
+==========================================================================================
+Total clics manques estimes sur les 15 pages listees : 66.0 sur 180j.
+LECTURE SEULE : aucune ecriture WordPress ni BigQuery -- a appliquer manuellement en wp-admin/RankMath apres validation editoriale.
