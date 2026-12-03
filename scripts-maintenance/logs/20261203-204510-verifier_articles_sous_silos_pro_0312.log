@@ -1,0 +1,18 @@
+# Execution du 2026-12-03T20:45:10Z
+# Script    : scripts-maintenance/verifier_articles_sous_silos_pro_0312.py
+# Arguments : 
+
+ID    Slug                           Nom                            Articles   Statut quota
+--------------------------------------------------------------------------------------------------------------
+71    contrat-gaz-pro                Contrat Gaz Pro                3          au quota (1/jour)
+72    facture-gaz-pro                Facture Gaz Pro                0          hors quota
+73    compteur-gaz-pro               Compteur Gaz Pro               3          au quota (1/jour)
+74    fournisseur-gaz-pro            Fournisseur Gaz Pro            3          au quota (1/jour)
+75    marche-gros-gaz                Marché de Gros Gaz             0          hors quota
+76    contrat-electricite-pro        Contrat Électricité Pro        3          au quota (1/jour)
+77    facture-electricite-pro        Facture Électricité Pro        0          hors quota
+78    compteur-electricite-pro       Compteur Électricité Pro       3          au quota (1/jour)
+79    fournisseur-electricite-pro    Fournisseur Électricité Pro    3          au quota (1/jour)
+80    multi-sites-electricite        Multi-sites Électricité        0          hors quota
+--------------------------------------------------------------------------------------------------------------
+4/10 sous-silos Pro ont 0 article publie.
