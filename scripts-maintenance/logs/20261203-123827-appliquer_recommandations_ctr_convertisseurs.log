@@ -1,0 +1,130 @@
+# Execution du 2026-12-03T12:38:27Z
+# Script    : scripts-maintenance/appliquer_recommandations_ctr_convertisseurs.py
+# Arguments : --apply
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+Mode : ECRITURE REELLE (--apply)
+15 page(s) a traiter.
+
+#1 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/justificatif-de-domicile/
+   post_id=699
+   Titre AVANT : 'Justificatif de Domicile : Demande Gratuite en Ligne'
+   Titre APRES : 'Justificatif de Domicile : Demande Gratuite en Ligne'
+   Meta  AVANT : 'Obtenez votre justificatif de domicile rapidement et gratuitement. Demande en ligne en 2 minutes ou par courrier. Sans engagement.'
+   Meta  APRES : 'Obtenez votre justificatif de domicile rapidement et gratuitement. Demande en ligne en 2 minutes ou par courrier. Sans engagement.'
+   ✅ Ecrit et confirme par la reponse REST.
+
+#2 — https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/resilition-contrat-electricite-delais-legaux/
+   post_id=12691
+   Titre AVANT : 'Préavis EDF ouverture : délais et démarches'
+   Titre APRES : 'Préavis EDF ouverture : délais et démarches'
+   Meta  AVANT : 'Délais légaux de préavis EDF pour ouverture de compteur. Infos officielles, démarches simples et sans frais. Découvrez vos obligations.'
+   Meta  APRES : 'Délais légaux de préavis EDF pour ouverture de compteur. Infos officielles, démarches simples et sans frais. Découvrez vos obligations.'
+   ✅ Ecrit et confirme par la reponse REST.
+
+#3 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/estimation-facture-electricite-simuler-consommation/
+   post_id=9263
+   Titre AVANT : 'Simuler votre consommation électrique - Estimation'
+   Titre APRES : 'Simuler votre consommation électrique - Estimation'
+   Meta  AVANT : "Estimez votre facture d'électricité gratuitement. Simulateur de consommation sans engagement pour anticiper vos dépenses énergétiques."
+   Meta  APRES : "Estimez votre facture d'électricité gratuitement. Simulateur de consommation sans engagement pour anticiper vos dépenses énergétiques."
+   ✅ Ecrit et confirme par la reponse REST.
+
+#4 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-eligibilite-2026-qui-peut-recevoir/
+   post_id=12838
+   Titre AVANT : 'Chèque énergie 2026 : liste complète des catégories'
+   Titre APRES : 'Chèque Énergie 2026 : Qui est Éligible ?'
+   Meta  AVANT : "Découvrez si vous êtes éligible au chèque énergie : critères de revenus, conditions d'attribution et démarches simplifiées pour en bénéficier."
+   Meta  APRES : "Vérifiez votre éligibilité au chèque énergie 2026. Aide financière officielle, sans engagement. Découvrez les critères et conditions d'accès."
+   ✅ Ecrit et confirme par la reponse REST.
+
+#5 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/tarif-electricite-comprendre-calcul-prix/
+   post_id=9466
+   Titre AVANT : 'Tarif électricité : les facteurs qui font varier votre prix'
+   Titre APRES : 'Prix du kWh électricité : comprendre votre calcul'
+   Meta  AVANT : "Découvrez comment sont calculés les tarifs d'électricité en France et les facteurs qui font varier votre facture chaque mois."
+   Meta  APRES : 'Découvrez comment se calcule le prix de votre électricité. Explication simple des tarifs kWh et facteurs qui les influencent.'
+   ✅ Ecrit et confirme par la reponse REST.
+
+#6 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/tarif-social-electricite-conditions-demande/
+   post_id=5235
+   Titre AVANT : 'Tarif social électricité 2026 : conditions et demande'
+   Titre APRES : 'Tarif social électricité : conditions et demande 2026'
+   Meta  AVANT : 'Découvrez le tarif social électricité 2026 : qui est éligible, comment en bénéficier et les économies réelles. Explications et démarches complètes.'
+   Meta  APRES : 'Accédez au tarif social électricité si vous êtes éligible. Vérifiez les conditions, lancez votre demande et réalisez des économies.'
+   ✅ Ecrit et confirme par la reponse REST.
+
+#7 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/cheques-energie-electricite-obtenir-utiliser/
+   post_id=8582
+   Titre AVANT : "Chèques énergie électricité : comment l'obtenir et démarches"
+   Titre APRES : "Chèque Énergie : Comment l'Obtenir et l'Utiliser"
+   Meta  AVANT : "Découvrez comment obtenir et utiliser votre chèque énergie électricité en 2026. Vérifiez votre éligibilité et économisez jusqu'à 277€ sur votre facture."
+   Meta  APRES : "Découvrez comment bénéficier du chèque énergie, les conditions d'éligibilité et les étapes pour l'utiliser. Guide complet et gratuit."
+   ✅ Ecrit et confirme par la reponse REST.
+
+#8 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/cout-tarif-electricite-facteurs/
+   post_id=11045
+   Titre AVANT : 'Calculateur de coût électricité : simulez votre économie'
+   Titre APRES : "Coût et calcul de l'électricité : tous les facteurs"
+   Meta  AVANT : 'Découvrez comment sont calculés les tarifs électricité en France et les facteurs qui impactent réellement votre facture chaque mois.'
+   Meta  APRES : "Comprendre les facteurs qui influencent votre facture d'électricité. Guide complet et gratuit pour maîtriser vos dépenses énergétiques."
+   ✅ Ecrit et confirme par la reponse REST.
+
+#9 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-montant-conditions-beneficiaires/
+   post_id=13397
+   Titre AVANT : 'Chèque énergie : tableau comparatif des montants par revenu'
+   Titre APRES : 'Plafond Chèque Énergie : Montants et Conditions'
+   Meta  AVANT : "Découvrez le montant exact du chèque énergie, les conditions d'éligibilité et comment vérifier si vous êtes bénéficiaire. Aide jusqu'à 277 €."
+   Meta  APRES : "Découvrez les montants du chèque énergie selon vos revenus. Conditions d'éligibilité, barèmes officiels et comment en bénéficier facilement."
+   ✅ Ecrit et confirme par la reponse REST.
+
+#10 — https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/types-contrats-electricite-conditions/
+   post_id=12393
+   Titre AVANT : 'Types de contrats électricité : fixe, variable, TRV et HC/HP'
+   Titre APRES : 'Types de contrats électricité | Conditions EDF Bleu'
+   Meta  AVANT : 'Découvrez les différents types de contrats électricité disponibles en France : tarif bleu, offres marché et conditions adaptées à vos besoins.'
+   Meta  APRES : 'Découvrez les différents types de contrats électricité et conditions EDF Bleu. Comprendre les offres disponibles pour bien choisir votre contrat.'
+   ✅ Ecrit et confirme par la reponse REST.
+
+#11 — https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/duree-conditions-legales-contrat-electricite/
+   post_id=13028
+   Titre AVANT : "Durée légale d'un contrat électricité : obligations, droits"
+   Titre APRES : "Durée et conditions légales d'un contrat d'électricité"
+   Meta  AVANT : 'Découvrez la durée légale des contrats électricité, les conditions de renouvellement et vos droits de rétractation en tant que consommateur.'
+   Meta  APRES : 'Comprendre les durées de contrat électricité et vos droits légaux. Informations officielles sur les conditions, résiliations et obligations.'
+   ✅ Ecrit et confirme par la reponse REST.
+
+#12 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/comparer-fournisseurs-electricite-tarifs/
+   post_id=6883
+   Titre AVANT : 'Comparer les fournisseurs électricité : tarifs et offres'
+   Titre APRES : 'Comparer fournisseurs électricité : trouvez votre meilleure offre'
+   Meta  AVANT : "Comparez les meilleurs fournisseurs d'électricité en France et économisez jusqu'à 15% sur votre facture. Trouvez l'offre adaptée à vos besoins en 5 minutes."
+   Meta  APRES : "Comparez les fournisseurs d'électricité en France. Gratuit et sans engagement. Accédez aux meilleures offres et tarifs du marché en quelques clics."
+   ✅ Ecrit et confirme par la reponse REST.
+
+#13 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-vs-maprimerenov-lequel-choisir/
+   post_id=13804
+   Titre AVANT : "MaPrimeRénov' pour les travaux d'isolation : montants réels"
+   Titre APRES : 'Chèque Énergie ou MaPrimeRénov : Quel aide choisir'
+   Meta  AVANT : "Comparez chèque énergie et MaPrimeRénov' pour maximiser vos aides : critères d'éligibilité, montants, délais et cumulabilité expliqués."
+   Meta  APRES : 'Comparez Chèque Énergie et MaPrimeRénov pour vos travaux de rénovation. Découvrez quelle aide est faite pour vous, sans engagement.'
+   ✅ Ecrit et confirme par la reponse REST.
+
+#14 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/tarifs-facture-electricite-explication/
+   post_id=12854
+   Titre AVANT : 'Tarifs électricité 2024-2025 : comparatif des offres'
+   Titre APRES : 'Prix du kWh électricité : comprendre votre tarif'
+   Meta  AVANT : 'Comment déchiffrer les tarifs de votre facture électricité en 5 minutes. Comprenez le prix du kWh, les abonnements et optimisez votre budget.'
+   Meta  APRES : 'Découvrez comment se calcule le prix du kWh de votre électricité. Explication simple des tarifs et facteurs qui influencent votre facture.'
+   ✅ Ecrit et confirme par la reponse REST.
+
+#15 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-eligibilite-conditions-1001/
+   post_id=9249
+   Titre AVANT : 'Chèque énergie : qui peut en bénéficier en 2026'
+   Titre APRES : 'Plafond Chèque Énergie : Conditions et Montants'
+   Meta  AVANT : "Découvrez si vous êtes éligible au chèque énergie : revenus, conditions et démarches pour percevoir cette aide jusqu'à 277€ en 2026."
+   Meta  APRES : 'Découvrez les plafonds de revenus et montants du chèque énergie. Vérifiez votre éligibilité sans engagement. Aide officielle pour vos factures énergétiques.'
+   ✅ Ecrit et confirme par la reponse REST.
+
+Termine : 15 ok, 0 erreur(s) sur 15 page(s).
