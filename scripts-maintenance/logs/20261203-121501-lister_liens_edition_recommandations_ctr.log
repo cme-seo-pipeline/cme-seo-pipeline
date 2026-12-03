@@ -1,0 +1,56 @@
+# Execution du 2026-12-03T12:15:01Z
+# Script    : scripts-maintenance/lister_liens_edition_recommandations_ctr.py
+# Arguments : 
+
+====================================================================================================
+LIENS D'EDITION DIRECTS — 15 pages, recommandations CTR du 03/12/2026
+====================================================================================================
+Resolution EN LIVE via l'API REST WordPress publique (par slug) -- pas de snapshot BigQuery a esperer a jour.
+Clique sur le lien wp-admin pour ouvrir l'article en edition, scroll automatique sur la meta-box RankMath (Titre SEO / Meta description).
+
+#1 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/justificatif-de-domicile/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=699&action=edit#rank-math-meta-box
+
+#2 — https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/resilition-contrat-electricite-delais-legaux/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=12691&action=edit#rank-math-meta-box
+
+#3 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/estimation-facture-electricite-simuler-consommation/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=9263&action=edit#rank-math-meta-box
+
+#4 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-eligibilite-2026-qui-peut-recevoir/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=12838&action=edit#rank-math-meta-box
+
+#5 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/tarif-social-electricite-conditions-demande/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=5235&action=edit#rank-math-meta-box
+
+#6 — https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/types-contrats-electricite-conditions/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=12393&action=edit#rank-math-meta-box
+
+#7 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/cheques-energie-electricite-obtenir-utiliser/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=8582&action=edit#rank-math-meta-box
+
+#8 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-montant-conditions-beneficiaires/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=13397&action=edit#rank-math-meta-box
+
+#9 — https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/duree-conditions-legales-contrat-electricite/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=13028&action=edit#rank-math-meta-box
+
+#10 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/tarif-electricite-comprendre-calcul-prix/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=9466&action=edit#rank-math-meta-box
+
+#11 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/cout-tarif-electricite-facteurs/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=11045&action=edit#rank-math-meta-box
+
+#12 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/comparer-fournisseurs-electricite-tarifs/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=6883&action=edit#rank-math-meta-box
+
+#13 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-vs-maprimerenov-lequel-choisir/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=13804&action=edit#rank-math-meta-box
+
+#14 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/tarifs-facture-electricite-explication/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=12854&action=edit#rank-math-meta-box
+
+#15 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-eligibilite-conditions-1001/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=9249&action=edit#rank-math-meta-box
+
+LECTURE SEULE : aucune ecriture WordPress ni BigQuery.
