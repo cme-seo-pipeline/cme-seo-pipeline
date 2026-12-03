@@ -1,0 +1,32 @@
+# Execution du 2026-12-03T14:51:34Z
+# Script    : scripts-maintenance/verifier_balises_ul_non_fermees_run_0312.py
+# Arguments : 
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+20 articles du run du 03/12/2026 a verifier.
+
+  ✅  post_id= 15051  <ul>:13/13  <ol>:0/0  installation-bouteille-gaz-etapes-securite
+  ✅  post_id= 15052  <ul>:3/3  <ol>:1/1  thermostat-chauffage-gaz-reglages-economies
+  ✅  post_id= 15053  <ul>:19/19  <ol>:2/2  releve-compteur-gaz-professionnel
+  ✅  post_id= 15054  <ul>:10/10  <ol>:0/0  renegocier-contrat-gaz-etapes-delais
+  ❌ DESEQUILIBRE  post_id= 15055  <ul>:17/16  <ol>:0/0  fournisseur-gaz-professionnel-comparatif-choix
+  ✅  post_id= 15056  <ul>:20/20  <ol>:0/0  comprendre-facture-gaz-detail-ligne-par-ligne
+  ✅  post_id= 15057  <ul>:11/11  <ol>:0/0  changer-fournisseur-gaz-professionnel
+  ✅  post_id= 15058  <ul>:10/10  <ol>:1/1  comment-utiliser-cheque-energie-fournisseur-1203
+  ✅  post_id= 15059  <ul>:6/6  <ol>:1/1  maprimerenov-delai-obtention
+  ✅  post_id= 15060  <ul>:19/19  <ol>:0/0  batterie-solaire-prix-budget-2026
+  ✅  post_id= 15061  <ul>:2/2  <ol>:1/1  fonctionnement-chauffe-eau-solaire-1203
+  ✅  post_id= 15062  <ul>:14/14  <ol>:0/0  kit-solaire-prix-budget
+  ✅  post_id= 15063  <ul>:13/13  <ol>:0/0  radiateur-electrique-fonctionnement-types
+  ✅  post_id= 15064  <ul>:15/15  <ol>:0/0  offres-electricite-residentiel-comparaison
+  ✅  post_id= 15065  <ul>:6/6  <ol>:1/1  compteur-linky-fonctionnement-avantages
+  ✅  post_id= 15066  <ul>:20/20  <ol>:0/0  linky-professionnel-fonctionnement-avantages
+  ✅  post_id= 15067  <ul>:17/17  <ol>:0/0  resilier-contrat-electricite-droits-delais
+  ✅  post_id= 15068  <ul>:19/19  <ol>:0/0  resilition-contrat-electricite-pro-procedure-delais
+  ✅  post_id= 15069  <ul>:9/9  <ol>:0/0  heures-creuses-tarif-electrique-economies
+  ✅  post_id= 15070  <ul>:11/11  <ol>:1/1  offres-electricite-pro-fonctionnement-tarifs
+
+======================================================================
+⚠️ 1 article(s) sur 20 avec un déséquilibre <ul>/<ol> :
+   post_id=15055  fournisseur-gaz-professionnel-comparatif-choix  <ul>:17/16  <ol>:0/0
