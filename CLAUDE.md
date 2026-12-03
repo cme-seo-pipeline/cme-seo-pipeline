@@ -6818,3 +6818,97 @@ secteur (bénéfice en tête, réassurance quand justifiée), sans aucune
 dérive vers une promesse ou un chiffre inventé, et sans dépassement des
 bornes de longueur déjà imposées par ailleurs dans le même prompt (50-60
 caractères pour le titre, 140-160 pour la meta).
+
+## Durcissement RankMath : reformulation jamais troncature + correction du titre #12 (03/12/2026)
+
+Suite directe du chantier CTR convertisseurs. L'opérateur a confirmé les
+15 titres/meta en prod, puis posé une règle permanente pour tout le
+projet : **respecter les bornes de longueur recommandées par RankMath,
+mais jamais en coupant un mot/une phrase — toujours en reformulant la
+même idée de façon plus concise**. Constat à l'origine de cette règle :
+sur les 15 pages déjà appliquées, 1 seule (post_id=6883,
+`comparer-fournisseurs-electricite-tarifs`) dépassait la limite (titre à
+65 caractères, max recommandé 60) — le prompt de
+`generer_recommandations_ctr_convertisseurs.py` demandait déjà 50-60/
+140-160 caractères, mais sans aucun garde-fou de code pour le faire
+respecter, contrairement au prompt principal de `generer_brief_silo()`
+(`pipeline.py`) qui a déjà cette instruction textuelle depuis l'origine.
+
+**Corrigé en deux temps** :
+1. **Script CTR durci** (`generer_recommandations_ctr_convertisseurs.py`,
+   commit `0e71ffd`) : prompt renforcé ("JAMAIS PLUS DE 60/160",
+   interdiction explicite de couper un mot) + nouvelle fonction
+   `reformuler_si_trop_long()` — si le titre/la meta renvoyés dépassent la
+   limite, jusqu'à 2 appels LLM de reformulation (jamais une troncature
+   mécanique), sinon le dépassement résiduel est signalé explicitement
+   (`⚠️`) plutôt que masqué. Testé en local (mock, 2 cas : reformulation
+   réussie en 1 tentative, dépassement persistant après 2 tentatives
+   correctement signalé).
+2. **Le seul titre déjà en prod au-dessus de la limite corrigé**
+   (`scripts-maintenance/corriger_titre_long_page12_ctr_0312.py`, pont
+   GitHub Actions) : "Comparer fournisseurs électricité : trouvez votre
+   meilleure offre" (65 car.) → "Comparez les fournisseurs d'électricité :
+   meilleure offre" (57 car., même idée, aucun mot coupé) — écrit et
+   confirmé par la réponse REST (log
+   `20261203-125112-corriger_titre_long_page12_ctr_0312.log`).
+
+**Le run quotidien principal n'a besoin d'aucun changement pour cette
+règle** : le prompt de `generer_brief_silo()` impose déjà "ENTRE 50 ET 60
+CARACTERES pile... ne JAMAIS couper un mot" pour `titre_seo` et la même
+discipline pour `meta_description` (140-160) — confirmé par lecture
+directe du prompt le 03/12/2026, aucune régression à corriger ici. La
+règle "reformulation jamais troncature" s'applique donc déjà à tous les
+articles du run quotidien ; seul le script CTR, plus récent et distinct
+du pipeline principal, avait un gap de code (comblé ci-dessus).
+
+## Cron publication-quotidienne.yml déplacé à 6h du matin Paris + filet de sécurité anti-abandon-silencieux (03/12/2026)
+
+Suite directe : le run `schedule` du 03/12/2026 n'a, une fois de plus,
+jamais été créé (confirmé via `gh run list` — aucune trace, pas même
+`queued`, malgré le décalage de minute `:00`→`:07` déjà tenté la veille
+en réponse à l'incident du 02/12). **Troisième occurrence confirmée du
+même symptôme** (01/12 `audit-mensuel.yml`, 02/12 et 03/12
+`publication-quotidienne.yml`) — la mitigation par simple décalage de
+minute ne suffit pas à elle seule.
+
+**Rattrapage immédiat** : run manuel déclenché le jour même
+(`workflow_dispatch`, `force=false` car aujourd'hui est un jour de
+publication normal).
+
+**Deux changements appliqués, sur demande opérateur** :
+1. **Cron déplacé à 6h du matin heure de Paris** (`.github/workflows/
+   publication-quotidienne.yml`, commit `191958b`) : `'7 3 * * 1-5'` →
+   `'13 5 * * 1-5'` (5h13 UTC = 6h13 Paris en hiver, UTC+1 — ce cron fixé
+   en UTC glissera à 7h13 Paris au passage à l'heure d'été fin mars,
+   limite déjà acceptée ailleurs dans ce projet pour un cron à heure
+   locale approximative, GitHub Actions n'offrant pas de cron à fuseau
+   horaire natif). **Ce déplacement d'heure n'a, à lui seul, aucune
+   vocation à résoudre le problème** (le fond du problème est la
+   fiabilité du scheduler GitHub sur CE créneau precis, pas l'heure en
+   elle-même) — confirmé et assumé : le vrai filet de sécurité est le
+   point 2 ci-dessous.
+2. **Scheduled task "Audit quotidien écosystème CME" étendu** (même
+   cadence, lundi-vendredi 13h47 Paris, inchangée) : vérifie désormais
+   explicitement chaque jour qu'un run `schedule` a bien été créé pour
+   `publication-quotidienne.yml` ET `sync-indicateurs.yml` (les deux
+   pipelines quotidiens) depuis la dernière échéance attendue — si aucune
+   trace (même symptôme que ci-dessus), il **déclenche lui-même un
+   rattrapage `workflow_dispatch`** (seule exception autorisée à sa règle
+   de lecture seule, volontairement limitée à ces deux workflows précis —
+   jamais aux autres workflows récurrents du sweep léger, dont l'absence
+   un jour donné est normale la plupart du temps) et rapporte le
+   résultat. Documenté en détail dans le prompt du scheduled task
+   lui-même (`trig_01FSas66zktZJgokdyPgwJhi`).
+
+**Pas de risque SEO/crawl lié au choix de l'heure** (confirmé à
+l'opérateur) : Google crawle en continu, l'heure de publication d'un
+contenu evergreen n'a aucun effet sur le classement ni la vitesse
+d'indexation — le seul enjeu ici est la fiabilité du déclenchement
+GitHub Actions, pas Google.
+
+**Pas encore validé en conditions réelles** — à confirmer : (a) que le
+run de rattrapage du 03/12 publie normalement (en cours au moment de ce
+commit), (b) au prochain jour ouvré (04/12/2026) que le nouveau cron
+`'13 5 * * 1-5'` crée bien un run `schedule`, et (c) dans les jours qui
+suivent que le scheduled task déclenche bien un rattrapage automatique
+si ce symptôme se reproduit malgré le changement d'heure.
