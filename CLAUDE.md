@@ -6761,13 +6761,15 @@ notre pipeline et à tous les articles du run quotidien"*.
 
 **1. Liens d'édition directs** — nouveau script
 `scripts-maintenance/lister_liens_edition_recommandations_ctr.py`
-(lecture seule) : résout le `post_id` des 15 URLs via
-`02_cleaned.wp_url_mapping` (même jointure que
-`recuperer_titre_meta_actuels()` dans
-`generer_recommandations_ctr_convertisseurs.py`, réutilisée plutôt que
-redupliquée) et construit, pour chacune, un lien direct
-`{WP_URL}/wp-admin/post.php?post={id}&action=edit#rank-math-meta-box` —
-ouvre l'article en édition avec un scroll automatique sur la meta-box
+(lecture seule). 1er essai : résolution du `post_id` via
+`02_cleaned.wp_url_mapping` — **insuffisant en pratique, seulement 3/15
+résolues** (table `wp_url_mapping` rafraîchie par
+`rafraichir_wp_url_mapping()`, snapshot qui peut dater). **Corrigé** :
+résolution en LIVE via l'API REST WordPress publique (`?slug=...`,
+lecture seule, aucune authentification nécessaire pour un article déjà
+publié) — **15/15 résolues** au run réel. Construit, pour chaque URL, un
+lien direct `{WP_URL}/wp-admin/post.php?post={id}&action=edit#rank-math-meta-box`
+— ouvre l'article en édition avec un scroll automatique sur la meta-box
 RankMath (Titre SEO / Meta description), plutôt qu'un simple lien
 front-end. Aucune écriture WordPress/BigQuery.
 
