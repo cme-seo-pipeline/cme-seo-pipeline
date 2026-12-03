@@ -1,0 +1,8 @@
+# Execution du 2026-12-03T21:07:50Z
+# Script    : scripts-maintenance/fix_categorie_doublon_marche_gros_gaz_0312.py
+# Arguments : 
+
+Post 15200 : categories actuelles = [81] | link = https://www.comprendre-mon-energie.fr/gaz/marche-de-gros-gaz/marche-gros-gaz-naturel-prix-entreprise/
+
+[DRY-RUN] Deplacerait le post 15200 vers la categorie 75, puis supprimerait la categorie doublon 81 (si count=0 apres coup).
+Relancer avec --apply pour executer reellement.
