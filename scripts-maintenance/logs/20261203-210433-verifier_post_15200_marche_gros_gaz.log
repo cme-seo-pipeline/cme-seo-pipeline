@@ -1,0 +1,9 @@
+# Execution du 2026-12-03T21:04:33Z
+# Script    : scripts-maintenance/verifier_post_15200_marche_gros_gaz.py
+# Arguments : 
+
+--- Post 15200 (context=edit, categories reelles assignees) ---
+status=publish | categories=[81] | link=https://www.comprendre-mon-energie.fr/gaz/marche-de-gros-gaz/marche-gros-gaz-naturel-prix-entreprise/
+
+--- Categorie id=75 (re-verification du count) ---
+name=Marché de Gros Gaz | slug=marche-gros-gaz | count=0
