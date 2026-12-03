@@ -449,8 +449,75 @@
  *       Formulaire Article" -- necessite un redeploiement operateur sur
  *       script.google.com.
  *    4. Ce fichier (cPanel) -- EN DERNIER, une fois (1)-(3) confirmes.
- *  - PREPARATION UNIQUEMENT a ce stade : build + validation locale (php -l,
- *    node --check sur le bloc JS extrait), aucun deploiement effectue.
+ *
+ * SUITE DU 03/12/2026 (meme jour) -- retour au design visuel en 2 tons,
+ * demande operateur separee et distincte de la reduction de champs
+ * ci-dessus (meme fichier, meme lot de deploiement cPanel -- "une bonne
+ * fois pour toute"). Portee clarifiee par AskUserQuestion : la reference
+ * exacte demandee par l'operateur n'etait AUCUN des designs historiques
+ * de ce docblock (ni le 4-silos-couleurs d'avant le 22/10, ni le navy
+ * 2-tons du 22/10-01/12), mais le popup du bouton telephone du header
+ * (creerPopupAppel(), cme-tracking-conversion.php, construit le 01/11/2026,
+ * JAMAIS touche par le reskin du 01/12/2026 ci-dessus) -- carte blanche
+ * contenant un bandeau d'en-tete au degrade navy (titre + reassurance
+ * uniquement) suivi d'un corps bleu clair (#eff6ff) a texte sombre.
+ * Perimetre confirme par l'operateur sur un apercu HTML/Playwright
+ * (3 cartes : ecran 1 inchange, ecran 2 grand public, ecran 2 Pro) avant
+ * toute modification de ce fichier, avec deux hypotheses explicitement
+ * annoncees et validees : (1) perimetre limite au mini-formulaire
+ * uniquement (pas les schemas SVG/carte-titre de pipeline.py, hors de ce
+ * fichier) ; (2) la rangee de badges ("Gratuit"/silo/"Entreprise") et
+ * l'animation de pulsation du point de progression (toutes deux ajoutees
+ * le 01/12/2026, absentes du popup de reference) sont retirees.
+ *  - Carte `d` : le degrade navy plein (background sur toute la carte)
+ *    est retire de `d.style.cssText` (qui ne garde que la geometrie) --
+ *    il vit desormais uniquement dans le bloc d'en-tete de `d.innerHTML`
+ *    (titre + reassurance, sans badges).
+ *  - `corpsWrap` : fond repasse de transparent (01/12/2026) a `#eff6ff`
+ *    (bleu clair), comme avant le reskin.
+ *  - Tous les champs (texte/tel/creneau/choix -- ce dernier mort, voir
+ *    plus haut), labels, select, RGPD, erreurs et l'ecran "Merci"
+ *    repassent en texte sombre sur fond clair (`#374151`/`#111827` pour
+ *    le texte, `#fff` + bordure `#e5e7eb` pour les champs, `#6b7280` pour
+ *    le RGPD, `#dc2626` pour les erreurs) -- memes valeurs que le popup
+ *    de reference.
+ *  - Points de progression : couleur inactive `#dbeafe` (visible sur fond
+ *    clair, remplace le `rgba(255,255,255,.18)` quasi invisible pensé
+ *    pour fond navy) ; classe `cme-mf-point-actif` (pulsation) plus
+ *    appliquee nulle part -- sa regle CSS reste definie dans
+ *    injecterStyles() (code mort inoffensif, meme convention que
+ *    `inserer_ctas_repartis()`/`ANGLE_TRANSACTIONNEL_GENERIQUE` ailleurs
+ *    dans ce projet) au cas ou l'animation reviendrait un jour.
+ *  - Rangee de badges retiree entierement (badgeGratuitHtml/badgeProHtml/
+ *    badgeSiloHtml/rangeeBadgesHtml + l'assignation `var coul = ...`) --
+ *    `COULEUR_PAR_PREFIXE` (la table elle-meme) n'est PLUS REFERENCEE nulle
+ *    part dans ce fichier depuis ce commit, mais volontairement LAISSEE EN
+ *    PLACE (jamais supprimee) : meme logique de reversibilite que les
+ *    autres mecanismes "garde mais plus appele" de ce projet -- a reutiliser
+ *    telle quelle si les badges par silo reviennent un jour. `estSousSiloPro`
+ *    et toutes ses utilisations FONCTIONNELLES (contenu des champs,
+ *    validation, message "Merci") restent intactes -- seul son usage
+ *    decoratif (le badge "Entreprise") disparait.
+ *  - ETAPES_APPEL (variante 'appel') : ses CHAMPS restent inchanges (2
+ *    champs/1 ecran, jamais concernes par aucun des deux chantiers du
+ *    03/12/2026) -- mais son CHROME VISUEL (carte `d`/`corpsWrap`/RGPD/
+ *    erreurs, tous partages avec la variante 'contact' dans le code) suit
+ *    automatiquement le meme retour au design en 2 tons, puisque ces
+ *    elements sont communs aux deux variantes.
+ *  - Apercu valide par l'operateur avant toute edition de ce fichier
+ *    ("Oui cela convient parfaitement").
+ *
+ * STATUT (03/12/2026, fin de journee) : les deux chantiers ci-dessus
+ * (reduction a 4 champs/2 ecrans + retour au design en 2 tons) sont tous
+ * les deux prets cote code dans ce meme fichier -- build + validation
+ * locale faites (php -l, node --check sur le bloc JS extrait), **aucun
+ * deploiement cPanel effectue a ce stade**. Un seul lot de deploiement
+ * cPanel (cloudshell download, .bak horodate, upload, purge des 2 caches
+ * LiteSpeed, verifier avec ?t=$RANDOM) couvrira les deux changements a la
+ * fois, comme demande par l'operateur. Cote donnees, seule la reduction
+ * de champs a une cascade (voir plus haut, etapes 1-3, BigQuery deja
+ * confirmee) -- le retour au design visuel n'introduit aucun nouveau
+ * champ et n'a besoin d'aucune action Cloud Run/Apps Script.
  */
 if (!defined('ABSPATH')) {
     exit;
@@ -551,6 +618,11 @@ add_action('wp_footer', function () {
   // sur fond navy (lisibilite). Renovation Energetique recoit ici sa PROPRE
   // identite (turquoise) -- elle partageait jusqu'ici le texte generique
   // d'Aide Energetique (objet AIDES) sans aucune distinction visuelle.
+  //
+  // PLUS UTILISEE depuis le 03/12/2026 (retrait de la rangee de badges, voir
+  // docblock) -- gardee en place, jamais supprimee, meme convention de
+  // reversibilite que les autres mecanismes "garde mais plus appele" de ce
+  // projet (inserer_ctas_repartis(), ANGLE_TRANSACTIONNEL_GENERIQUE).
   var COULEUR_PAR_PREFIXE = {
     'gaz': {
       accent: '#F97316', accentClair: '#fdba74', nom: 'Gaz',
@@ -771,15 +843,15 @@ add_action('wp_footer', function () {
     var style = document.createElement('style');
     style.id = 'cme-mf-styles';
     style.textContent =
-      // Carte entierement navy depuis le 01/12/2026 (voir docblock) -- le
-      // focus doit desormais ressortir sur fond sombre, d'ou un halo ambre
-      // (meme couleur que le bouton d'action) plutot que le halo navy
-      // d'origine, invisible sur un fond de la meme famille de couleur.
+      // Halo de focus ambre (meme couleur que le bouton d'action) --
+      // inchange par le retour au design en 2 tons du 03/12/2026, fonctionne
+      // aussi bien sur un champ a fond blanc que sur l'ancien fond translucide
+      // sombre (01/12-03/12/2026).
       '.cme-mf-input:focus{border-color:' + FORMULAIRE_ACCENT + '!important;box-shadow:0 0 0 3px rgba(245,158,11,.25)!important;}' +
-      // Placeholder clair (01/12/2026) : indispensable depuis le passage des
-      // champs a un fond translucide sombre -- un placeholder par defaut du
-      // navigateur (gris moyen) serait quasi illisible sur ce fond.
-      '.cme-mf-input::placeholder{color:rgba(255,255,255,.35);}' +
+      // Placeholder repasse en gris standard (03/12/2026, voir docblock) --
+      // les champs sont de nouveau a fond blanc (#fff), le blanc translucide
+      // choisi le 01/12/2026 pour un fond sombre y serait quasi invisible.
+      '.cme-mf-input::placeholder{color:#9ca3af;}' +
       '.cme-mf-suiv:hover{background:#d97706!important;}' +
       '.cme-mf-rgpd-case{accent-color:' + FORMULAIRE_ACCENT + ';width:16px;height:16px;}' +
       // Boutons de choix (24/11/2026, variante 'contact' -- appartement/
@@ -789,6 +861,10 @@ add_action('wp_footer', function () {
       // Pulsation CSS pure du segment de progression actif (01/12/2026,
       // demande operateur : rendu "comme un jeu") -- @keyframes uniquement,
       // aucun JS/minuteur/librairie, donc aucun poids supplementaire.
+      // PLUS APPLIQUEE depuis le 03/12/2026 (retour au design en 2 tons, voir
+      // docblock -- la classe cme-mf-point-actif n'est plus jamais posee sur
+      // un element) : regle gardee, inoffensive, au cas ou l'animation
+      // reviendrait.
       '@keyframes cmeMfPulse{0%{box-shadow:0 0 0 0 rgba(245,158,11,.5);}70%{box-shadow:0 0 0 6px rgba(245,158,11,0);}100%{box-shadow:0 0 0 0 rgba(245,158,11,0);}}' +
       '.cme-mf-point-actif{animation:cmeMfPulse 1.8s ease-out infinite;}';
     document.head.appendChild(style);
@@ -941,10 +1017,11 @@ add_action('wp_footer', function () {
       // cascade gere dans creer() : promesse article -> texte sous-silo ->
       // texte silo generique, jamais vide.
       var texteArticle = (window.CME_CTA_PROMESSE || '').trim();
-      // Identite couleur/icone du silo (01/12/2026) + detection d'un
-      // sous-silo "Pro" (badge supplementaire, meme couleur que le grand
-      // public -- voir docblock).
-      var coul = COULEUR_PAR_PREFIXE[prefixe];
+      // Detection d'un sous-silo "Pro" (badge decoratif retire le
+      // 03/12/2026, voir docblock -- la detection elle-meme reste utile
+      // pour le contenu des champs, la validation et le message "Merci").
+      // COULEUR_PAR_PREFIXE (table de couleurs/icones par silo) n'est plus
+      // utilisee depuis ce commit -- gardee en place, voir docblock.
       var estSousSiloPro = PRO_SOUS_SILOS.indexOf(prefixe + '/' + segments[1]) !== -1;
       zone.setAttribute('data-cta60', '1');
       injecterStyles();
@@ -967,21 +1044,25 @@ add_action('wp_footer', function () {
         var d = document.createElement('div');
         d.className = 'cme-cta60';
         d.setAttribute('data-pos', String(n));
-        d.style.cssText = 'background:linear-gradient(135deg,' + FORMULAIRE_FOND1 + ',' + FORMULAIRE_FOND2 + ');border-radius:16px;margin:26px 0;overflow:hidden;clear:both;max-width:100%;box-sizing:border-box;';
+        // Fond retire d'ici le 03/12/2026 (retour a l'ancien design en 2
+        // tons, voir docblock) : le navy vit desormais seulement dans le
+        // bandeau d'en-tete ci-dessous (d.innerHTML) ; le corps (corpsWrap)
+        // repasse en bleu clair #eff6ff, comme avant le reskin du 01/12/2026.
+        d.style.cssText = 'border-radius:16px;margin:26px 0;overflow:hidden;clear:both;max-width:100%;box-sizing:border-box;';
 
         var rgpdHtml =
-          '<label class="cme-mf-rgpd" style="display:flex;align-items:flex-start;gap:8px;margin:2px 0 14px;font-size:12px;color:rgba(255,255,255,.65);line-height:1.5;cursor:pointer;">' +
+          '<label class="cme-mf-rgpd" style="display:flex;align-items:flex-start;gap:8px;margin:2px 0 14px;font-size:12px;color:#6b7280;line-height:1.5;cursor:pointer;">' +
             '<input type="checkbox" class="cme-mf-rgpd-case" style="margin-top:2px;flex-shrink:0;">' +
-            '<span>J’accepte d’être recontacté(e) par un conseiller et le traitement de mes données, conformément à notre <a href="' + URL_CADRE_LEGAL + '" target="_blank" rel="noopener" style="color:#93c5fd;text-decoration:underline;">politique de confidentialité</a>.</span>' +
+            '<span>J’accepte d’être recontacté(e) par un conseiller et le traitement de mes données, conformément à notre <a href="' + URL_CADRE_LEGAL + '" target="_blank" rel="noopener" style="color:' + FORMULAIRE_FOND2 + ';text-decoration:underline;">politique de confidentialité</a>.</span>' +
           '</label>';
 
         function champHtml(e) {
           if (e.type === 'choix') {
             var boutonsHtml = e.options.map(function (opt) {
-              return '<button type="button" class="cme-mf-choix-btn" data-champ="' + e.champ + '" data-valeur="' + opt.valeur + '" style="flex:1;padding:12px 10px;border:1.5px solid rgba(255,255,255,.22);border-radius:10px;background:rgba(255,255,255,.06);font-size:14px;font-weight:600;color:#fff;cursor:pointer;transition:border-color .15s,background .15s,color .15s;">' + opt.texte + '</button>';
+              return '<button type="button" class="cme-mf-choix-btn" data-champ="' + e.champ + '" data-valeur="' + opt.valeur + '" style="flex:1;padding:12px 10px;border:1.5px solid #e5e7eb;border-radius:10px;background:#fff;font-size:14px;font-weight:600;color:#374151;cursor:pointer;transition:border-color .15s,background .15s,color .15s;">' + opt.texte + '</button>';
             }).join('');
             return '<div class="cme-mf-champ" style="margin-bottom:12px;">' +
-              '<label style="display:block;font-weight:600;font-size:12px;color:rgba(255,255,255,.85);margin-bottom:6px;"><span style="font-size:16px;margin-right:6px;">' + e.icone + '</span>' + e.label + '</label>' +
+              '<label style="display:block;font-weight:600;font-size:12px;color:#374151;margin-bottom:6px;"><span style="font-size:16px;margin-right:6px;">' + e.icone + '</span>' + e.label + '</label>' +
               '<div class="cme-mf-choix-groupe" style="display:flex;gap:10px;">' + boutonsHtml + '</div>' +
             '</div>';
           }
@@ -996,9 +1077,9 @@ add_action('wp_footer', function () {
             var optsHeure = '<option value="">Heure…</option>' + e.heuresOptions.map(function (h) {
               return '<option value="' + h + '">' + h + '</option>';
             }).join('');
-            var styleSelect = 'flex:1;box-sizing:border-box;padding:12px 13px;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:rgba(255,255,255,.06);color:#fff;font-size:15px;outline:none;transition:border-color .15s,box-shadow .15s;';
+            var styleSelect = 'flex:1;box-sizing:border-box;padding:12px 13px;border:1.5px solid #e5e7eb;border-radius:10px;background:#fff;color:#111827;font-size:15px;outline:none;transition:border-color .15s,box-shadow .15s;';
             return '<div class="cme-mf-champ" style="margin-bottom:12px;">' +
-              '<label style="display:block;font-weight:600;font-size:12px;color:rgba(255,255,255,.85);margin-bottom:6px;"><span style="font-size:16px;margin-right:6px;">' + e.icone + '</span>' + e.label + '</label>' +
+              '<label style="display:block;font-weight:600;font-size:12px;color:#374151;margin-bottom:6px;"><span style="font-size:16px;margin-right:6px;">' + e.icone + '</span>' + e.label + '</label>' +
               '<div style="display:flex;gap:10px;">' +
                 '<select class="cme-mf-input cme-mf-creneau" data-champ="' + e.champ + '" data-sub="jour" style="' + styleSelect + '">' + optsJour + '</select>' +
                 '<select class="cme-mf-input cme-mf-creneau" data-champ="' + e.champ + '" data-sub="heure" style="' + styleSelect + '">' + optsHeure + '</select>' +
@@ -1006,18 +1087,17 @@ add_action('wp_footer', function () {
             '</div>';
           }
           return '<div class="cme-mf-champ" style="margin-bottom:12px;">' +
-            '<label style="display:block;font-weight:600;font-size:12px;color:rgba(255,255,255,.85);margin-bottom:6px;"><span style="font-size:16px;margin-right:6px;">' + e.icone + '</span>' + e.label + '</label>' +
-            '<input type="' + e.type + '" class="cme-mf-input" data-champ="' + e.champ + '" placeholder="' + e.placeholder + '"' + (e.inputmode ? ' inputmode="' + e.inputmode + '"' : '') + ' style="width:100%;box-sizing:border-box;padding:12px 13px;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:rgba(255,255,255,.06);color:#fff;font-size:16px;outline:none;transition:border-color .15s,box-shadow .15s;">' +
+            '<label style="display:block;font-weight:600;font-size:12px;color:#374151;margin-bottom:6px;"><span style="font-size:16px;margin-right:6px;">' + e.icone + '</span>' + e.label + '</label>' +
+            '<input type="' + e.type + '" class="cme-mf-input" data-champ="' + e.champ + '" placeholder="' + e.placeholder + '"' + (e.inputmode ? ' inputmode="' + e.inputmode + '"' : '') + ' style="width:100%;box-sizing:border-box;padding:12px 13px;border:1.5px solid #e5e7eb;border-radius:10px;background:#fff;color:#111827;font-size:16px;outline:none;transition:border-color .15s,box-shadow .15s;">' +
           '</div>';
         }
 
         var corpsWrap = document.createElement('div');
         corpsWrap.className = 'cme-mf-corps';
-        // Fond transparent depuis le 01/12/2026 (voir docblock) : laisse le
-        // degrade navy de la carte `d` courir sur toute sa hauteur, au lieu
-        // du bloc bleu clair (#eff6ff) d'origine qui ne couvrait que le corps
-        // du formulaire sous un bandeau navy separe.
-        corpsWrap.style.cssText = 'background:transparent;padding:4px 20px 20px;';
+        // Retour au bloc bleu clair d'origine (03/12/2026, voir docblock) --
+        // le degrade navy plein (01/12/2026 au 03/12/2026) est abandonne,
+        // vit desormais uniquement dans le bandeau d'en-tete (d.innerHTML).
+        corpsWrap.style.cssText = 'background:#eff6ff;padding:16px 20px 20px;';
 
         if (estAppel) {
           // ── VARIANTE 'appel' : INCHANGEE depuis le 04/11/2026 (2 champs, 1 seul ecran) ──
@@ -1025,7 +1105,7 @@ add_action('wp_footer', function () {
           corpsWrap.innerHTML =
             '<div class="cme-mf-formulaire">' +
               champsHtmlAppel + rgpdHtml +
-              '<div class="cme-mf-erreur" style="color:#fca5a5;font-size:13px;margin-bottom:10px;display:none;"></div>' +
+              '<div class="cme-mf-erreur" style="color:#dc2626;font-size:13px;margin-bottom:10px;display:none;"></div>' +
               '<button type="button" class="cme-mf-suiv" style="width:100%;background:' + FORMULAIRE_ACCENT + ';color:#1f2937;font-weight:700;font-size:16px;padding:13px 24px;border:none;border-radius:9px;cursor:pointer;">📞 Appeler maintenant</button>' +
             '</div>';
 
@@ -1071,20 +1151,21 @@ add_action('wp_footer', function () {
             if (evt.key === 'Enter') { evt.preventDefault(); envoyerAppel(); }
           });
         } else {
-          // ── VARIANTE 'contact' (24/11/2026) : 3 ecrans de 2 champs ("2 -> 2 -> 2") ──
-          // Segments inactifs eclaircis (01/12/2026) -- etaient en navy a 15%
-          // d'opacite, quasi invisibles depuis que toute la carte est passee
-          // au fond navy (avant, le bandeau d'entete seul etait navy, le
-          // corps etait bleu clair). Le segment ACTIF recoit en plus la
-          // classe de pulsation CSS (cme-mf-point-actif, voir injecterStyles) --
-          // rendu "comme un jeu" demande par l'operateur.
+          // ── VARIANTE 'contact' (24/11/2026, reduite a 4 champs/2 ecrans
+          // le 03/12/2026) : "2 -> 2" ──
+          // Retour au design en 2 tons (03/12/2026, voir docblock) :
+          // segments inactifs en gris-bleu clair (#dbeafe, visibles sur le
+          // corps bleu clair), plus de classe de pulsation (cme-mf-point-actif
+          // n'est plus appliquee ici -- CSS gardee dans injecterStyles mais
+          // inutilisee, meme convention que le code garde-mais-plus-appele
+          // documentee ailleurs dans ce fichier).
           // Pro vs grand public (01/12/2026, voir docblock) : seul le
           // CONTENU des champs change, toute la mecanique d'ecrans/
           // validation/navigation ci-dessous reste partagee a 100%.
           var pagesDefContact = estSousSiloPro ? PAGES_CONTACT_PRO : PAGES_CONTACT;
           var pointsHtml = '<div class="cme-mf-progression" style="display:flex;gap:6px;margin-bottom:14px;">' +
             pagesDefContact.map(function (_, idx) {
-              return '<span class="cme-mf-point' + (idx === 0 ? ' cme-mf-point-actif' : '') + '" data-idx="' + idx + '" style="height:5px;flex:1;border-radius:3px;background:' + (idx === 0 ? FORMULAIRE_ACCENT : 'rgba(255,255,255,.18)') + ';transition:background .2s;"></span>';
+              return '<span class="cme-mf-point" data-idx="' + idx + '" style="height:5px;flex:1;border-radius:3px;background:' + (idx === 0 ? FORMULAIRE_ACCENT : '#dbeafe') + ';transition:background .2s;"></span>';
             }).join('') +
           '</div>';
           corpsWrap.innerHTML = pointsHtml + pagesDefContact.map(function (page, idx) {
@@ -1094,7 +1175,7 @@ add_action('wp_footer', function () {
             var texteBtn = estDerniere ? 'Envoyer →' : 'Suivant →';
             return '<div class="cme-mf-page" style="display:' + (idx === 0 ? '' : 'none') + ';">' +
               champsHtml + piedHtml +
-              '<div class="cme-mf-erreur" style="color:#fca5a5;font-size:13px;margin-bottom:10px;display:none;"></div>' +
+              '<div class="cme-mf-erreur" style="color:#dc2626;font-size:13px;margin-bottom:10px;display:none;"></div>' +
               '<button type="button" class="cme-mf-suiv" style="width:100%;background:' + FORMULAIRE_ACCENT + ';color:#1f2937;font-weight:700;font-size:16px;padding:13px 24px;border:none;border-radius:9px;cursor:pointer;">' + texteBtn + '</button>' +
             '</div>';
           }).join('');
@@ -1106,10 +1187,7 @@ add_action('wp_footer', function () {
           function majProgression() {
             var points = corpsWrap.querySelectorAll('.cme-mf-point');
             for (var k = 0; k < points.length; k++) {
-              points[k].style.background = k <= pageActuelle ? FORMULAIRE_ACCENT : 'rgba(255,255,255,.18)';
-              // Seul le segment de l'etape EN COURS pulse (pas les precedents,
-              // deja valides -- pas les suivants, pas encore atteints).
-              points[k].classList.toggle('cme-mf-point-actif', k === pageActuelle);
+              points[k].style.background = k <= pageActuelle ? FORMULAIRE_ACCENT : '#dbeafe';
             }
           }
           majProgression();
@@ -1118,9 +1196,9 @@ add_action('wp_footer', function () {
             var boutons = groupeEl.querySelectorAll('.cme-mf-choix-btn');
             for (var k = 0; k < boutons.length; k++) {
               var actif = boutons[k].getAttribute('data-valeur') === valeur;
-              boutons[k].style.borderColor = actif ? FORMULAIRE_ACCENT : 'rgba(255,255,255,.22)';
-              boutons[k].style.background = actif ? 'rgba(245,158,11,.18)' : 'rgba(255,255,255,.06)';
-              boutons[k].style.color = actif ? '#fde68a' : '#fff';
+              boutons[k].style.borderColor = actif ? FORMULAIRE_ACCENT : '#e5e7eb';
+              boutons[k].style.background = actif ? 'rgba(245,158,11,.15)' : '#fff';
+              boutons[k].style.color = actif ? '#92400e' : '#374151';
             }
           }
           corpsWrap.addEventListener('click', function (evt) {
@@ -1179,7 +1257,7 @@ add_action('wp_footer', function () {
             corpsWrap.innerHTML =
               '<div style="text-align:center;padding:6px 0;">' +
                 '<div style="font-size:28px;">✅</div>' +
-                '<div style="font-weight:700;font-size:15px;color:#fff;margin-top:8px;">' + messageMerci + '</div>' +
+                '<div style="font-weight:700;font-size:15px;color:#111827;margin-top:8px;">' + messageMerci + '</div>' +
               '</div>';
           }
           function validerPageActuelle() {
@@ -1243,33 +1321,13 @@ add_action('wp_footer', function () {
           });
         }
 
-        // Rangee de badges (01/12/2026, voir docblock) : "Gratuit" (universel,
-        // inchange) + badge couleur/icone du silo + "Entreprise" optionnel
-        // pour les sous-silos Pro -- purement decoratif, aucun impact sur la
-        // logique de soumission/validation ci-dessus.
-        var badgeGratuitHtml =
-          '<div style="display:inline-flex;align-items:center;gap:6px;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.35);border-radius:999px;padding:4px 10px;">' +
-            '<span style="width:7px;height:7px;border-radius:50%;background:#22c55e;display:inline-block;"></span>' +
-            '<span style="font-size:11px;font-weight:600;color:#86efac;">Gratuit</span>' +
-          '</div>';
-        var badgeProHtml = estSousSiloPro
-          ? '<div style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:4px 10px;">' +
-              '<span style="font-size:11px;font-weight:600;color:#e5e7eb;">Entreprise</span>' +
-            '</div>'
-          : '';
-        var badgeSiloHtml = coul
-          ? '<div style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:4px 10px;color:' + coul.accentClair + ';">' +
-              coul.icone +
-              '<span style="font-size:11px;font-weight:700;">' + coul.nom + '</span>' +
-            '</div>'
-          : '';
-        var rangeeBadgesHtml = (badgeGratuitHtml || badgeProHtml || badgeSiloHtml)
-          ? '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' + badgeGratuitHtml + badgeProHtml + badgeSiloHtml + '</div>'
-          : '';
-
+        // Rangee de badges ("Gratuit"/silo/"Entreprise", 01/12/2026) retiree
+        // le 03/12/2026 -- retour a l'ancien design (celui du popup du
+        // bouton telephone du header, cme-tracking-conversion.php, jamais
+        // reskinne) : en-tete simple au degrade navy, titre + reassurance,
+        // sans badges.
         d.innerHTML =
-          '<div style="padding:20px 20px 8px;">' +
-            rangeeBadgesHtml +
+          '<div style="background:linear-gradient(135deg,' + FORMULAIRE_FOND1 + ',' + FORMULAIRE_FOND2 + ');padding:18px 20px 16px;">' +
             '<div style="color:#fff;font-weight:800;font-size:17px;line-height:1.3;margin-bottom:6px;">' + texteIntro + '</div>' +
             '<div style="color:rgba(255,255,255,.7);font-size:12px;">' + texteReassurance + '</div>' +
           '</div>';
