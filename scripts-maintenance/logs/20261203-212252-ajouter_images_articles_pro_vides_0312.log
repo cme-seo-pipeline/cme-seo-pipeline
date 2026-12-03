@@ -1,0 +1,85 @@
+# Execution du 2026-12-03T21:22:52Z
+# Script    : scripts-maintenance/ajouter_images_articles_pro_vides_0312.py
+# Arguments : --apply
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+======================================================================
+Mode : PUBLICATION RÉELLE (--apply)
+======================================================================
+
+4/4 article(s) trouvés :
+  - post_id=15200 | Marché de Gros Gaz | Marché de gros du gaz naturel : prix entreprise
+      https://www.comprendre-mon-energie.fr/gaz/marche-de-gros-gaz/marche-gros-gaz-naturel-prix-entreprise/
+  - post_id=15201 | Multi-sites Électricité | Gérer électricité plusieurs sites entreprise : contrats et compteurs
+      https://www.comprendre-mon-energie.fr/electricite/multi-sites-electricite/gerer-electricite-plusieurs-sites-entreprise-contrats-compteurs/
+  - post_id=15202 | Facture Gaz Pro | Facture gaz professionnelle : comprendre et réduire vos coûts
+      https://www.comprendre-mon-energie.fr/gaz/facture-gaz-pro/facture-gaz-professionnelle-comprendre-reduire/
+  - post_id=15203 | Facture Électricité Pro | Facture électricité professionnelle entreprise : comprendre et réduire
+      https://www.comprendre-mon-energie.fr/electricite/facture-electricite-pro/facture-electricite-professionnelle-entreprise-comprendre-reduire/
+
+--- Étape 1/2 : schémas SVG internes ---
+🎨 GÉNÉRATION SCHÉMAS SVG...
+
+📂 1. Gaz — Marché de gros du gaz naturel : prix entreprise
+  🔍 H2 1 : Qu’est-ce que le marché de gros du gaz n... → flowchart
+  ✅ https://www.comprendre-mon-energie.fr/wp-content/uploads/2026/12/1__Gaz_1_flowchart-10.png
+  🔍 H2 2 : Cotations et indexation : comment le pri... → technique
+  ✅ https://www.comprendre-mon-energie.fr/wp-content/uploads/2026/12/1__Gaz_2_technique-10.png
+  🔍 H2 3 : Contrat non régulé vs tarif réglementé :... → comparatif
+  ✅ https://www.comprendre-mon-energie.fr/wp-content/uploads/2026/12/1__Gaz_3_comparatif-7.png
+  ✅ 3 schémas injectés
+
+📂 5. Électricité — Gérer électricité plusieurs sites entreprise : con
+  🔍 H2 1 : Pourquoi centraliser la gestion de l’éle... → technique
+  ✅ https://www.comprendre-mon-energie.fr/wp-content/uploads/2026/12/5___lectricit__1_technique-3.png
+  🔍 H2 2 : Les défis de la gestion multi-sites : co... → comparatif
+  ✅ https://www.comprendre-mon-energie.fr/wp-content/uploads/2026/12/5___lectricit__2_comparatif-2.png
+  🔍 H2 3 : Consolidation et centralisation : commen... → chiffres
+    ⚠️ Extraction SVG échouée : Extra data: line 15 column 1 (char 176)
+  🔍 H2 4 : Outils et solutions pour suivre consomma... → chiffres
+  ✅ https://www.comprendre-mon-energie.fr/wp-content/uploads/2026/12/5___lectricit__4_chiffres-1.png
+  ✅ 3 schémas injectés
+
+📂 1. Gaz — Facture gaz professionnelle : comprendre et réduir
+  🔍 H2 1 : Qu’est-ce qu’une facture gaz professionn... → comparatif
+  ✅ https://www.comprendre-mon-energie.fr/wp-content/uploads/2026/12/1__Gaz_1_comparatif-3.png
+  🔍 H2 2 : Les 5 composantes essentielles de votre ... → chiffres
+  ✅ https://www.comprendre-mon-energie.fr/wp-content/uploads/2026/12/1__Gaz_2_chiffres-5.png
+  🔍 H2 3 : Comment lire et vérifier l’exactitude de... → checklist
+    ⚠️ Checklist sans bonnes/erreurs, schema ignore
+  🔍 H2 4 : 4 leviers concrets pour réduire votre fa... → checklist
+  ✅ https://www.comprendre-mon-energie.fr/wp-content/uploads/2026/12/1__Gaz_4_checklist-1.png
+  ✅ 3 schémas injectés
+
+📂 5. Électricité — Facture électricité professionnelle entreprise : c
+  🔍 H2 1 : Comprendre les postes de coûts d’une fac... → chiffres
+  ✅ https://www.comprendre-mon-energie.fr/wp-content/uploads/2026/12/5___lectricit__1_chiffres-1.png
+  🔍 H2 2 : Puissance souscrite : vérifier et ajuste... → checklist
+  ✅ https://www.comprendre-mon-energie.fr/wp-content/uploads/2026/12/5___lectricit__2_checklist-2.png
+  🔍 H2 3 : Tarif TURPE et coûts réseau : décortique... → flowchart
+  ✅ https://www.comprendre-mon-energie.fr/wp-content/uploads/2026/12/5___lectricit__3_flowchart-2.png
+  ✅ 3 schémas injectés
+
+--- Étape 2/2 : image à la une (carte-titre) ---
+🎨 FEATURED IMAGES (cartes titre)...
+
+📂 1. Gaz | Marché de Gros Gaz
+  ✅ https://www.comprendre-mon-energie.fr/wp-content/uploads/2026/12/carte_March__de_Gros_Gaz_15200.png
+
+📂 5. Électricité | Multi-sites Électricité
+  ✅ https://www.comprendre-mon-energie.fr/wp-content/uploads/2026/12/carte_Multi_sites__lectric_15201.png
+
+📂 1. Gaz | Facture Gaz Pro
+  ✅ https://www.comprendre-mon-energie.fr/wp-content/uploads/2026/12/carte_Facture_Gaz_Pro_15202.png
+
+📂 5. Électricité | Facture Électricité Pro
+  ✅ https://www.comprendre-mon-energie.fr/wp-content/uploads/2026/12/carte_Facture__lectricit___15203.png
