@@ -6912,3 +6912,51 @@ commit), (b) au prochain jour ouvré (04/12/2026) que le nouveau cron
 `'13 5 * * 1-5'` crée bien un run `schedule`, et (c) dans les jours qui
 suivent que le scheduled task déclenche bien un rattrapage automatique
 si ce symptôme se reproduit malgré le changement d'heure.
+
+## Mini-formulaire inline absent sur un article Pro — <ul> jamais fermé, corrigé (03/12/2026)
+
+Signalé par l'opérateur sur un article du jour (sous-silo "Contrat Gaz
+Pro") : `.../gaz/contrat-gaz-pro/fournisseur-gaz-professionnel-comparatif-choix/`
+n'affichait aucun mini-formulaire inline malgré 3819 mots (bien au-dessus
+du seuil normal de première insertion).
+
+**Root cause confirmée** (lecture seule, pont GitHub Actions,
+`diagnostiquer_structure_html_article_pro_0312.py` →
+`dump_structure_complete_article_pro_0312.py` →
+`inspecter_ul_geant_article_pro_0312.py`) : le contenu stocké de cet
+article (post_id=15055) avait **17 `<ul` ouvrants pour seulement 16
+`</ul>` fermants** — un seul `<ul>` jamais refermé par l'étape de
+génération de contenu. Ce `<ul>` ouvert juste après "...se répartissent
+en deux catégories :" (2 `<li>` directs attendus, cohérent avec le texte)
+engloutissait, faute de fermeture, **tout le reste de l'article** (6
+sections `<h2>`, 2 schémas `<figure>`, 50 `<p>`, 15 sous-listes `<ul>`)
+jusqu'à la fin du contenu. Comme `cme-cta-progressifs.php`
+(`demarrer()`) ne scanne que les enfants TOP-LEVEL de `.entry-content`
+pour décider où poser un formulaire, cela a fait chuter le nombre
+d'enfants effectifs de l'article de ~20+ à seulement 6 — le seul élément
+franchissant un seuil de mots était le dernier (le `<ul>` géant
+lui-même), rejeté faute de `suivantEl` (aucun sibling après lui).
+
+**Vérifié isolé, pas systémique** (`verifier_balises_ul_non_fermees_run_0312.py`,
+les 20 articles du run du jour) : **1/20** seulement en déséquilibre —
+un aléa de génération sur cet article précis, pas un bug du pipeline
+nécessitant un correctif structurel à ce stade. `cme-cta-progressifs.php`
+lui-même audité et confirmé correctement implémenté (mapping
+`PRO_SOUS_SILOS` incluant bien `gaz/contrat-gaz-pro`, logique de pose
+inchangée et correcte).
+
+**Corrigé** (`scripts-maintenance/fix_ul_non_ferme_article_pro_0312.py`,
+dry-run puis `--apply`, pont GitHub Actions) : insère la balise `</ul>`
+manquante juste avant le `<h2>` suivant ("Critères essentiels pour
+choisir votre fournisseur gaz pro"), recherche par sous-chaîne exacte
+(abandon si non trouvée exactement une fois, jamais de devinette par
+position). **Écrit et confirmé par relecture** : `<ul>` 17/17
+(équilibré) après correctif, contre 17/16 avant.
+
+**Pas encore validé visuellement en conditions réelles** — le contenu
+stocké est corrigé, mais l'affichage réel dépend du cache LiteSpeed (voir
+plus haut, "Cache — deux couches distinctes à purger") : une mise à jour
+de contenu via l'API REST ne vide pas automatiquement le cache de page.
+À vérifier par l'opérateur avec `?t=$RANDOM` sur l'URL de l'article que
+le mini-formulaire apparaît désormais bien, après purge des deux caches
+si besoin.
