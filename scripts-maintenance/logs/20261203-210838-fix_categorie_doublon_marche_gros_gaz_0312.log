@@ -1,0 +1,8 @@
+# Execution du 2026-12-03T21:08:38Z
+# Script    : scripts-maintenance/fix_categorie_doublon_marche_gros_gaz_0312.py
+# Arguments : --apply
+
+Post 15200 : categories actuelles = [81] | link = https://www.comprendre-mon-energie.fr/gaz/marche-de-gros-gaz/marche-gros-gaz-naturel-prix-entreprise/
+✅ Post 15200 deplace -- categories=[75] | nouveau link=https://www.comprendre-mon-energie.fr/gaz/marche-gros-gaz/marche-gros-gaz-naturel-prix-entreprise/
+Categorie doublon 81 -- count apres deplacement = 0
+✅ Categorie doublon 81 supprimee.
