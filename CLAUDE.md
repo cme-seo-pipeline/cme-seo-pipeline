@@ -7075,3 +7075,145 @@ et validation technique uniquement à ce stade. Prochaine étape : exécuter
 le script DDL via le pont GitHub Actions, puis laisser l'opérateur
 dérouler les 3 étapes manuelles restantes dans l'ordre (Cloud Run →
 Apps Script → cPanel).
+
+**Déployé et validé en conditions réelles le 03/12/2026** : les 4 étapes
+de la cascade exécutées dans l'ordre par l'opérateur (DDL BigQuery déjà
+confirmée, puis `gcloud run deploy cme-tracking-api --source tracking-api/`
+depuis un clone frais — révision `cme-tracking-api-00013-bsx` déployée à
+100% du trafic —, puis nouvelle version du déploiement Apps Script sur
+script.google.com, puis `cme-cta-progressifs.php` en cPanel). Simulation
+réelle faite par l'opérateur sur un article Pro
+(`/electricite/contrat-electricite-pro/resilition-contrat-electricite-pro-procedure-delais/`) :
+le nouveau design 2 tons et le formulaire à 4 champs/2 écrans fonctionnent,
+`creneau_rappel` bien rempli (`"Cette semaine / 14h-17h"`) côté BigQuery.
+Lead de test nettoyé le jour même
+(`scripts-maintenance/nettoyer_lead_test_0312_design2tons.py`, dry-run
+puis `--apply`, pont GitHub Actions) — 1 ligne supprimée de
+`leads_convertis`, suppression de la ligne Sheets correspondante laissée
+à l'opérateur (même précédent que les incidents de test précédents).
+**Chantier entièrement clos.**
+
+## Blocage géographique (Singapour) — chantier reporté, limite du plan d'hébergement (03/12/2026)
+
+Suite à la discussion du même jour sur le trafic Chine (section "Trafic
+Chine signalé dans Clarity") et sur la recommandation Google (Mueller :
+Singapour est un pays cité en exemple de blocage à faible risque SEO),
+l'opérateur a voulu passer à l'action sur Singapour (volume d'attaques le
+plus élevé sur 7 jours selon le tableau de bord Wordfence).
+
+**Audité avant toute action** (capture d'écran cPanel fournie par
+l'opérateur) :
+- **ImunifyAV+** (déjà visible en cPanel) : scanner de malware uniquement,
+  **pas de module pare-feu/GeoIP** — ce n'est PAS la version complète
+  Imunify360 qui aurait eu un blocage par pays natif.
+- **"Bloqueur d'adresses IP"** (o2switch, seule option trouvée dans
+  cPanel) : ajoute une IP/plage à la fois (pas de saisie groupée
+  documentée) — bloquer tout Singapour nécessiterait de coller
+  manuellement des dizaines à une centaine de plages CIDR, un par un.
+- **Wordfence (wp-admin)** : le blocage par pays est une fonctionnalité
+  **Premium uniquement**, absente de la version gratuite (confirmé par
+  recherche web, [CleanTalk](https://cleantalk.org/wordfence-free-vs-premium)).
+
+**Décision opérateur : chantier reporté**, vu la limitation actuelle
+(pas d'Imunify360 complet, pas de Wordfence Premium) et le coût d'un
+abonnement payant juste pour ce besoin. Options qui restent sur la table
+si repris un jour : acheter Wordfence Premium, installer un plugin
+gratuit dédié au blocage par pays (ex. "Block Website Access by Region
+Lite"), ou coller manuellement les plages CIDR de Singapour dans le
+Bloqueur d'IP o2switch (le moins recommandé des trois). Aucune action
+prise sur ce chantier.
+
+## Campagne ponctuelle — 4 sous-silos Pro vides, alerte GSC (03/12/2026)
+
+Demande opérateur explicite, suite à une alerte GSC reçue le soir même sur
+des sous-silos Pro sans contenu indexable : des 10 sous-silos Pro créés le
+01/12/2026 (voir "Sous-silos pro B2B" plus haut), 6 avaient déjà été
+intégrés au quota quotidien ce même jour et avaient chacun 3 articles
+publiés (confirmé par diagnostic préalable,
+`scripts-maintenance/verifier_articles_sous_silos_pro_0312.py`, lecture
+seule, API REST catégories) — mais les **4 restés hors quota depuis leur
+création** ("candidats naturels d'une extension future") avaient encore
+**0 article chacun** : Facture Gaz Pro, Marché de Gros Gaz, Facture
+Électricité Pro, Multi-sites Électricité. C'est très probablement
+l'origine de l'alerte GSC (pages de catégorie vides, rien à indexer).
+
+**Décisions opérateur, tranchées par AskUserQuestion avant toute
+publication** (coût réel — appels API + articles publiés en prod) :
+périmètre = ces 4 sous-silos uniquement (pas les 6 déjà pourvus) ; volume
+= 1 article chacun pour cette campagne ; suite = lot **ponctuel**, pas
+d'ajout au quota quotidien (à reconsidérer plus tard si besoin).
+
+**Implémenté** (`scripts-maintenance/publier_articles_pro_vides_0312.py`,
+nouveau) : même pattern que
+`publier_articles_transactionnels_solaire.py` (26/10/2026) — réutilise
+intégralement `generer_brief_silo()`/`rediger_article()`/`publier_article()`
+de `pipeline.py`, aucune réimplémentation. `angle_force` explicite porte
+lui-même la consigne B2B pour les 4 sujets — nécessaire pour "Marché de
+Gros Gaz"/"Multi-sites Électricité", dont le nom **ne se termine pas par
+"Pro"** et qui ne déclenchent donc pas automatiquement
+`consigne_cible_professionnelle()` (garde-fou du 01/12/2026, détection par
+suffixe `' pro'` uniquement) — double (sans risque) la consigne
+automatique déjà déclenchée pour les 2 autres sujets.
+
+**Publié en conditions réelles le 03/12/2026** (dry-run complet d'abord,
+puis `--apply --sujet=N` un par un, pont GitHub Actions) : **4/4 articles
+publiés avec succès** — Facture Gaz Pro (post_id=15202), Marché de Gros
+Gaz (post_id=15200), Multi-sites Électricité (post_id=15201), Facture
+Électricité Pro (post_id=15203, après un échec transitoire au premier
+essai — erreur JSON du LLM sur le brief, simple retry réussi).
+
+**Piège rencontré et corrigé en cours de route : collisions Git sur le
+commit du log** (3 dispatches `--apply` lancés en parallèle pour aller
+vite) — 2 des 3 runs sont remontés `failure` dans `gh run list`, mais
+confirmé par lecture directe du log du run (`gh run view --log`, jamais
+se fier au `success`/`failure` seul) que **l'échec portait uniquement sur
+l'étape de commit du fichier log** (`! [rejected] ... fetch first`, course
+entre plusieurs `git push` concurrents) — la publication WordPress
+elle-même avait déjà réussi dans les deux cas avant cette étape. Leçon à
+retenir : dispatcher plusieurs runs du même workflow en parallèle sur ce
+repo expose à ce risque de collision — fiable pour une récupération après
+coup (lecture du vrai log du run), mais préférer des dispatches
+séquentiels quand plusieurs écritures réelles sont en jeu.
+
+**Bug trouvé et corrigé sur "Marché de Gros Gaz" (post_id=15200)** : le
+diagnostic de vérification finale a montré un compteur à 0 sur la vraie
+catégorie (id=75, slug `marche-gros-gaz`) malgré la publication confirmée
+— root cause (`scripts-maintenance/diagnostiquer_categorie_81_marche_gros_gaz.py`) :
+`to_slug('Marché de Gros Gaz')` produit `'marche-de-gros-gaz'` (garde
+"de"), alors que le VRAI slug choisi à la main dans
+`creer_sous_silos_pro.py` (01/12/2026) est `'marche-gros-gaz'` (sans
+"de") — `get_ou_creer_categorie()` (`pipeline.py`) n'a trouvé aucune
+correspondance et a créé une **catégorie doublon** (id=81, même nom
+affiché, slug différent, même parent) plutôt que de réutiliser la bonne.
+Même famille de piège que documentée le 12/11/2026 pour les catégories
+"Aide Énergétique" créées manuellement : le slug réel WordPress d'un nom
+choisi à la main ne correspond pas forcément à `to_slug()`.
+
+**Corrigé** (`scripts-maintenance/fix_categorie_doublon_marche_gros_gaz_0312.py`,
+dry-run puis `--apply`, pont GitHub Actions) : post 15200 déplacé vers la
+bonne catégorie (75) — l'URL change en conséquence, de
+`.../gaz/marche-de-gros-gaz/...` vers `.../gaz/marche-gros-gaz/...` —
+puis la catégorie doublon (81) supprimée une fois confirmée vide
+(`count=0` revérifié avant suppression, jamais supposé).
+
+**Risque résiduel, non corrigé structurellement** : si "Marché de Gros
+Gaz" est un jour ajouté au quota quotidien (`QUOTAS_SOUS_SILO`), le même
+mismatch de slug (`to_slug()` vs le slug réel `marche-gros-gaz`)
+provoquerait exactement la même création de catégorie doublon à chaque
+article, puisque `get_ou_creer_categorie()` n'a aucune table de
+correspondance pour les cas où le slug réel diverge de `to_slug()`. À
+corriger avant toute industrialisation de ce sous-silo précis (soit une
+table de correspondance slug dédiée dans `pipeline.py`, soit — plus
+simple — renommer le slug réel WordPress pour qu'il corresponde à
+`to_slug()`, ce qui casserait l'URL déjà publiée et nécessiterait une
+redirection 301). Les 3 autres sous-silos de cette campagne (Facture Gaz
+Pro, Facture Électricité Pro, Multi-sites Électricité) n'ont pas ce
+problème — leur `to_slug()` correspond exactement à leur slug réel,
+vérifié par le diagnostic final (count=1 chacun, aucune catégorie
+doublon créée).
+
+**Diagnostic final** (`verifier_articles_sous_silos_pro_0312.py`,
+re-exécuté après le correctif) : **0/10 sous-silos Pro à 0 article** —
+les 6 au quota ont toujours 3 articles chacun, les 4 ex-vides en ont
+désormais 1 chacun. Chantier clos, sauf le risque résiduel documenté
+ci-dessus si "Marché de Gros Gaz" rejoint un jour le quota.
