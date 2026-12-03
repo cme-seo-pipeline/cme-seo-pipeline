@@ -1,0 +1,28 @@
+# Execution du 2026-12-03T14:50:01Z
+# Script    : scripts-maintenance/inspecter_ul_geant_article_pro_0312.py
+# Arguments : 
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+Tag du bloc #5 : <ul>, classe=None
+Nombre de <li> directs : 2
+Nombre de <h2> IMBRIQUÉS dans ce <ul> : 6
+Nombre de <figure> IMBRIQUÉS dans ce <ul> : 2
+Nombre de <p> IMBRIQUÉS dans ce <ul> : 50
+Nombre de <ul> IMBRIQUÉS (sous-listes) dans ce <ul> : 15
+
+--- Les 5 premiers <h2> trouvés DANS ce <ul> (titres de section 'avalés') ---
+  - Critères essentiels pour choisir votre fournisseur gaz pro
+  - Tarification gaz pro : comprendre les écarts entre fournisseurs
+  - Démarches de changement et de comparaison entre fournisseurs
+  - Services additionnels et accompagnement : un critère clé souvent oublié
+  - Points clés à retenir
+
+Position du 1er <ul ...> dans le HTML brut : caractère 1317
+Contexte autour de cette ouverture (200 car. avant/après) :
+/strong> se répartissent en deux catégories :</p>
+<ul>
+<li><strong>Fournisseurs traditionnels</strong> : Engie, TotalEnergies, Vattenfall, Leclerc Énergie couvrent l&rsquo;intégralité du territoire français avec une large gamme de services et des antennes régionales ou nationales. Ils maîtrisent les
+
+Nombre total de '<ul' ouvrants dans le HTML brut : 17
+Nombre total de '</ul>' fermants dans le HTML brut : 16
