@@ -58,7 +58,15 @@ var SHEET_NAME = 'Leads Formulaire Article';
 var HEADERS = [
   'Date & Heure', 'Prenom', 'Telephone', 'Email', 'Code Postal',
   'Silo', 'Position dans l\'article', 'URL de l\'article', 'CTA',
-  'Type de logement', 'Statut occupation'
+  'Type de logement', 'Statut occupation',
+  // Ajoute le 03/12/2026 : nouveau champ "creneau de rappel" du
+  // mini-formulaire contact-expert-inline reduit a 4 champs/2 ecrans
+  // (voir cme-cta-progressifs.php docblock). Les 2 colonnes precedentes
+  // ("Type de logement"/"Statut occupation") restent dans l'entete pour
+  // les lignes historiques deja ecrites -- simplement toujours vides
+  // pour les nouveaux leads a partir de ce commit, meme logique que
+  // Email/Code Postal apres la reduction du 24/10/2026.
+  'Creneau de rappel'
 ];
 
 function doGet(e) {
@@ -129,6 +137,7 @@ function ecrireSheet(d) {
     d.prenom || '', d.telephone || '', d.email || '', d.code_postal || '',
     details.silo || '', details.position || '', d.source_page || '',
     d.tool || '',
-    d.type_logement || '', d.statut_occupation || ''
+    d.type_logement || '', d.statut_occupation || '',
+    d.creneau_rappel || ''
   ]);
 }

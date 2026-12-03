@@ -402,6 +402,55 @@
  *    dans la construction du payload (meme cles des deux cotes) ; le
  *    parametre estPro est conserve pour le message "Merci" et le badge
  *    uniquement.
+ *
+ * CHANTIER DU 03/12/2026 -- reduction a 2 ecrans / 4 champs, variante
+ * 'contact' UNIQUEMENT (grand public ET Pro), demande operateur explicite
+ * ("revenir a l'ancien design" -- entendu ici comme une nouvelle reduction,
+ * pas un retour bit-a-bit au formulaire a 2 champs/1 ecran du 04/11/2026,
+ * qui n'a jamais eu de case code postal/creneau). ETAPES_APPEL (variante
+ * 'appel') non concernee, aucun changement.
+ *  - Ecran 1 INCHANGE pour les deux variantes (nom/prenom + telephone).
+ *  - Ecran 2 (dernier ecran, porte donc toujours la case RGPD) : grand
+ *    public -> code postal (cle 'code_postal', validation 5 chiffres
+ *    inchangee) + creneau de rappel (nouveau). Pro -> SIRET/SIREN (meme
+ *    cle 'code_postal' deja reutilisee pour le SIRET depuis le 01/12/2026,
+ *    meme validation 9/14 chiffres, toujours OPTIONNEL) + creneau de
+ *    rappel (nouveau, identique au grand public).
+ *  - Abandonnes entierement pour les DEUX variantes (plus aucune trace
+ *    dans le formulaire, decision operateur explicite) : type_logement
+ *    (appartement/maison grand public, nom d'entreprise Pro),
+ *    statut_occupation (proprietaire/locataire grand public, statut de
+ *    creation Pro), email. Les leads deja en base avec ces champs
+ *    renseignes restent inchanges ; seuls les NOUVEAUX leads a partir de
+ *    ce deploiement auront ces 3 colonnes vides.
+ *  - Nouveau champ "creneau de rappel" (cle 'creneau_rappel', nouveau
+ *    type de champDef 'creneau') : DEUX listes deroulantes dans un seul
+ *    bloc -- JOUR (Aujourd'hui / Demain / Cette semaine) et HEURE (9h-12h /
+ *    12h-14h / 14h-17h / 17h-19h), options exactes demandees par
+ *    l'operateur. Valeur combinee et envoyee comme une seule chaine
+ *    ("Aujourd'hui / 9h-12h") plutot que 2 colonnes separees -- plus
+ *    simple cote relais/Sheets pour une info qui n'a de sens qu'ensemble.
+ *    Validation : les DEUX selections sont obligatoires (pas de notion de
+ *    champ optionnel ici, a la difference du SIRET Pro).
+ *  - CASCADE DE DONNEES (meme famille que le chantier du 24/11/2026,
+ *    meme ordre de deploiement obligatoire -- BigQuery AVANT Cloud Run
+ *    AVANT ce fichier cPanel, sinon le relais recevrait creneau_rappel
+ *    sans jamais l'ecrire nulle part, perte silencieuse) :
+ *    1. Nouvelle colonne BigQuery `creneau_rappel` (STRING) sur
+ *       leads_convertis -- scripts-maintenance/ajouter_colonne_creneau_rappel_leads.py
+ *       (DDL, exception lecture-seule habituelle, a executer une seule
+ *       fois via le pont GitHub Actions).
+ *    2. tracking-api/server.py, route /api/log-lead : nouvelle cle
+ *       `creneau_rappel` dans le dict `row` a forme fixe -- necessite un
+ *       redeploiement Cloud Run operateur (pas de CI/CD Cloud Run dans ce
+ *       repo), comme a chaque fois que ce fichier gagne un nouveau champ.
+ *    3. apps-scripts/cme-formulaire-article-leads.gs : nouvelle colonne
+ *       "Creneau de rappel" en derniere position de l'onglet "Leads
+ *       Formulaire Article" -- necessite un redeploiement operateur sur
+ *       script.google.com.
+ *    4. Ce fichier (cPanel) -- EN DERNIER, une fois (1)-(3) confirmes.
+ *  - PREPARATION UNIQUEMENT a ce stade : build + validation locale (php -l,
+ *    node --check sur le bloc JS extrait), aucun deploiement effectue.
  */
 if (!defined('ABSPATH')) {
     exit;
@@ -618,82 +667,50 @@ add_action('wp_footer', function () {
     { champ: 'telephone', icone: '📱', label: 'Votre numéro de téléphone ?', type: 'tel', placeholder: '06 12 34 56 78' }
   ];
 
-  // Variante 'contact' (24/11/2026, demande operateur -- voir docblock) :
-  // 6 champs, groupes par paires de 2 sur 3 ECRANS ("2 -> 2 -> 2"). Chaque
-  // sous-tableau = un ecran, affiche un a la fois (navigation "Suivant ->").
-  // Ordre et regroupement EXACTEMENT ceux demandes. type:'choix' = 2 boutons
-  // a selectionner (pas de saisie libre) ; les autres types se comportent
-  // comme avant (<input>). La case RGPD s'attache toujours au DERNIER ecran
-  // (ici : code postal + email), meme principe que ETAPES_APPEL.
+  // Options du champ 'creneau' (03/12/2026, voir docblock) -- partagees par
+  // PAGES_CONTACT et PAGES_CONTACT_PRO, options EXACTES demandees par
+  // l'operateur.
+  var CRENEAU_JOURS = ['Aujourd’hui', 'Demain', 'Cette semaine'];
+  var CRENEAU_HEURES = ['9h-12h', '12h-14h', '14h-17h', '17h-19h'];
+
+  // Variante 'contact' (03/12/2026, reduction a 2 ECRANS / 4 champs --
+  // voir docblock, revient sur la profondeur "2 -> 2 -> 2" du 24/11/2026).
+  // Chaque sous-tableau = un ecran, affiche un a la fois (navigation
+  // "Suivant ->"). type:'choix' = 2 boutons a selectionner ; type:'creneau'
+  // = 2 listes deroulantes (jour + heure). La case RGPD s'attache toujours
+  // au DERNIER ecran (ici : code postal + creneau de rappel).
   //
   // Libelles reformules avec empathie (01/12/2026, demande operateur) --
   // chaque question posee du point de vue du BENEFICE pour le visiteur
   // (ce qu'on va faire POUR lui), jamais comme une simple demande de
-  // donnee ("Votre X ?"). ETAPES_APPEL et PAGES_CONTACT_PRO non concernes
-  // (demande limitee aux 6 questions de CE formulaire).
+  // donnee ("Votre X ?").
   var PAGES_CONTACT = [
     [
       { champ: 'prenom', icone: '👋', label: 'Comment devons-nous vous appeler ?', type: 'text', placeholder: 'Nom et prénom' },
       { champ: 'telephone', icone: '📱', label: 'Sur quel numéro vous rappeler ?', type: 'tel', placeholder: '06 12 34 56 78' }
     ],
     [
-      { champ: 'type_logement', icone: '🏠', label: 'Vous habitez en appartement ou en maison ?', type: 'choix', options: [
-          { valeur: 'appartement', texte: 'Appartement' },
-          { valeur: 'maison', texte: 'Maison' }
-        ] },
-      { champ: 'statut_occupation', icone: '🔑', label: 'Vous êtes propriétaire ou locataire ?', type: 'choix', options: [
-          { valeur: 'proprietaire', texte: 'Propriétaire' },
-          { valeur: 'locataire', texte: 'Locataire' }
-        ] }
-    ],
-    [
       { champ: 'code_postal', icone: '📍', label: 'Quel est le code postal de votre logement ?', type: 'text', inputmode: 'numeric', placeholder: '75001' },
-      { champ: 'email', icone: '✉️', label: 'À quelle adresse pouvons-nous vous écrire ?', type: 'email', placeholder: 'vous@exemple.fr' }
+      { champ: 'creneau_rappel', icone: '🗓️', label: 'Quel créneau vous arrange pour être rappelé(e) ?', type: 'creneau', joursOptions: CRENEAU_JOURS, heuresOptions: CRENEAU_HEURES }
     ]
   ];
 
-  // Variante 'contact', sous-silos PRO (B2B, 01/12/2026, voir docblock) --
-  // MEME profondeur que le grand public (3 ecrans / 6 champs, decision
-  // operateur explicite), contenu adapte a une cible professionnelle. Ecran
-  // 2 : identite de l'entreprise a la place de logement/occupation. Ecran 3 :
-  // SIRET/SIREN (OPTIONNEL -- voir champDef.optionnel, validerChampContact --
-  // une entreprise "en cours de creation" n'en a pas encore) + e-mail
-  // professionnel a la place du code postal.
-  //
-  // Libelles reformules avec empathie (02/12/2026, demande operateur, meme
-  // principe que PAGES_CONTACT le 01/12/2026 -- "on change pour cela" en
-  // reponse a l'ecart signale sur un article Pro reel) : initialement exclue
-  // du chantier du 01/12/2026 (voir git log, "Ecran 1 INCHANGE"), puis
-  // operateur a signale sur un vrai article Pro que les 3 ecrans posaient
-  // encore la question comme une simple demande de donnee ("Nom de votre
-  // entreprise ?", "Votre e-mail professionnel ?") -- corrige aux 6 champs,
-  // meme point de vue "benefice pour le visiteur" que le grand public,
-  // adapte au ton B2B.
-  //
-  // IMPORTANT (revu le 01/12/2026, decision operateur) : les `champ` ci-dessous
-  // REUTILISENT volontairement les memes cles que PAGES_CONTACT
-  // (type_logement/statut_occupation/code_postal), jamais entreprise/
-  // statut_entreprise/siret -- seuls label/type/options/icone different.
-  // Objectif : zero nouvelle colonne BigQuery/Sheets, zero redeploiement
-  // Cloud Run, le relais existant (tracking-api/server.py, leads_convertis,
-  // cme-formulaire-article-leads.gs) fonctionne sans aucune modification.
-  // L'operateur renomme lui-meme les en-tetes de colonnes Sheets concernees
-  // en libelles a double sens (ex. "Logement / Entreprise").
+  // Variante 'contact', sous-silos PRO (B2B) -- MEME profondeur que le
+  // grand public (2 ecrans / 4 champs depuis le 03/12/2026, voir docblock).
+  // Ecran 1 INCHANGE (nom/prenom + telephone). Ecran 2 : SIRET/SIREN
+  // (OPTIONNEL -- voir champDef.optionnel, validerChampContact -- une
+  // entreprise "en cours de creation" n'en a pas encore), reutilise toujours
+  // la cle 'code_postal' (decision du 01/12/2026, zero nouvelle colonne pour
+  // ce champ precis) + creneau de rappel (nouveau champ, identique au grand
+  // public -- nouvelle cle 'creneau_rappel' commune aux deux variantes).
   var PAGES_CONTACT_PRO = [
     [
       { champ: 'prenom', icone: '👋', label: 'Comment devons-nous vous appeler ?', type: 'text', placeholder: 'Nom et prénom' },
       { champ: 'telephone', icone: '📱', label: 'Sur quel numéro vous rappeler ?', type: 'tel', placeholder: '06 12 34 56 78' }
     ],
     [
-      { champ: 'type_logement', icone: '🏢', label: 'Pour quelle entreprise agissez-vous ?', type: 'text', placeholder: 'Nom de l’entreprise' },
-      { champ: 'statut_occupation', icone: '📋', label: 'Votre entreprise est-elle déjà créée ou en cours de création ?', type: 'choix', options: [
-          { valeur: 'creee', texte: 'Déjà créée' },
-          { valeur: 'creation', texte: 'En cours de création' }
-        ] }
-    ],
-    [
       { champ: 'code_postal', icone: '🔢', label: 'Avez-vous déjà un SIRET ou SIREN ?', type: 'text', inputmode: 'numeric', placeholder: '123 456 789 00012 (facultatif)', optionnel: true },
-      { champ: 'email', icone: '✉️', label: 'À quelle adresse professionnelle pouvons-nous vous écrire ?', type: 'email', placeholder: 'vous@entreprise.fr' }
+      { champ: 'creneau_rappel', icone: '🗓️', label: 'Quel créneau vous arrange pour être rappelé(e) ?', type: 'creneau', joursOptions: CRENEAU_JOURS, heuresOptions: CRENEAU_HEURES }
     ]
   ];
   // Lien vers la vraie page legale du site, meme URL et meme esprit de formule
@@ -871,20 +888,17 @@ add_action('wp_footer', function () {
         source_page: window.location.href
       };
       if (!estAppel) {
-        // Champs 'contact' (24/11/2026, voir PAGES_CONTACT/docblock) --
-        // memes cles pour le grand public ET pour les sous-silos Pro depuis
-        // le 01/12/2026 (decision operateur : reutiliser les colonnes
-        // existantes plutot que d'en ajouter -- voir PAGES_CONTACT_PRO/
-        // docblock) : type_logement porte le nom d'entreprise,
-        // statut_occupation le statut de creation, code_postal le SIRET/SIREN
-        // en contexte Pro -- le payload ne distingue plus les deux variantes.
-        // La variante 'appel' garde un payload strictement identique a avant
-        // ce chantier (estPro n'intervient plus ici, conserve seulement pour
-        // le message "Merci"/badge ailleurs dans ce fichier).
-        payload.type_logement = valeurs.type_logement || '';
-        payload.statut_occupation = valeurs.statut_occupation || '';
+        // Champs 'contact' (03/12/2026, voir docblock -- reduction a 2
+        // ecrans/4 champs) : code_postal reste commun aux deux variantes
+        // (code postal grand public, SIRET/SIREN Pro, meme cle depuis le
+        // 01/12/2026) ; creneau_rappel est NOUVEAU pour les deux variantes
+        // (necessite la colonne BigQuery dediee, voir docblock). type_logement/
+        // statut_occupation/email abandonnes -- plus jamais envoyes, quelle
+        // que soit la variante. La variante 'appel' garde un payload
+        // strictement identique a avant ce chantier (estPro n'intervient pas
+        // ici, conserve seulement pour le message "Merci"/badge ailleurs).
         payload.code_postal = valeurs.code_postal || '';
-        payload.email = valeurs.email || '';
+        payload.creneau_rappel = valeurs.creneau_rappel || '';
       }
       var body = JSON.stringify(payload);
       if (navigator.sendBeacon) {
@@ -969,6 +983,26 @@ add_action('wp_footer', function () {
             return '<div class="cme-mf-champ" style="margin-bottom:12px;">' +
               '<label style="display:block;font-weight:600;font-size:12px;color:rgba(255,255,255,.85);margin-bottom:6px;"><span style="font-size:16px;margin-right:6px;">' + e.icone + '</span>' + e.label + '</label>' +
               '<div class="cme-mf-choix-groupe" style="display:flex;gap:10px;">' + boutonsHtml + '</div>' +
+            '</div>';
+          }
+          if (e.type === 'creneau') {
+            // 2 listes deroulantes (03/12/2026, voir docblock) -- un seul
+            // champ logique (creneau_rappel), 2 <select> data-sub distincts.
+            // Reutilise la classe cme-mf-input pour l'etat :focus deja en
+            // place (injecterStyles), coherent avec les autres champs.
+            var optsJour = '<option value="">Jour…</option>' + e.joursOptions.map(function (j) {
+              return '<option value="' + j + '">' + j + '</option>';
+            }).join('');
+            var optsHeure = '<option value="">Heure…</option>' + e.heuresOptions.map(function (h) {
+              return '<option value="' + h + '">' + h + '</option>';
+            }).join('');
+            var styleSelect = 'flex:1;box-sizing:border-box;padding:12px 13px;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:rgba(255,255,255,.06);color:#fff;font-size:15px;outline:none;transition:border-color .15s,box-shadow .15s;';
+            return '<div class="cme-mf-champ" style="margin-bottom:12px;">' +
+              '<label style="display:block;font-weight:600;font-size:12px;color:rgba(255,255,255,.85);margin-bottom:6px;"><span style="font-size:16px;margin-right:6px;">' + e.icone + '</span>' + e.label + '</label>' +
+              '<div style="display:flex;gap:10px;">' +
+                '<select class="cme-mf-input cme-mf-creneau" data-champ="' + e.champ + '" data-sub="jour" style="' + styleSelect + '">' + optsJour + '</select>' +
+                '<select class="cme-mf-input cme-mf-creneau" data-champ="' + e.champ + '" data-sub="heure" style="' + styleSelect + '">' + optsHeure + '</select>' +
+              '</div>' +
             '</div>';
           }
           return '<div class="cme-mf-champ" style="margin-bottom:12px;">' +
@@ -1104,6 +1138,10 @@ add_action('wp_footer', function () {
             // ci-dessous (pas de court-circuit pour un champ rempli).
             if (champDef.optionnel && !valeur) { return ''; }
             if (champDef.type === 'choix') { return valeur ? '' : 'Merci de faire un choix.'; }
+            // Creneau (03/12/2026) : valeur deja combinee ("Jour / Heure")
+            // par validerPageActuelle avant d'arriver ici -- les 2 listes
+            // doivent etre choisies, pas de notion d'optionnel pour ce champ.
+            if (champDef.type === 'creneau') { return valeur ? '' : 'Merci de choisir un jour et une heure.'; }
             if (champDef.champ === 'prenom') { return valeur.length >= 2 ? '' : 'Entrez vos nom et prénom.'; }
             if (champDef.champ === 'telephone') { return valeur.replace(/\D/g, '').length >= 8 ? '' : 'Numéro invalide.'; }
             if (champDef.champ === 'email') { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valeur) ? '' : 'E-mail invalide.'; }
@@ -1153,6 +1191,16 @@ add_action('wp_footer', function () {
               var valeurActuelle;
               if (champDef.type === 'choix') {
                 valeurActuelle = valeursContact[champDef.champ] || '';
+              } else if (champDef.type === 'creneau') {
+                // 2 <select> distincts (data-sub) combines en une seule
+                // valeur (03/12/2026, voir docblock) -- les deux doivent
+                // etre renseignes pour que la valeur combinee soit non vide.
+                var selJour = pageEl.querySelector('select.cme-mf-creneau[data-champ="' + champDef.champ + '"][data-sub="jour"]');
+                var selHeure = pageEl.querySelector('select.cme-mf-creneau[data-champ="' + champDef.champ + '"][data-sub="heure"]');
+                var vJour = selJour ? selJour.value : '';
+                var vHeure = selHeure ? selHeure.value : '';
+                valeurActuelle = (vJour && vHeure) ? (vJour + ' / ' + vHeure) : '';
+                valeursContact[champDef.champ] = valeurActuelle;
               } else {
                 var inputEl = pageEl.querySelector('.cme-mf-input[data-champ="' + champDef.champ + '"]');
                 valeurActuelle = inputEl ? inputEl.value : '';

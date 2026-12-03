@@ -81,8 +81,21 @@ def log_lead():
             # leads_convertis (scripts-maintenance/ajouter_colonnes_logement_leads.py,
             # a executer avant ce deploiement -- meme precaution d'ordre que les
             # autres colonnes ajoutees a ce schema).
+            # Depuis le 03/12/2026, le formulaire ne les envoie plus (reduit a
+            # 2 ecrans/4 champs, voir cme-cta-progressifs.php docblock) -- ces
+            # 2 colonnes restent dans le schema/le dict pour les anciens leads
+            # et au cas ou un autre outil les enverrait un jour, mais seront
+            # desormais toujours vides pour les nouveaux leads contact-expert-inline.
             "type_logement":     str(data.get("type_logement", ""))[:20],
             "statut_occupation": str(data.get("statut_occupation", ""))[:20],
+            # Ajoute le 03/12/2026 -- nouveau champ "creneau de rappel" (jour +
+            # heure combines en une seule chaine cote JS, voir
+            # cme-cta-progressifs.php docblock), variante 'contact' uniquement
+            # (grand public ET Pro). Necessite la colonne BigQuery
+            # creneau_rappel sur leads_convertis
+            # (scripts-maintenance/ajouter_colonne_creneau_rappel_leads.py,
+            # a executer avant ce redeploiement).
+            "creneau_rappel":    str(data.get("creneau_rappel", ""))[:40],
             "montant_estime":    int(data.get("montant_estime", 0) or 0),
             "economie_estimee":  int(data.get("economie_estimee", 0) or 0),
             # Tout ce qui est specifique a l'outil (profil, offre, ROI...)

@@ -6960,3 +6960,118 @@ de contenu via l'API REST ne vide pas automatiquement le cache de page.
 À vérifier par l'opérateur avec `?t=$RANDOM` sur l'URL de l'article que
 le mini-formulaire apparaît désormais bien, après purge des deux caches
 si besoin.
+
+## Mini-formulaire contact-expert-inline — retour à 4 champs/2 écrans, nouveau champ "créneau de rappel" (03/12/2026)
+
+Demande opérateur explicite : revenir sur l'extension à 6 champs/3 écrans
+du mini-formulaire inline "contact-expert-inline"
+(`wordpress-mu-plugins/cme-cta-progressifs.php`, variante `'contact'`
+**uniquement** — ni `'appel'`/`ETAPES_APPEL`, totalement hors périmètre,
+ni le popup du bouton téléphone du header) mise en place le 24/11/2026 et
+étendue au formulaire Pro le 01/12/2026 — retour à **4 champs sur 2
+écrans**. Portée et design confirmés par questions explicites avant toute
+implémentation (coût d'un mauvais guess trop élevé sur un formulaire déjà
+en production, même discipline que tous les autres chantiers CTA de ce
+projet) :
+
+- **Portée : les deux formulaires** (grand public `PAGES_CONTACT` ET Pro
+  `PAGES_CONTACT_PRO`), confirmé explicitement par l'opérateur.
+- **Écran 1, inchangé pour les deux variantes** : nom et prénom +
+  numéro de téléphone (mêmes labels empathiques déjà en place depuis le
+  01-02/12/2026).
+- **Écran 2, nouveau contenu** :
+  - Grand public : code postal (inchangé, même validation 5 chiffres) +
+    nouveau champ **créneau de rappel**.
+  - Pro : **SIRET/SIREN conservé** à la place du code postal (demande
+    opérateur explicite : "Garder le SIRET/SIREN à la place du code
+    postal", pas un retour au code postal générique) + le même champ
+    créneau de rappel.
+- **Champs retirés, les trois, confirmé explicitement** ("Oui,
+  confirmé") : e-mail, type de logement, statut d'occupation — plus
+  aucun des deux dans le payload envoyé par cette variante.
+- **Nouveau champ "créneau de rappel"** (type `'creneau'`, nouveau dans
+  ce fichier) : deux menus déroulants combinés en une seule valeur
+  envoyée (`"<jour> / <heure>"`, ex. `"Aujourd'hui / 9h-12h"`) —
+  **Jour** : Aujourd'hui / Demain / Cette semaine ; **Heure** : 9h-12h /
+  12h-14h / 14h-17h / 17h-19h (4 plages) — options confirmées
+  explicitement par l'opérateur.
+
+**Implémentation** (`cme-cta-progressifs.php`) :
+- `PAGES_CONTACT`/`PAGES_CONTACT_PRO` réduites à 2 écrans de 2 champs
+  chacun (étaient 3 écrans de 2). Nouvelles constantes `CRENEAU_JOURS`/
+  `CRENEAU_HEURES` (tableaux des options, réutilisés par les deux
+  variantes). Champ `code_postal` : clé technique inchangée pour les
+  deux formulaires (continuité avec le schéma de données existant,
+  `optionnel: true` conservé côté Pro puisque c'est toujours le
+  SIRET/SIREN qui y est saisi).
+- `champHtml()` : nouvelle branche `e.type === 'creneau'` — rend 2
+  `<select>` (`data-sub="jour"`/`"heure"`) dans un seul bloc `.cme-mf-champ`.
+- `validerChampContact()` : nouvelle branche `creneau` — valide non-vide
+  (un jour ET une heure doivent être choisis).
+- `validerPageActuelle()` : nouvelle branche de lecture de valeur pour
+  `type === 'creneau'` — lit les 2 `<select>`, combine en une seule
+  chaîne stockée sous la clé `creneau_rappel`.
+- `envoyerLead()` : le payload (variante `'contact'` uniquement) envoie
+  désormais `code_postal` + `creneau_rappel` — `type_logement`/
+  `statut_occupation`/`email` retirés du payload.
+- Code mort laissé en place sans risque, par convention déjà établie
+  dans ce fichier (ex. `inserer_ctas_repartis()`,
+  `ANGLE_TRANSACTIONNEL_GENERIQUE`) : les branches `champDef.champ ===
+  'email'`/`'type_logement'` de `validerChampContact()` restent dans le
+  code (plus jamais atteintes, aucun `champDef` ne porte plus ces clés)
+  — pas retirées pour éviter une churn inutile sur une fonction par
+  ailleurs correcte.
+
+**Chaîne de données, même cascade que le 24/11/2026 et le 01/12/2026**
+(ordre impératif — sauter une étape fait perdre silencieusement le
+nouveau champ, pas d'erreur visible) :
+1. **BigQuery** : nouveau script
+   `scripts-maintenance/ajouter_colonne_creneau_rappel_leads.py`
+   (ÉCRITURE/DDL, `ALTER TABLE ADD COLUMN IF NOT EXISTS creneau_rappel
+   STRING`, idempotent, même exception documentée que les scripts DDL
+   précédents de ce fichier) — **pas encore exécuté** à ce stade, à
+   lancer via le pont GitHub Actions avant tout redéploiement du reste.
+   Les colonnes `type_logement`/`statut_occupation`/`email` existantes
+   ne sont pas touchées (nullable, restent vides pour les nouveaux leads
+   contact-expert-inline, aucune migration nécessaire — même logique que
+   code_postal/email après la réduction du 24/10/2026).
+2. **`tracking-api/server.py`** (`/api/log-lead`) : nouvelle clé
+   `creneau_rappel` ajoutée au dict `row` à forme FIXE (sans cette
+   modification, la clé aurait été silencieusement perdue — même piège
+   déjà documenté pour `type_logement`/`statut_occupation` le
+   24/11/2026). **Nécessite un redéploiement Cloud Run côté opérateur**
+   (`gcloud run deploy cme-tracking-api --source tracking-api/ ...`,
+   toujours depuis un clone frais — piège déjà rencontré et documenté le
+   24/11/2026) — à faire APRÈS l'étape 1.
+3. **`apps-scripts/cme-formulaire-article-leads.gs`** : nouvelle colonne
+   "Creneau de rappel" ajoutée en TOUTE FIN de `HEADERS` (même
+   convention que "CTA"/les colonnes Pro du 01/12/2026 — jamais au
+   milieu, ne décale aucune colonne des lignes déjà écrites) +
+   `ecrireSheet()` mis à jour (`d.creneau_rappel || ''`). **Nécessite un
+   redéploiement opérateur sur script.google.com** (nouvelle version du
+   déploiement existant, URL `/exec` inchangée) — hors de portée de ce
+   sandbox.
+4. **`cme-cta-progressifs.php`** déployé en DERNIER, en cPanel (clone
+   frais, `.bak` horodaté, upload, purge des 2 caches LiteSpeed,
+   vérifier avec `?t=$RANDOM`) — seulement une fois les 3 étapes
+   précédentes confirmées faites, sinon les créneaux/SIRET saisis par de
+   vrais visiteurs seraient envoyés mais jamais persistés nulle part
+   (ni BigQuery, ni Sheets).
+
+**Validation technique effectuée** : `php -l` sur
+`cme-cta-progressifs.php` (OK) + extraction du bloc JS et `node --check`
+(OK) + test de logique isolé hors-DOM (jsdom indisponible dans ce
+sandbox, même limite documentée ailleurs dans ce fichier) sur
+`validerChampContact()` copiée à l'identique, 11 cas (créneau vide/
+rempli, code postal grand public valide/invalide, SIRET/SIREN Pro
+valide/vide/invalide, prénom/téléphone) — tous passent. `python3 -m
+py_compile` OK sur `tracking-api/server.py` et le nouveau script DDL.
+`node --check` OK sur `apps-scripts/cme-formulaire-article-leads.gs`
+modifié (copie temporaire `.js`, même procédure que les fichiers `.gs`
+précédents de ce projet).
+
+**Pas encore déployé à aucune des 4 étapes de la cascade** — préparation
+et validation technique uniquement à ce stade. Prochaine étape : exécuter
+le script DDL via le pont GitHub Actions, puis laisser l'opérateur
+dérouler les 3 étapes manuelles restantes dans l'ordre (Cloud Run →
+Apps Script → cPanel).
