@@ -39,6 +39,23 @@ METHODE :
 4) Affiche un rapport avant/apres, page par page, dans le log --
    rien n'est jamais ecrit nulle part par ce script.
 
+CORRECTIF DU 03/12/2026 (feedback operateur apres application reelle des
+15 premieres recommandations) : le titre #12 ("Comparer fournisseurs
+electricite : trouvez votre meilleure offre") faisait 65 caracteres,
+au-dessus de la limite de 60 demandee dans le prompt -- la consigne de
+longueur n'etait donc pas garantie, seulement demandee. Deux correctifs :
+1) Prompt durci (INTERDICTION explicite de depasser 60/160 caracteres,
+   ne JAMAIS couper un mot ni tronquer en fin de generation -- reformuler
+   la MEME idee de maniere plus concise plutot que raccourcir une
+   formulation qui ne rentre pas).
+2) Garde-fou de code `reformuler_si_trop_long()` : si malgre tout le
+   titre/la meta renvoyes depassent la limite, un 2e appel LLM dedie
+   demande explicitement une REFORMULATION plus courte (jamais une
+   troncature mecanique) en conservant le sens. Jusqu'a 2 tentatives ; si
+   la limite est encore depassee apres ca, le script l'affiche en clair
+   dans le log (⚠️) plutot que de tronquer silencieusement -- conforme a
+   la demande operateur de ne jamais couper les mots.
+
 USAGE :
   python3 generer_recommandations_ctr_convertisseurs.py
   python3 generer_recommandations_ctr_convertisseurs.py --jours=180 --top=15 \
@@ -196,10 +213,14 @@ def generer_recommandation(api_key, url, mot_cle, position, ctr_reel, ctr_attend
         "formulation active -- SANS copier une marque ni un slogan protege, "
         "et SANS jamais inventer de chiffre, pourcentage, prix ou promesse "
         "qui ne serait pas deja etabli par le contexte ci-dessus.\n\n"
-        "Genere UN titre SEO (entre 50 et 60 caracteres) ET UNE "
-        "meta-description (entre 140 et 160 caracteres), puis explique en "
-        "une phrase quelle technique de redaction tu as empruntee a ce "
-        "type de marque.\n\n"
+        "Genere UN titre SEO (ENTRE 50 ET 60 CARACTERES, JAMAIS PLUS DE 60) "
+        "ET UNE meta-description (ENTRE 140 ET 160 CARACTERES, JAMAIS PLUS "
+        "DE 160), puis explique en une phrase quelle technique de "
+        "redaction tu as empruntee a ce type de marque. INTERDIT de couper "
+        "un mot ou une phrase en cours de generation pour respecter la "
+        "limite -- si ta premiere formulation depasse la limite, reformule "
+        "la MEME idee de maniere plus concise (synonymes, suppression de "
+        "mots superflus) plutot que de produire un texte tronque.\n\n"
         'Reponds UNIQUEMENT avec un JSON strict : '
         '{"titre": "...", "meta": "...", "technique": "..."}'
     )
@@ -217,9 +238,65 @@ def generer_recommandation(api_key, url, mot_cle, position, ctr_reel, ctr_attend
         resp.raise_for_status()
         texte = resp.json()["content"][0]["text"]
         texte_json = texte[texte.find("{"):texte.rfind("}") + 1]
-        return json.loads(texte_json)
+        reco = json.loads(texte_json)
     except Exception as e:
         return {"erreur": str(e)[:200]}
+
+    reco = reformuler_si_trop_long(api_key, reco)
+    return reco
+
+
+def reformuler_si_trop_long(api_key, reco, max_tentatives=2):
+    """Garde-fou ajoute le 03/12/2026 (feedback operateur) : le prompt
+    principal demande deja 50-60/140-160 caracteres, mais ne le garantit
+    pas -- si le titre ou la meta renvoyes depassent la limite, demande au
+    LLM une REFORMULATION plus courte (jamais une troncature mecanique,
+    jamais couper un mot) en conservant le sens. Jusqu'a `max_tentatives`
+    essais par champ ; si la limite est encore depassee ensuite, laisse le
+    texte tel quel et le signale via une cle `depassements` (le script
+    appelant l'affiche en clair plutot que de tronquer silencieusement)."""
+    if "erreur" in reco:
+        return reco
+
+    depassements = []
+    for champ, limite in (("titre", 60), ("meta", 160)):
+        texte = str(reco.get(champ, "") or "")
+        tentative = 0
+        while len(texte) > limite and tentative < max_tentatives:
+            tentative += 1
+            prompt_reform = (
+                f"Ce texte fait {len(texte)} caracteres, la limite est de "
+                f"{limite} caracteres MAXIMUM : \"{texte}\"\n\n"
+                "Reformule-le pour qu'il tienne DANS cette limite, en "
+                "conservant exactement le meme sens et le meme style -- "
+                "utilise des mots plus courts ou supprime les mots "
+                "superflus, mais NE COUPE JAMAIS une phrase ou un mot en "
+                "cours (pas de troncature, pas de '...' en fin de texte). "
+                "Reponds UNIQUEMENT avec le texte reformule, rien d'autre."
+            )
+            try:
+                resp = requests.post(
+                    "https://api.anthropic.com/v1/messages",
+                    headers={
+                        "x-api-key": api_key,
+                        "anthropic-version": "2023-06-01",
+                        "content-type": "application/json",
+                    },
+                    json={"model": MODEL, "max_tokens": 200,
+                          "messages": [{"role": "user", "content": prompt_reform}]},
+                    timeout=30,
+                )
+                resp.raise_for_status()
+                texte = resp.json()["content"][0]["text"].strip().strip('"').strip()
+            except Exception:
+                break
+        reco[champ] = texte
+        if len(texte) > limite:
+            depassements.append(f"{champ} ({len(texte)}/{limite} car. apres {tentative} tentative(s))")
+
+    if depassements:
+        reco["depassements"] = depassements
+    return reco
 
 
 def main():
@@ -269,9 +346,11 @@ def main():
             print(f"\n⚠️ Generation IA impossible : {reco['erreur']}")
             continue
         print("\nRECOMMANDE")
-        print(f"  Titre : {reco.get('titre', '')}")
-        print(f"  Meta  : {reco.get('meta', '')}")
+        print(f"  Titre : {reco.get('titre', '')}  ({len(reco.get('titre', '') or '')} car.)")
+        print(f"  Meta  : {reco.get('meta', '')}  ({len(reco.get('meta', '') or '')} car.)")
         print(f"  Technique empruntee : {reco.get('technique', '')}")
+        if reco.get("depassements"):
+            print(f"  ⚠️ Toujours au-dessus de la limite malgre reformulation : {', '.join(reco['depassements'])}")
 
     print(f"\n{'='*90}")
     print(f"Total clics manques estimes sur les {len(candidats)} pages listees : {total_manques:.1f} sur {jours}j.")
