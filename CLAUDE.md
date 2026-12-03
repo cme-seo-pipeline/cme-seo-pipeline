@@ -7196,21 +7196,32 @@ bonne catégorie (75) — l'URL change en conséquence, de
 puis la catégorie doublon (81) supprimée une fois confirmée vide
 (`count=0` revérifié avant suppression, jamais supposé).
 
-**Risque résiduel, non corrigé structurellement** : si "Marché de Gros
-Gaz" est un jour ajouté au quota quotidien (`QUOTAS_SOUS_SILO`), le même
-mismatch de slug (`to_slug()` vs le slug réel `marche-gros-gaz`)
-provoquerait exactement la même création de catégorie doublon à chaque
-article, puisque `get_ou_creer_categorie()` n'a aucune table de
-correspondance pour les cas où le slug réel diverge de `to_slug()`. À
-corriger avant toute industrialisation de ce sous-silo précis (soit une
-table de correspondance slug dédiée dans `pipeline.py`, soit — plus
-simple — renommer le slug réel WordPress pour qu'il corresponde à
-`to_slug()`, ce qui casserait l'URL déjà publiée et nécessiterait une
-redirection 301). Les 3 autres sous-silos de cette campagne (Facture Gaz
-Pro, Facture Électricité Pro, Multi-sites Électricité) n'ont pas ce
-problème — leur `to_slug()` correspond exactement à leur slug réel,
-vérifié par le diagnostic final (count=1 chacun, aucune catégorie
-doublon créée).
+**Risque résiduel corrigé structurellement le jour même** (demande
+opérateur explicite, "on peut oublier sinon") : ajout de
+`'Marché de Gros Gaz': 'marche-gros-gaz'` à `MAPPING_CATEGORIES_WP`
+(`pipeline.py`, table déjà existante et prévue pour exactement ce cas —
+consultée en priorité par `get_ou_creer_categorie()` avant tout calcul
+via `to_slug()`). Si ce sous-silo rejoint un jour le quota quotidien,
+`get_ou_creer_categorie()` retrouvera désormais directement la bonne
+catégorie (id=75) au lieu d'en recréer une en doublon — plus de risque
+résiduel. Les 3 autres sous-silos de cette campagne (Facture Gaz Pro,
+Facture Électricité Pro, Multi-sites Électricité) n'avaient de toute
+façon pas ce problème — leur `to_slug()` correspond exactement à leur
+slug réel, vérifié par le diagnostic final (count=1 chacun, aucune
+catégorie doublon créée).
+
+**Images ajoutées le jour même** (demande opérateur explicite, "intégrer
+typiquement les images") : nouveau script
+`scripts-maintenance/ajouter_images_articles_pro_vides_0312.py`, même
+pattern que `ajouter_images_articles_solaire_transactionnels.py`
+(26/10/2026) mais étendu aux schémas SVG internes en plus de la
+carte-titre — réutilise `nettoyer_et_generer_schemas()` PUIS
+`generer_featured_images()` (même ordre que `run_pipeline()`), aucune
+réimplémentation. Appliqué en conditions réelles sur les 4 post_id
+(15200-15203) : 3 schémas SVG par article (2 H2 ignorés proprement par
+les garde-fous existants — un JSON LLM mal formé, une checklist sans
+contenu) + 1 carte-titre par article, badge "ENTREPRISE" inclus pour
+Facture Gaz Pro/Facture Électricité Pro. Chantier entièrement clos.
 
 **Diagnostic final** (`verifier_articles_sous_silos_pro_0312.py`,
 re-exécuté après le correctif) : **0/10 sous-silos Pro à 0 article** —
