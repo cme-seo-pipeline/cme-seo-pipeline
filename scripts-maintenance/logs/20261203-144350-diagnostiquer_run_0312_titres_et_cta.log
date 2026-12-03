@@ -1,0 +1,46 @@
+# Execution du 2026-12-03T14:43:50Z
+# Script    : scripts-maintenance/diagnostiquer_run_0312_titres_et_cta.py
+# Arguments : 
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+======================================================================
+VOLET 1 — style 'grande marque' sur le run du 03/12/2026
+======================================================================
+
+[installation-bouteille-gaz-etapes-securite]
+  H1          : 'Bouteille de gaz : composants de sécurité et mécanismes de protection'
+  RM titre    : 'Bouteille de gaz : composants de sécurité et mécanismes'  (55 car.)
+  RM meta     : 'Découvrez comment installer votre bouteille de gaz en toute sécurité en étapes : raccordement, vérification, mise en service et conseils pratiques.'  (147 car.)
+
+[comprendre-facture-gaz-detail-ligne-par-ligne]
+  H1          : 'Facture gaz : guide interactif pour maîtriser chaque composante tarifaire'
+  RM titre    : 'Facture gaz : guide interactif pour maîtriser votre budget'  (58 car.)
+  RM meta     : 'Décryptez chaque ligne de votre facture gaz: abonnement, consommation, taxes et frais expliqués simplement pour maîtriser votre budget.'  (135 car.)
+
+[maprimerenov-delai-obtention]
+  H1          : "MaPrimeRénov' : accélérer l'instruction de votre dossier - astuces pratiques"
+  RM titre    : "MaPrimeRénov' : accélérer l'instruction de votre dossier "  (57 car.)
+  RM meta     : "Découvrez les délais réels de MaPrimeRénov' : dépôt, instruction, versement. Anticipez chaque étape pour financer vos travaux sans surprise."  (140 car.)
+
+[resilier-contrat-electricite-droits-delais]
+  H1          : 'Résiliation électricité : frais et pénalités selon votre situation'
+  RM titre    : 'Résiliation électricité : frais et pénalités selon situation'  (60 car.)
+  RM meta     : 'Découvrez vos droits de résiliation, les délais légaux et les étapes pour résilier votre contrat électricité sans pénalité ni frais cachés.'  (139 car.)
+
+======================================================================
+VOLET 2 — article Pro signalé sans mini-formulaire inline
+======================================================================
+
+post_id      : 15055
+slug         : fournisseur-gaz-professionnel-comparatif-choix
+date         : 2026-12-03T13:15:06
+categories   : [71]
+nb mots      : 3819
+meta _cme_cta_promesse : 'Quel fournisseur correspond vraiment à votre budget gaz ?'
+
+--- 400 premiers caractères du contenu stocké ---
+<h2>Les principaux fournisseurs gaz pour les professionnels en France</h2>
+<figure class="wp-block-image size-large">
+    <img src="https://www.comprendre-mon-energie.fr/wp-content/uploads/2026/12/1__Gaz_1_flowchart-9.png" alt="Schéma flowchart 1. Gaz — Les principaux fournisseurs gaz pour les professionnels en F"
+         title="Les principaux fournisseurs gaz pour les professionnels en F" loadin
