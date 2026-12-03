@@ -6640,3 +6640,114 @@ l'opérateur pour un futur chantier CTR plus systématique : voir la
 discussion ouverte dans la réponse du 03/12/2026 dans la conversation —
 pas encore conçue ni implémentée à ce stade, volontairement, en attente
 d'une décision de portée/méthode avec l'opérateur.
+
+## Blocage géographique Wordfence (Singapour) — impact SEO/Googlebot (03/12/2026)
+
+Question opérateur, à partir d'une capture du tableau de bord Wordfence
+(pare-feu du site live, hors de ce repo/sandbox — configuration cPanel/
+wp-admin pure) : Singapour est la 1ère source d'attaques sur 7 jours (117,
+loin devant les États-Unis 117→83, Pays-Bas 53). Bloquer définitivement
+les IP de Singapour a-t-il un impact SEO/Google ?
+
+**Vérifié via recherche web (pas supposé)** — position officielle de
+Google (John Mueller, relayée par Search Engine Journal) : si on bloque un
+pays, il ne faut jamais bloquer celui depuis lequel Googlebot crawle
+réellement — Googlebot crawle "principalement" depuis les États-Unis.
+Mueller cite **Singapour lui-même comme exemple type d'un pays qu'on peut
+bloquer sans risque** (avec l'Indonésie) — c'est l'un des cas les moins
+risqués pour le SEO. Mueller ajoute : un blocage pays n'affecte jamais le
+classement dans ce pays (pas un levier SEO) et est trivial à contourner
+(VPN) — à voir comme une mesure de réduction de bruit/charge serveur, pas
+une protection étanche.
+
+**Nuance trouvée en creusant les retours utilisateurs réels (pas la doc
+seule)** : l'exemption Wordfence pour les crawlers vérifiés n'est pas
+garantie à 100% quelle que soit la règle de blocage — un fil de support
+WordPress.org documente une vraie IP Googlebot (confirmée par reverse DNS)
+bloquée malgré le réglage dédié. Le risque n'est pas spécifique à
+Singapour, mais à la fiabilité de l'exemption elle-même.
+
+**Recommandation donnée à l'opérateur** : (1) vérifier dans Wordfence →
+Firewall → Options que "How should we treat Google's crawlers" exempte
+bien les crawlers vérifiés (réglage global, pas lié au pays) ; (2)
+bloquer Singapour est raisonnable vu le volume, mais vérifier via Search
+Console (rapport Pages/Indexation) 3-7 jours après l'activation que le
+nombre de pages crawlées ne baisse pas, plutôt que de se fier uniquement
+à la théorie ; (3) vu que c'est contournable et sans effet sur le
+classement, un blocage permanent a surtout une valeur de réduction de
+bruit — cohérent avec la conclusion déjà documentée pour le trafic Chine
+(02/11/2026). Action elle-même hors de portée de ce sandbox (cPanel/
+wp-admin, comme toute configuration Wordfence).
+
+## Recommandations CTR (Option 1) — 3 sous-silos convertisseurs, 1er run réel (03/12/2026)
+
+Suite directe du chantier CTR confirmé par l'opérateur le même jour :
+**Option 1** (audit lecture seule + liste à traiter manuellement), enrichie
+d'une **recommandation de titre/meta inspirée des grandes marques du
+secteur énergie** (EDF, Engie, TotalEnergies, Enedis, GRDF, Selectra),
+scope confirmé = les 3 sous-silos convertisseurs (Facture Électricité,
+Contrat Électricité, Chèque énergie) déjà audités le même jour.
+
+**Nouveau script** `scripts-maintenance/generer_recommandations_ctr_convertisseurs.py`
+(lecture seule, aucune écriture WordPress ni BigQuery nulle part) :
+1. Reprend l'audit CTR déjà lancé (`auditer_ctr_potentiel_perdu.py
+   --sous-silo=...`), même fenêtre/seuils, même grille de CTR attendu —
+   **import direct** de `ctr_attendu()` (jamais une seconde copie de la
+   grille, même convention que `historiser_bilan_ctr_hebdo.py`/
+   `comparer_bilan_ctr.py`).
+2. Lit le titre/meta RankMath **actuels** depuis
+   `04_pipeline_seo.rankmath_seo_data` (déjà synchronisée, voir
+   `synchroniser_rankmath()` dans `pipeline.py`) jointe à
+   `02_cleaned.wp_url_mapping` — jamais d'appel WordPress live nécessaire
+   pour cette lecture.
+3. Appelle l'API Anthropic (même modèle Haiku que le reste du projet) pour
+   générer un titre (50-60 car.)/meta (140-160 car.) alternatif, avec
+   consigne explicite "inspire-toi du style des grandes marques du
+   secteur" + le même garde-fou anti-invention que l'agent ORCAAS existant
+   (jamais de chiffre/promesse inventé).
+4. Affiche un rapport avant/après dans le log — rien n'est jamais écrit
+   nulle part.
+
+**Distinct et volontairement indépendant de l'agent ORCAAS existant**
+(`agent_orcaas_corriger_seo_technique`, `pipeline.py`) qui corrige lui-même
+en écriture directe WP-CLI sans validation humaine (décision du
+01/09/2026) — ce mécanisme est à l'abandon côté usage depuis octobre 2026
+(voir "SEO technique délégué" plus haut) et n'est pas réutilisé ici par
+choix explicite : exactement l'inverse de ce que l'opérateur a demandé
+aujourd'hui (Option 1, lecture seule).
+
+**Testé en local avant le run réel** (BigQuery + API Anthropic mockés,
+sans réseau) : confirme zéro écriture BigQuery/WordPress. **Bug trouvé et
+corrigé par ce test** : un NaN pandas (colonne BigQuery NULL, ex.
+`rank_math_focus_keyword` absent) est **truthy** en Python (seul `0.0` est
+falsy), donc `valeur or fallback` ne retombait jamais sur le fallback et
+aurait affiché/envoyé "nan" au LLM à la place de "AUCUN" ou de la requête
+GSC réelle. Corrigé par une fonction `_val_ou_vide()` (même idiome `x != x`
+déjà utilisé ailleurs dans ce projet pour détecter un NaN, plutôt que
+d'importer pandas pour ça).
+
+**1er run réel** (pont GitHub Actions, `--jours=180 --top=15
+--sous-silo=facture-electricite,contrat-electricite,cheque-energie`,
+log `scripts-maintenance/logs/20261203-120136-...`) : **15 pages
+candidates, ≈66,0 clics manqués estimés sur 180j** pour ce top 15 (sous-
+ensemble du ≈80,3 déjà chiffré sur le top 30 complet le même jour).
+
+**Constat le plus important, au-delà des recommandations elles-mêmes** :
+**13 des 15 pages n'ont AUCUN titre/meta RankMath défini** (`rank_math_title`/
+`rank_math_description` NULL) — seules 2 pages
+(`justificatif-de-domicile`, `tarif-social-electricite-conditions-demande`,
+`comparer-fournisseurs-electricite-tarifs`) ont un snippet déjà rédigé.
+Pour les 13 autres, RankMath affiche par défaut un extrait auto-généré du
+contenu — le simple fait de définir un titre/meta volontaire est déjà une
+amélioration, indépendamment du style "grande marque" demandé. Priorité
+la plus actionnable : ces 13 pages d'abord.
+
+**Détail complet (titre actuel, titre/meta recommandés, technique
+empruntée) pour les 15 pages** : voir le log committé
+`scripts-maintenance/logs/20261203-120136-generer_recommandations_ctr_convertisseurs.log`
+— non reproduit intégralement ici pour ne pas alourdir ce fichier.
+
+**Aucune action corrective appliquée** — lecture seule par design, comme
+demandé. L'application (ou non) de chaque recommandation reste éditoriale
+et manuelle, opérateur uniquement (wp-admin → RankMath, champ "Titre SEO"/
+"Meta description" par article).
