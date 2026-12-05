@@ -1,0 +1,49 @@
+# Execution du 2026-12-05T18:14:25Z
+# Script    : scripts-maintenance/consolider_maillage_clusters_cannibalisation.py
+# Arguments : --apply --limite=5
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+⚙️ Mode : --apply (ECRITURE REELLE) — fenetre GSC 365j, seuil bruit 15 impressions
+⚙️ Limite canari : 5 ajout(s) maximum
+
+📥 [1/5] historique_publications -- construction des clusters editoriaux sitewide...
+   1226 articles charges — 48 groupe(s) editorial(aux) brut(s) (meme forme de titre, meme silo/sous-silo), tous silos confondus
+   1225 URL(s) avec un silo connu (utilise pour filtrer la fusion GSC plus bas)
+
+📥 [2/5] Requetes GSC en concurrence interne (toutes pages, pas seulement le top 2)...
+   1728 requete(s) en concurrence interne, 910 URL(s) distinctes impliquees
+   -> 2948 paire(s) de vrais articles co-recurrentes sur >= 2 requetes distinctes (signal robuste), 4 requete(s) ecartee(s) comme bruit/generique, 55 requete(s) ecartee(s) car moins de 2 vraies pages-articles impliquees
+
+📥 [3/5] Totaux GSC par URL (trafic reel, toutes requetes confondues)...
+   1083 URL(s) avec du trafic GSC mesure sur la fenetre
+
+📥 [4/5] Statut d'indexation Google connu (table manuelle, peut etre vide/partielle)...
+   495 URL(s) avec un statut d'indexation connu
+
+   74 cluster(s) APRES fusion des deux sources (cannibalisation GSC + similarite editoriale, doublons de perimetre elimines)
+
+   Scission des clusters surdimensionnes (> 15 articles) par mots-cles significatifs du titre : 7 cluster(s) resserre(s), 40 article(s) isole(s) (ne forment plus de doublon une fois le vocabulaire commun du cluster retire)
+   -> 95 cluster(s) final(aux) apres scission
+
+
+📊 95 cluster(s) a traiter pour la consolidation de maillage.
+
+🔎 Comptage des liens internes deja entrants (pour le choix du gagnant)...
+   1273 articles scannes, 1137 URL(s) ciblees par au moins un lien
+
+CLUSTER 1/95 — gagnant : post_id=10830 "Électricité : combien économiser en changeant de" (position=38.1875, clics=0, liens_entrants=5)
+   + post_id=9257 "Changement fournisseur électricité : procédure et délais" -> ajoute un lien vers post_id=10830
+   + post_id=12394 "Changement de fournisseur électricité : checklist" -> ajoute un lien vers post_id=10830
+   + post_id=13407 "Changement fournisseur électricité : checklist complète" -> ajoute un lien vers post_id=10830
+   + post_id=5800 "Changement fournisseur électricité : procédure et économies" -> ajoute un lien vers post_id=10830
+   + post_id=8578 "Changer de fournisseur électricité : comparateur et" -> ajoute un lien vers post_id=10830
+   ⏸️ Limite canari atteinte, arret.
