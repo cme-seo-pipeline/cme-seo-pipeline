@@ -1,0 +1,100 @@
+# Execution du 2026-12-05T13:00:41Z
+# Script    : scripts-maintenance/diagnostiquer_titres_trop_longs_0512.py
+# Arguments : 
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+28 article(s) avec un rank_math_title > 60 caracteres.
+
+======================================================================
+AVANT le deploiement du 2026-12-04 : 25
+======================================================================
+  [2026-08-22 20:52:42.294827+00:00] post_id=6663 (62 car.)
+    Aides au chauffage gaz 2026 : les subventions à ne pas manquer
+    https://www.comprendre-mon-energie.fr/gaz/chauffage-gaz/aides-chauffage-gaz-2026-0822/
+  [2026-08-17 03:16:15.538340+00:00] post_id=6290 (68 car.)
+    Aides pour changer de compteur électrique : financement et démarches
+    https://www.comprendre-mon-energie.fr/electricite/compteur/aides-changer-compteur-electricite/
+  [2026-08-14 08:52:40.699367+00:00] post_id=6004 (64 car.)
+    Thermostat intelligent chauffage électrique : économies et aides
+    https://www.comprendre-mon-energie.fr/electricite/chauffage-electricite/thermostat-intelligent-chauffage-electrique/
+  [2026-08-13 03:08:21.769469+00:00] post_id=5637 (63 car.)
+    Résiliation électricité déménagement : procédure dès maintenant
+    https://www.comprendre-mon-energie.fr/electricite/demenagement/resilier-electricite-demenagement-0813/
+  [2026-08-13 03:06:16.119688+00:00] post_id=5633 (64 car.)
+    Éco-PTZ travaux éligibles : liste complète et demande en ligne  
+    https://www.comprendre-mon-energie.fr/aide-energetique/eco-pret-a-taux-zero/travaux-eligibles-eco-ptz-2025/
+  [2026-08-12 03:06:17.136689+00:00] post_id=5591 (67 car.)
+    Installation chauffe-eau thermodynamique : votre devis en 2 minutes
+    https://www.comprendre-mon-energie.fr/aide-energetique/aides-chauffe-eau-thermodynamique/installation-chauffe-eau-thermodynamique-guide/
+  [2026-08-12 03:04:11.765132+00:00] post_id=5587 (61 car.)
+    Comment fonctionne une chaudière gaz ? Guide complet et devis
+    https://www.comprendre-mon-energie.fr/gaz/chauffage-gaz/fonctionnement-chaudiere-gaz-0812/
+  [2026-08-11 03:06:59.292479+00:00] post_id=5539 (70 car.)
+    Isolez vos combles perdus et respectez les normes | Devis en 2 minutes
+    https://www.comprendre-mon-energie.fr/aide-energetique/aides-combles-perdus/isolation-combles-perdus-installation-etapes/
+  [2026-08-11 03:05:50.448460+00:00] post_id=5537 (65 car.)
+    Installez votre chaudière gaz et obtenez votre devis en 2 minutes
+    https://www.comprendre-mon-energie.fr/renovation-energetique/chaudiere/installation-chaudiere-gaz-condensation/
+  [2026-08-11 03:04:39.878978+00:00] post_id=5535 (64 car.)
+    Obtenez les aides sur vos factures gaz et faites vos simulations
+    https://www.comprendre-mon-energie.fr/gaz/facture-gaz/aides-facture-gaz-2024/
+  [2026-08-05 03:06:07.281716+00:00] post_id=5308 (67 car.)
+    MaPrimeRénov' 2025 : Estimation et calcul des aides selon le profil
+    https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/calcul-montant-maprimerenov/
+  [2026-08-05 03:04:05.233334+00:00] post_id=5304 (68 car.)
+    Résiliation contrat gaz : demandez votre résiliation dès aujourd'hui
+    https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/resilier-contrat-gaz-0805/
+  [2026-08-03 03:06:22.659009+00:00] post_id=5231 (72 car.)
+    Chauffe-eau thermodynamique vs chauffe-eau électrique : Lequel choisir ?
+    https://www.comprendre-mon-energie.fr/aide-energetique/aides-chauffe-eau-thermodynamique/chauffe-eau-thermodynamique-vs-electrique-0803/
+  [2026-08-02 03:07:11.729692+00:00] post_id=5186 (63 car.)
+    Chauffe-eau solaire ou thermodynamique : quel système choisir ?
+    https://www.comprendre-mon-energie.fr/solaire/chauffe-eau-solaire/chauffe-eau-solaire-vs-thermodynamique-0802/
+  [2026-08-02 03:05:00.522455+00:00] post_id=5182 (61 car.)
+    Isolant thermique : quel matériau choisir pour votre maison ?
+    https://www.comprendre-mon-energie.fr/renovation-energetique/isolation/isolant-thermique-quel-materiau-choisir/
+  [2026-07-30 03:07:24.265442+00:00] post_id=5054 (67 car.)
+    MaPrimeRénov' panneaux solaires 2025 : montants réels et conditions
+    https://www.comprendre-mon-energie.fr/solaire/panneaux-solaires/maprimerenov-panneaux-solaires-2025/
+  [2026-07-29 03:07:55.410753+00:00] post_id=5005 (65 car.)
+    Fournisseurs électricité sans engagement : liberté et flexibilité
+    https://www.comprendre-mon-energie.fr/electricite/comparatifs-fournisseurs-electricite/fournisseurs-electricite-sans-engagement/
+  [2026-07-25 03:08:47.445444+00:00] post_id=4859 (66 car.)
+    Coût installation compteur électrique : votre demande en 2 minutes
+    https://www.comprendre-mon-energie.fr/electricite/compteur/cout-installation-compteur-electricite/
+  [2026-07-25 03:07:46.363055+00:00] post_id=4857 (71 car.)
+    Panneaux solaires monocristallins vs polycristallins : lequel choisir ?
+    https://www.comprendre-mon-energie.fr/solaire/panneaux-solaires/panneaux-solaires-monocristallins-vs-polycristallins/
+  [2026-07-25 03:06:34.810395+00:00] post_id=4855 (63 car.)
+    Installation chauffe-eau thermodynamique : étapes et coûts 2026
+    https://www.comprendre-mon-energie.fr/aide-energetique/aides-chauffe-eau-thermodynamique/installation-chauffe-eau-thermodynamique-etapes-couts/
+  [2026-07-22 03:08:40.287764+00:00] post_id=4745 (63 car.)
+    Meilleur fournisseur électricité 2026 : comparatif tarifs réels
+    https://www.comprendre-mon-energie.fr/electricite/comparatifs-fournisseurs-electricite/meilleur-fournisseur-electricite-2026-comparatif-tarifs/
+  [2026-07-17 03:07:15.138139+00:00] post_id=4537 (63 car.)
+    Diagnostic système solaire combiné : évaluer votre installation
+    https://www.comprendre-mon-energie.fr/solaire/systeme-solaire-combine/diagnostic-systeme-solaire-combine/
+  [2026-07-16 03:11:54.223824+00:00] post_id=4495 (62 car.)
+    Installation batterie solaire : branchement et mise en service
+    https://www.comprendre-mon-energie.fr/solaire/batterie-panneaux-solaires/installation-batterie-solaire-branchement/
+  [2026-07-13 05:24:33.634228+00:00] post_id=4362 (64 car.)
+    Cumul des aides énergétiques 2025 : ce que vous pouvez vraimment
+    https://www.comprendre-mon-energie.fr/aide-energetique/prime-energie/cumul-aides-energetiques-2025/
+  [2026-06-27 11:46:42.186515+00:00] post_id=3818 (64 car.)
+    Prime énergie 2025 : comment ça marche et qui peut en bénéficier
+    https://www.comprendre-mon-energie.fr/aide-energetique/prime-energie/fonctionnement-prime-energie/
+
+======================================================================
+APRES le deploiement du 2026-12-04 (la consigne n'a PAS suffi) : 0
+======================================================================
+
+======================================================================
+SANS DATE DE PUBLICATION CONNUE (hors historique_publications) : 3
+======================================================================
+  post_id=155 (64 car.) : Informations Légales &amp; Protection des Données | Observatoire
+  post_id=563 (66 car.) : Changer Fournisseur Électricité : offres électricité et changement
+  post_id=3922 (64 car.) : Comparateur Énergie Gaz &amp; Électricité : Tarifs, Fournisseurs
+
+======================================================================
+BILAN : 25 avant / 0 apres le deploiement de la consigne / 3 sans date connue, sur 28 au total.
