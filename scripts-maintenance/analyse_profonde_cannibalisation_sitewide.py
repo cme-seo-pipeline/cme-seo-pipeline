@@ -194,13 +194,14 @@ def lister_tous_les_posts(limite_articles=None):
     return posts
 
 
-def main():
-    jours, impressions_min, limite_articles = parse_args()
-    print(f"⚙️ Fenetre GSC : {jours} jours — seuil de bruit : {impressions_min} impressions cumulees")
-    if limite_articles:
-        print(f"⚙️ Limite de test WordPress : {limite_articles} articles")
-    print()
-
+def construire_clusters(jours, impressions_min, limite_articles=None):
+    """Reconstruit les clusters de cannibalisation/duplication (meme logique
+    exactement que celle validee par 6 iterations reelles dans ce script --
+    extraite ici pour etre reutilisee par un script de consolidation sans
+    dupliquer une logique aussi delicate). Retourne un dict avec tout ce
+    qu'un appelant a besoin : clusters_urls, url_vers_ligne, les noms de
+    colonnes historique_publications, et les donnees GSC brutes par URL.
+    """
     client = bigquery.Client(project=PROJECT_ID)
 
     # --- 0. historique_publications, recupere EN PREMIER (avant le calcul
@@ -575,6 +576,39 @@ def main():
           f"{nb_articles_isoles_apres_scission} article(s) isole(s) (ne forment plus de doublon "
           f"une fois le vocabulaire commun du cluster retire)")
     print(f"   -> {len(clusters_urls)} cluster(s) final(aux) apres scission\n")
+
+    return {
+        "clusters_urls": clusters_urls,
+        "url_vers_ligne": url_vers_ligne,
+        "col_titre": col_titre,
+        "col_post": col_post,
+        "col_date": col_date,
+        "col_silo": col_silo,
+        "col_sous_silo": col_sous_silo,
+        "totaux_par_url": totaux_par_url,
+        "requetes_par_url": requetes_par_url,
+        "indexation_par_url": indexation_par_url,
+    }
+
+
+def main():
+    jours, impressions_min, limite_articles = parse_args()
+    print(f"⚙️ Fenetre GSC : {jours} jours — seuil de bruit : {impressions_min} impressions cumulees")
+    if limite_articles:
+        print(f"⚙️ Limite de test WordPress : {limite_articles} articles")
+    print()
+
+    resultat = construire_clusters(jours, impressions_min, limite_articles)
+    clusters_urls = resultat["clusters_urls"]
+    url_vers_ligne = resultat["url_vers_ligne"]
+    col_titre = resultat["col_titre"]
+    col_post = resultat["col_post"]
+    col_date = resultat["col_date"]
+    col_silo = resultat["col_silo"]
+    col_sous_silo = resultat["col_sous_silo"]
+    totaux_par_url = resultat["totaux_par_url"]
+    requetes_par_url = resultat["requetes_par_url"]
+    indexation_par_url = resultat["indexation_par_url"]
 
     # --- 5. Maillage interne reel : reverse-index URL -> articles vivants
     #        qui la lient (necessaire pour evaluer le risque d'une
