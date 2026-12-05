@@ -110,7 +110,28 @@ def normaliser_forme(titre):
 
 
 def norm_url(u):
-    return (u or "").strip().rstrip('/')
+    """Normalise une URL pour la comparaison/le regroupement. Retire aussi
+    le fragment (#...) : des donnees GSC reelles peuvent exposer plusieurs
+    'page' distinctes pour le MEME article (ex. plusieurs ancres #section
+    d'une page a accordeon) -- sans ce retrait, ces fragments d'une seule
+    et meme page seraient a tort traites comme des articles distincts en
+    concurrence entre eux (trouve en conditions reelles lors du premier
+    run de ce script, cf. historique git)."""
+    return (u or "").strip().split('#', 1)[0].rstrip('/')
+
+
+# Requetes generiques/de marque qui apparaissent sur un grand nombre de
+# pages sans rapport entre elles avec un volume marginal chacune (le nom
+# du site, des mots ultra-generiques) -- deja documente ailleurs dans ce
+# projet comme n'etant PAS un cas de duplication de contenu (cf. CLAUDE.md,
+# audit de cannibalisation du 01/11/2026 : "mon energie"/"mon énérgie",
+# page d'accueil vs page outil -- jamais un doublon editorial). Exclues de
+# la fusion par union-find pour ne pas creer de ponts artificiels entre
+# des clusters sans rapport reel entre eux.
+REQUETES_GENERIQUES_EXCLUES = {
+    "comprendre mon energie", "comprendre mon énergie", "mon energie", "mon énérgie",
+    "oui", "non",
+}
 
 
 def colonne(df, *candidats):
@@ -192,13 +213,42 @@ def main():
         requetes_par_url[norm_url(row["page"])].append(
             (row["query"], int(row["impressions"]), int(row["clics"]), float(row["position_moyenne"]))
         )
+
     # Pour l'union-find plus bas : pour chaque requete, l'ensemble des pages
-    # qui se la disputent doit etre fusionne dans un seul cluster.
-    requetes_par_url_brut_pour_union = [
-        grp["page"].tolist() for _, grp in df_cannib.groupby("query")
-    ] if not df_cannib.empty else []
+    # qui se la disputent doit etre fusionne dans un seul cluster -- MAIS
+    # uniquement si cette requete est un signal de concurrence reel, pas du
+    # bruit. Sans ce filtre de qualite, le premier run reel de ce script a
+    # produit un "cluster" de 928 articles (quasi tout le site) : des
+    # requetes generiques/de marque (le nom du site, "oui") ou des requetes
+    # de tres longue traine ou chaque page ne capte qu'1-2 impressions
+    # creent des ponts transitifs artificiels entre des sujets totalement
+    # sans rapport (l'union-find fusionne transitivement A-B puis B-C des
+    # qu'une seule requete, meme du bruit, relie B aux deux). Meme logique
+    # de qualite que la classification "forte" de detecter_cannibalisation_gsc.py
+    # (la 2e page doit capter une part significative des impressions et se
+    # classer dans une zone plausible), reprise ici comme condition
+    # d'eligibilite a la fusion plutot que de simple affichage.
+    PART_MIN_DEUXIEME_PAGE = 0.15
+    POSITION_MAX_DEUXIEME_PAGE = 50
+    requetes_par_url_brut_pour_union = []
+    nb_requetes_exclues_bruit = 0
+    if not df_cannib.empty:
+        for q, grp in df_cannib.groupby("query"):
+            if q.strip().lower() in REQUETES_GENERIQUES_EXCLUES:
+                nb_requetes_exclues_bruit += 1
+                continue
+            grp_triee = grp.sort_values("impressions", ascending=False).reset_index(drop=True)
+            total = grp_triee["impressions"].sum()
+            deuxieme = grp_triee.iloc[1]
+            part_deuxieme = (deuxieme["impressions"] / total) if total else 0
+            if part_deuxieme >= PART_MIN_DEUXIEME_PAGE and deuxieme["position_moyenne"] <= POSITION_MAX_DEUXIEME_PAGE:
+                requetes_par_url_brut_pour_union.append(grp_triee["page"].tolist())
+            else:
+                nb_requetes_exclues_bruit += 1
     print(f"   {df_cannib['query'].nunique() if not df_cannib.empty else 0} requete(s) en concurrence interne, "
-          f"{len(requetes_par_url)} URL(s) distinctes impliquees\n")
+          f"{len(requetes_par_url)} URL(s) distinctes impliquees")
+    print(f"   -> {len(requetes_par_url_brut_pour_union)} requete(s) retenue(s) pour la fusion de clusters "
+          f"(signal reel), {nb_requetes_exclues_bruit} ecartee(s) comme bruit/generique\n")
 
     # --- 2. Totaux GSC par URL (independamment de toute cannibalisation) --
     #        la vraie valeur organique de chaque page, fenetre identique.
