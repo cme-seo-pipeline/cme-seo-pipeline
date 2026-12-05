@@ -1,0 +1,42 @@
+# Execution du 2026-12-05T12:51:17Z
+# Script    : scripts-maintenance/diagnostiquer_3xx_trafic_organique_0512.py
+# Arguments : 
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+Lecture des pages avec trafic GSC reel sur 90 jours...
+958 pages avec trafic GSC reel sur la periode.
+
+  ... 100/958 verifiees
+  ... 200/958 verifiees
+  ... 300/958 verifiees
+  ... 400/958 verifiees
+  ... 500/958 verifiees
+  ... 600/958 verifiees
+  ... 700/958 verifiees
+  ... 800/958 verifiees
+  ... 900/958 verifiees
+
+======================================================================
+BILAN : 5 URL(s) qui redirigent (3xx) MAIS recoivent encore du trafic GSC reel sur 90j :
+======================================================================
+
+  https://www.comprendre-mon-energie.fr/attestation-de-contrat-delectricite/
+    HTTP 301 -> https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/attestation-de-contrat-delectricite/
+    Trafic GSC : 3 clics, 2097 impressions sur 90j
+
+  https://www.comprendre-mon-energie.fr/aide-etat-thermostat-connecte/
+    HTTP 301 -> https://www.comprendre-mon-energie.fr/aide-energetique/prime-energie/aide-etat-thermostat-connecte/
+    Trafic GSC : 0 clics, 382 impressions sur 90j
+
+  https://www.comprendre-mon-energie.fr/cheque-energie-2026/
+    HTTP 301 -> https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-2026/
+    Trafic GSC : 0 clics, 162 impressions sur 90j
+
+  https://www.comprendre-mon-energie.fr/comprendre-sa-facture-delectricite/
+    HTTP 301 -> https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/comprendre-sa-facture-delectricite/
+    Trafic GSC : 0 clics, 211 impressions sur 90j
+
+  https://www.comprendre-mon-energie.fr/reduire-sa-facture-delectricite/
+    HTTP 301 -> https://www.comprendre-mon-energie.fr/electricite/facture-electricite/reduire-sa-facture-delectricite/
+    Trafic GSC : 0 clics, 23 impressions sur 90j
