@@ -1,0 +1,339 @@
+# Execution du 2026-12-05T15:33:53Z
+# Script    : scripts-maintenance/auditer_ctr_potentiel_perdu.py
+# Arguments : --jours=180 --position-max=70 --impressions-min=5 --top=50
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+🔎 Bilan CTR — fenetre glissante : 180 derniers jours — 'fort potentiel' = position moyenne <= 70.0 et >= 5 impressions cumulees
+
+⚠️ Le CTR attendu utilise une grille sectorielle INDICATIVE (pas une courbe propre a ce site, volume encore trop faible pour en construire une fiable) -- a lire comme un ordre de grandeur, pas une cible exacte.
+
+==========================================================================================
+BILAN CTR PAR SILO
+==========================================================================================
+  1. Gaz                       clics=53    impr.=39437   pos.moy=39.4  CTR reel=0.13%  CTR attendu≈0.20%  ecart=+0.07pts
+  5. Electricite               clics=24    impr.=46328   pos.moy=40.9  CTR reel=0.05%  CTR attendu≈0.20%  ecart=+0.15pts
+  3. Aide Energetique          clics=10    impr.=36471   pos.moy=39.2  CTR reel=0.03%  CTR attendu≈0.20%  ecart=+0.17pts
+  4. Solaire                   clics=1     impr.=10622   pos.moy=44.6  CTR reel=0.01%  CTR attendu≈0.20%  ecart=+0.19pts
+  changer-de-fournisseur       clics=0     impr.=18      pos.moy=88.8  CTR reel=0.00%  CTR attendu≈0.20%  ecart=+0.20pts
+  comparateur-energie          clics=0     impr.=15      pos.moy=89.7  CTR reel=0.00%  CTR attendu≈0.20%  ecart=+0.20pts
+  comprendre-mecanisme-heures-creuses-heures-pleines clics=0     impr.=10      pos.moy=18.9  CTR reel=0.00%  CTR attendu≈1.00%  ecart=+1.00pts
+  2. Renovation Energetique    clics=0     impr.=6586    pos.moy=42.1  CTR reel=0.00%  CTR attendu≈0.20%  ecart=+0.20pts
+  installer-une-pompe-a-chaleur clics=0     impr.=2       pos.moy=65.0  CTR reel=0.00%  CTR attendu≈0.20%  ecart=+0.20pts
+  pompe-a-chaleur-air-air      clics=0     impr.=3       pos.moy=22.7  CTR reel=0.00%  CTR attendu≈0.50%  ecart=+0.50pts
+  pompe-a-chaleur-piscine      clics=0     impr.=5       pos.moy=36.0  CTR reel=0.00%  CTR attendu≈0.20%  ecart=+0.20pts
+  seche-linge-pompe-a-chaleur  clics=0     impr.=9       pos.moy=29.9  CTR reel=0.00%  CTR attendu≈0.50%  ecart=+0.50pts
+  solutions-pompe-a-chaleur    clics=0     impr.=16      pos.moy=59.9  CTR reel=0.00%  CTR attendu≈0.20%  ecart=+0.20pts
+  contact                      clics=0     impr.=35      pos.moy=26.1  CTR reel=0.00%  CTR attendu≈0.50%  ecart=+0.50pts
+
+==========================================================================================
+ARTICLES A FORT POTENTIEL MAIS CTR FAIBLE (position <= 70.0, >= 5 impr., top 50 par clics manques estimes)
+==========================================================================================
+
+  #1 — https://www.comprendre-mon-energie.fr/attestation-de-contrat-delectricite/
+     5. Electricite / 
+     Position moyenne : 11.0   Impressions : 4053   Clics reels : 7
+     CTR reel : 0.17%   CTR attendu≈ : 1.50%   ecart : +1.33 pts
+     ≈ Clics manques estimes sur la fenetre : 53.8
+
+  #2 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/justificatif-de-domicile/
+     5. Electricite / facture-electricite
+     Position moyenne : 13.0   Impressions : 1800   Clics reels : 1
+     CTR reel : 0.06%   CTR attendu≈ : 1.50%   ecart : +1.44 pts
+     ≈ Clics manques estimes sur la fenetre : 26.0
+
+  #3 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/prix-bouteille-gaz-2026-tarifs-1015-2/
+     1. Gaz / bouteilles
+     Position moyenne : 10.6   Impressions : 2000   Clics reels : 14
+     CTR reel : 0.70%   CTR attendu≈ : 1.50%   ecart : +0.80 pts
+     ≈ Clics manques estimes sur la fenetre : 16.0
+
+  #4 — https://www.comprendre-mon-energie.fr/aide-energetique/aides-chauffe-eau-thermodynamique/installation-chauffe-eau-thermodynamique-etapes-1101/
+     3. Aide Energetique / aides-chauffe-eau-thermodynamique
+     Position moyenne : 7.0   Impressions : 332   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 4.00%   ecart : +4.00 pts
+     ≈ Clics manques estimes sur la fenetre : 13.3
+
+  #5 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/prix-bouteille-gaz-2026-tarifs/
+     1. Gaz / bouteilles
+     Position moyenne : 8.5   Impressions : 835   Clics reels : 14
+     CTR reel : 1.68%   CTR attendu≈ : 3.00%   ecart : +1.32 pts
+     ≈ Clics manques estimes sur la fenetre : 11.1
+
+  #6 — https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/resilition-contrat-electricite-delais-legaux/
+     5. Electricite / contrat-electricite
+     Position moyenne : 9.0   Impressions : 360   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 3.00%   ecart : +3.00 pts
+     ≈ Clics manques estimes sur la fenetre : 10.8
+
+  #7 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-travaux-eligibles-non-eligibles/
+     3. Aide Energetique / maprimerenov
+     Position moyenne : 21.5   Impressions : 2081   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.50%   ecart : +0.50 pts
+     ≈ Clics manques estimes sur la fenetre : 10.4
+
+  #8 — https://www.comprendre-mon-energie.fr/aide-energetique/aides-chauffe-eau-thermodynamique/prix-chauffe-eau-thermodynamique-budget/
+     3. Aide Energetique / aides-chauffe-eau-thermodynamique
+     Position moyenne : 8.7   Impressions : 245   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 3.00%   ecart : +3.00 pts
+     ≈ Clics manques estimes sur la fenetre : 7.3
+
+  #9 — https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/meilleur-fournisseur-gaz-2024-comparatif/
+     1. Gaz / comparatifs-fournisseurs-gaz
+     Position moyenne : 29.2   Impressions : 1272   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.50%   ecart : +0.50 pts
+     ≈ Clics manques estimes sur la fenetre : 6.4
+
+  #10 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/estimation-facture-electricite-simuler-consommation/
+     5. Electricite / facture-electricite
+     Position moyenne : 36.1   Impressions : 3068   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.20%   ecart : +0.20 pts
+     ≈ Clics manques estimes sur la fenetre : 6.1
+
+  #11 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-demarches-obtention-guide/
+     3. Aide Energetique / maprimerenov
+     Position moyenne : 14.6   Impressions : 406   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 1.50%   ecart : +1.50 pts
+     ≈ Clics manques estimes sur la fenetre : 6.1
+
+  #12 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/comment-fonctionne-maprimerenov-1018/
+     3. Aide Energetique / maprimerenov
+     Position moyenne : 18.3   Impressions : 503   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 1.00%   ecart : +1.00 pts
+     ≈ Clics manques estimes sur la fenetre : 5.0
+
+  #13 — https://www.comprendre-mon-energie.fr/solaire/panneaux-solaires/page/2/
+     4. Solaire / panneaux-solaires
+     Position moyenne : 6.9   Impressions : 115   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 4.00%   ecart : +4.00 pts
+     ≈ Clics manques estimes sur la fenetre : 4.6
+
+  #14 — https://www.comprendre-mon-energie.fr/aide-energetique/aides-chauffe-eau-thermodynamique/prix-chauffe-eau-thermodynamique-tarifs-1001/
+     3. Aide Energetique / aides-chauffe-eau-thermodynamique
+     Position moyenne : 16.0   Impressions : 454   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 1.00%   ecart : +1.00 pts
+     ≈ Clics manques estimes sur la fenetre : 4.5
+
+  #15 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-fonctionnement-systeme-complet/
+     3. Aide Energetique / maprimerenov
+     Position moyenne : 12.6   Impressions : 278   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 1.50%   ecart : +1.50 pts
+     ≈ Clics manques estimes sur la fenetre : 4.2
+
+  #16 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/recharge-bouteille-gaz-guide-tarifs/
+     1. Gaz / bouteilles
+     Position moyenne : 17.0   Impressions : 397   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 1.00%   ecart : +1.00 pts
+     ≈ Clics manques estimes sur la fenetre : 4.0
+
+  #17 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-vs-autres-aides-comparatif-1020/
+     3. Aide Energetique / maprimerenov
+     Position moyenne : 17.8   Impressions : 361   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 1.00%   ecart : +1.00 pts
+     ≈ Clics manques estimes sur la fenetre : 3.6
+
+  #18 — https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/comparer-contrats-gaz-moins-cher/
+     1. Gaz / contrat-gaz
+     Position moyenne : 27.7   Impressions : 1103   Clics reels : 2
+     CTR reel : 0.18%   CTR attendu≈ : 0.50%   ecart : +0.32 pts
+     ≈ Clics manques estimes sur la fenetre : 3.5
+
+  #19 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-eligibilite-2026-qui-peut-recevoir/
+     3. Aide Energetique / cheque-energie
+     Position moyenne : 15.3   Impressions : 450   Clics reels : 1
+     CTR reel : 0.22%   CTR attendu≈ : 1.00%   ecart : +0.78 pts
+     ≈ Clics manques estimes sur la fenetre : 3.5
+
+  #20 — https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/gaz-naturel-vs-propane-fournisseur-0905/
+     1. Gaz / comparatifs-fournisseurs-gaz
+     Position moyenne : 7.6   Impressions : 86   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 4.00%   ecart : +4.00 pts
+     ≈ Clics manques estimes sur la fenetre : 3.4
+
+  #21 — https://www.comprendre-mon-energie.fr/gaz/comparatifs-fournisseurs-gaz/fournisseurs-gaz-moins-chers-classement/
+     1. Gaz / comparatifs-fournisseurs-gaz
+     Position moyenne : 36.0   Impressions : 1712   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.20%   ecart : +0.20 pts
+     ≈ Clics manques estimes sur la fenetre : 3.4
+
+  #22 — https://www.comprendre-mon-energie.fr/aide-energetique/aides-chauffe-eau-thermodynamique/eco-ptz-chauffe-eau-thermodynamique/
+     3. Aide Energetique / aides-chauffe-eau-thermodynamique
+     Position moyenne : 10.7   Impressions : 228   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 1.50%   ecart : +1.50 pts
+     ≈ Clics manques estimes sur la fenetre : 3.4
+
+  #23 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-delais-versement-statut/
+     3. Aide Energetique / maprimerenov
+     Position moyenne : 8.2   Impressions : 109   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 3.00%   ecart : +3.00 pts
+     ≈ Clics manques estimes sur la fenetre : 3.3
+
+  #24 — https://www.comprendre-mon-energie.fr/renovation-energetique/chauffe-eau-thermodynamique/prix-chauffe-eau-thermodynamique-2024/
+     2. Renovation Energetique / chauffe-eau-thermodynamique
+     Position moyenne : 16.6   Impressions : 315   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 1.00%   ecart : +1.00 pts
+     ≈ Clics manques estimes sur la fenetre : 3.1
+
+  #25 — https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparaison-tarifs-gaz-fournisseurs/
+     1. Gaz / facture-gaz
+     Position moyenne : 35.8   Impressions : 1292   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.20%   ecart : +0.20 pts
+     ≈ Clics manques estimes sur la fenetre : 2.6
+
+  #26 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/tarif-social-electricite-conditions-demande/
+     5. Electricite / facture-electricite
+     Position moyenne : 12.2   Impressions : 638   Clics reels : 7
+     CTR reel : 1.10%   CTR attendu≈ : 1.50%   ecart : +0.40 pts
+     ≈ Clics manques estimes sur la fenetre : 2.6
+
+  #27 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/tarif-electricite-comprendre-calcul-prix/
+     5. Electricite / facture-electricite
+     Position moyenne : 55.0   Impressions : 1240   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.20%   ecart : +0.20 pts
+     ≈ Clics manques estimes sur la fenetre : 2.5
+
+  #28 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/cout-tarif-electricite-facteurs/
+     5. Electricite / facture-electricite
+     Position moyenne : 29.0   Impressions : 482   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.50%   ecart : +0.50 pts
+     ≈ Clics manques estimes sur la fenetre : 2.4
+
+  #29 — https://www.comprendre-mon-energie.fr/aide-energetique/aide-pompe-a-chaleur/pompe-chaleur-air-air-prix-installation-roi-1113/
+     3. Aide Energetique / aide-pompe-a-chaleur
+     Position moyenne : 32.0   Impressions : 1165   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.20%   ecart : +0.20 pts
+     ≈ Clics manques estimes sur la fenetre : 2.3
+
+  #30 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/cheques-energie-electricite-obtenir-utiliser/
+     5. Electricite / facture-electricite
+     Position moyenne : 39.8   Impressions : 1158   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.20%   ecart : +0.20 pts
+     ≈ Clics manques estimes sur la fenetre : 2.3
+
+  #31 — https://www.comprendre-mon-energie.fr/renovation-energetique/renovation-globale/
+     2. Renovation Energetique / renovation-globale
+     Position moyenne : 8.2   Impressions : 76   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 3.00%   ecart : +3.00 pts
+     ≈ Clics manques estimes sur la fenetre : 2.3
+
+  #32 — https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/types-contrats-electricite-conditions/
+     5. Electricite / contrat-electricite
+     Position moyenne : 27.0   Impressions : 450   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.50%   ecart : +0.50 pts
+     ≈ Clics manques estimes sur la fenetre : 2.2
+
+  #33 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-montant-conditions-beneficiaires/
+     3. Aide Energetique / cheque-energie
+     Position moyenne : 23.9   Impressions : 443   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.50%   ecart : +0.50 pts
+     ≈ Clics manques estimes sur la fenetre : 2.2
+
+  #34 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/comparer-fournisseurs-electricite-tarifs/
+     5. Electricite / facture-electricite
+     Position moyenne : 45.5   Impressions : 1062   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.20%   ecart : +0.20 pts
+     ≈ Clics manques estimes sur la fenetre : 2.1
+
+  #35 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/comment-fonctionne-maprimerenov-dossier/
+     3. Aide Energetique / maprimerenov
+     Position moyenne : 19.1   Impressions : 309   Clics reels : 1
+     CTR reel : 0.32%   CTR attendu≈ : 1.00%   ecart : +0.68 pts
+     ≈ Clics manques estimes sur la fenetre : 2.1
+
+  #36 — https://www.comprendre-mon-energie.fr/renovation-energetique/pompe-a-chaleur/aides-pompe-a-chaleur-2024-0812/
+     2. Renovation Energetique / pompe-a-chaleur
+     Position moyenne : 20.3   Impressions : 415   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.50%   ecart : +0.50 pts
+     ≈ Clics manques estimes sur la fenetre : 2.1
+
+  #37 — https://www.comprendre-mon-energie.fr/renovation-energetique/bilan-energetique/bilan-thermique-maison-methode-interpretation/
+     2. Renovation Energetique / bilan-energetique
+     Position moyenne : 25.1   Impressions : 414   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.50%   ecart : +0.50 pts
+     ≈ Clics manques estimes sur la fenetre : 2.1
+
+  #38 — https://www.comprendre-mon-energie.fr/gaz/contrat-gaz/changer-fournisseur-gaz-demarches/
+     1. Gaz / contrat-gaz
+     Position moyenne : 34.3   Impressions : 1028   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.20%   ecart : +0.20 pts
+     ≈ Clics manques estimes sur la fenetre : 2.1
+
+  #39 — https://www.comprendre-mon-energie.fr/renovation-energetique/isolation/prix-isolation-maison-devis-2024/
+     2. Renovation Energetique / isolation
+     Position moyenne : 44.2   Impressions : 998   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.20%   ecart : +0.20 pts
+     ≈ Clics manques estimes sur la fenetre : 2.0
+
+  #40 — https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/duree-conditions-legales-contrat-electricite/
+     5. Electricite / contrat-electricite
+     Position moyenne : 8.6   Impressions : 61   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 3.00%   ecart : +3.00 pts
+     ≈ Clics manques estimes sur la fenetre : 1.8
+
+  #41 — https://www.comprendre-mon-energie.fr/electricite/facture-electricite/tarifs-facture-electricite-explication/
+     5. Electricite / facture-electricite
+     Position moyenne : 47.2   Impressions : 912   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.20%   ecart : +0.20 pts
+     ≈ Clics manques estimes sur la fenetre : 1.8
+
+  #42 — https://www.comprendre-mon-energie.fr/aide-energetique/aides-chauffe-eau-thermodynamique/aides-locales-chauffe-eau-thermodynamique-region/
+     3. Aide Energetique / aides-chauffe-eau-thermodynamique
+     Position moyenne : 28.0   Impressions : 355   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.50%   ecart : +0.50 pts
+     ≈ Clics manques estimes sur la fenetre : 1.8
+
+  #43 — https://www.comprendre-mon-energie.fr/gaz/chauffage-gaz/installation-chaudiere-gaz-etapes-cout/
+     1. Gaz / chauffage-gaz
+     Position moyenne : 40.1   Impressions : 885   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.20%   ecart : +0.20 pts
+     ≈ Clics manques estimes sur la fenetre : 1.8
+
+  #44 — https://www.comprendre-mon-energie.fr/gaz/facture-gaz/comparer-fournisseurs-gaz-tarifs-offres/
+     1. Gaz / facture-gaz
+     Position moyenne : 32.3   Impressions : 879   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.20%   ecart : +0.20 pts
+     ≈ Clics manques estimes sur la fenetre : 1.8
+
+  #45 — https://www.comprendre-mon-energie.fr/electricite/heures-pleines-creuses/heures-pleines-creuses-fonctionnement-economies/
+     5. Electricite / heures-pleines-creuses
+     Position moyenne : 61.1   Impressions : 843   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.20%   ecart : +0.20 pts
+     ≈ Clics manques estimes sur la fenetre : 1.7
+
+  #46 — https://www.comprendre-mon-energie.fr/gaz/chauffage-gaz/chaudiere-gaz-condensation-vs-classique/
+     1. Gaz / chauffage-gaz
+     Position moyenne : 27.6   Impressions : 337   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.50%   ecart : +0.50 pts
+     ≈ Clics manques estimes sur la fenetre : 1.7
+
+  #47 — https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-vs-maprimerenov-lequel-choisir/
+     3. Aide Energetique / cheque-energie
+     Position moyenne : 16.8   Impressions : 164   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 1.00%   ecart : +1.00 pts
+     ≈ Clics manques estimes sur la fenetre : 1.6
+
+  #48 — https://www.comprendre-mon-energie.fr/aide-energetique/aide-pompe-a-chaleur/pompe-chaleur-air-air-air-eau-prix-roi/
+     3. Aide Energetique / aide-pompe-a-chaleur
+     Position moyenne : 28.4   Impressions : 324   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.50%   ecart : +0.50 pts
+     ≈ Clics manques estimes sur la fenetre : 1.6
+
+  #49 — https://www.comprendre-mon-energie.fr/solaire/chauffe-eau-solaire/installation-chauffe-eau-solaire-etapes-couts/
+     4. Solaire / chauffe-eau-solaire
+     Position moyenne : 26.3   Impressions : 320   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.50%   ecart : +0.50 pts
+     ≈ Clics manques estimes sur la fenetre : 1.6
+
+  #50 — https://www.comprendre-mon-energie.fr/aide-energetique/aides-chauffe-eau-thermodynamique/prix-chauffe-eau-thermodynamique-tarifs-couts/
+     3. Aide Energetique / aides-chauffe-eau-thermodynamique
+     Position moyenne : 25.7   Impressions : 319   Clics reels : 0
+     CTR reel : 0.00%   CTR attendu≈ : 0.50%   ecart : +0.50 pts
+     ≈ Clics manques estimes sur la fenetre : 1.6
+
+==========================================================================================
+Total clics manques estimes (top 50 affiches) : 269.5 sur 180 jours.
+Piste d'action la plus probable pour ces pages : retravailler le titre SEO et la meta-description (snippet affiche dans Google) -- la position elle-meme n'est pas le probleme ici.
