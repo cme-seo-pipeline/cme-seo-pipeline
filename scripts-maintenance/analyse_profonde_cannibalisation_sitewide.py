@@ -1,0 +1,449 @@
+"""
+CME — Analyse PROFONDE de cannibalisation / duplication editoriale, SITEWIDE
+(pas limitee a Gaz), demandee explicitement par l'operateur le 05/12/2026,
+AVANT toute action de consolidation sur les clusters Gaz deja connus
+(facture gaz, resiliation contrat gaz, changer fournisseur gaz) :
+
+    "on fait une analyse profonde avant de choisir quoi que ce soit, car
+    l'idee la plus loin c'est la suppression des pages qu'elles sont deja
+    indexees et qui generent du trafic."
+
+Objectif : pour CHAQUE cluster de pages quasi-dupliquees trouve sur
+l'ensemble du site (les 4 silos actifs + Renovation Energetique, pas
+seulement Gaz), fournir TOUTES les donnees necessaires pour juger si une
+eventuelle suppression/fusion/redirection serait sans risque ou couteuse :
+  - trafic GSC reel par URL (clics/impressions/position, fenetre large)
+  - confirmation ou non d'une vraie cannibalisation GSC (meme requete,
+    plusieurs de nos pages en concurrence directe aujourd'hui)
+  - statut d'indexation Google connu (04_pipeline_seo.indexation_google,
+    si disponible -- cette table n'est synchronisee que manuellement,
+    jamais planifiee, peut etre vide ou tres partielle)
+  - nombre et liste des articles VIVANTS qui pointent vers cette URL en
+    maillage interne (si on supprime/redirige cette page sans corriger ces
+    liens, ils deviennent casses -- risque direct documente plusieurs fois
+    dans ce projet, cf. CLAUDE.md "02/11 -- root cause liens internes morts")
+  - date de publication / post_id
+
+LECTURE SEULE. Ne supprime, ne fusionne, ne redirige rien -- fournit
+uniquement la matiere pour une decision operateur informee, exactement
+comme demande. Toute action (choix d'une page gagnante, consolidation de
+maillage, fusion de contenu, suppression) reste une etape separee et
+ulterieure, humaine.
+
+Deux sources de clusters, fusionnees pour ne rien manquer :
+1. Cannibalisation GSC reelle (meme requete, plusieurs pages en
+   concurrence) -- signal "Google hesite deja entre nos propres pages
+   aujourd'hui", meme logique que detecter_cannibalisation_gsc.py mais
+   sans se limiter au top 2 pages par requete.
+2. Similarite editoriale (meme forme de titre une fois les nombres/dates
+   effaces, meme silo/sous-silo) -- meme methode que
+   analyser_duplication_editoriale.py (20/10/2026), capture aussi les
+   clusters pas encore (ou plus) assez visibles en GSC pour remonter dans
+   la source 1, mais qui restent des doublons de contenu reels.
+
+USAGE :
+  python3 analyse_profonde_cannibalisation_sitewide.py
+  python3 analyse_profonde_cannibalisation_sitewide.py --jours=365 --impressions-min=15
+  python3 analyse_profonde_cannibalisation_sitewide.py --limite-articles=50   # test rapide
+
+Necessite GOOGLE_APPLICATION_CREDENTIALS et WP_APP_PASSWORD (WP_USERNAME
+optionnel) dans l'environnement.
+"""
+import os
+import re
+import sys
+import unicodedata
+from collections import defaultdict
+from urllib.parse import urljoin, urlparse
+
+import requests
+
+try:
+    from google.cloud import bigquery
+except ImportError:
+    sys.exit("❌ google-cloud-bigquery manquant")
+
+PROJECT_ID = "seo-data-hub-cme"
+WP_URL = "https://www.comprendre-mon-energie.fr"
+WP_DOMAIN = "comprendre-mon-energie.fr"
+WP_USERNAME = os.environ.get("WP_USERNAME", "Ouss")
+WP_APP_PASSWORD = os.environ.get("WP_APP_PASSWORD", "")
+if not WP_APP_PASSWORD:
+    sys.exit("❌ WP_APP_PASSWORD manquant dans l'environnement (ne jamais le coder en dur ici)")
+AUTH = (WP_USERNAME, WP_APP_PASSWORD)
+
+# Meme piege deja documente plusieurs fois dans ce projet : href n'est pas
+# forcement le premier attribut de la balise <a ...>.
+PATTERN_A = re.compile(
+    r'<a\s+([^>]*?href="([^"#][^"]*)"[^>]*)>(.*?)</a>',
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def parse_args():
+    jours = 365
+    impressions_min = 15
+    limite_articles = None
+    for arg in sys.argv:
+        if arg.startswith("--jours="):
+            jours = int(arg.split("=", 1)[1])
+        elif arg.startswith("--impressions-min="):
+            impressions_min = int(arg.split("=", 1)[1])
+        elif arg.startswith("--limite-articles="):
+            limite_articles = int(arg.split("=", 1)[1])
+    return jours, impressions_min, limite_articles
+
+
+def normaliser_forme(titre):
+    """Reduit un titre a sa 'forme' structurelle : minuscules, accents
+    retires, tout nombre (pourcentage, annee, date, suffixe -0810-2...)
+    efface, ponctuation reduite -- pour regrouper des titres qui ne
+    different que par une valeur variable. Identique a
+    analyser_duplication_editoriale.py (20/10/2026), reutilisee a
+    l'identique pour ne pas diverger de la detection deja validee."""
+    t = unicodedata.normalize('NFKD', titre or '').encode('ascii', 'ignore').decode('ascii')
+    t = t.lower()
+    t = re.sub(r'\d+([.,]\d+)?\s*%?', ' ', t)
+    t = re.sub(r'[^a-z ]+', ' ', t)
+    t = re.sub(r'\s+', ' ', t).strip()
+    return t
+
+
+def norm_url(u):
+    return (u or "").strip().rstrip('/')
+
+
+def colonne(df, *candidats):
+    for c in candidats:
+        if c in df.columns:
+            return c
+    return None
+
+
+def nettoyer_texte(txt):
+    return re.sub(r'<[^>]+>', '', txt or "").strip()
+
+
+def lister_tous_les_posts(limite_articles=None):
+    posts = []
+    page = 1
+    while True:
+        r = requests.get(
+            f"{WP_URL}/wp-json/wp/v2/posts",
+            auth=AUTH,
+            params={"per_page": 100, "page": page, "status": "publish", "context": "edit"},
+            timeout=30,
+        )
+        if r.status_code != 200:
+            print(f"  ⚠️ Arret pagination a la page {page} : HTTP {r.status_code}")
+            break
+        batch = r.json()
+        if not batch:
+            break
+        posts.extend(batch)
+        if limite_articles and len(posts) >= limite_articles:
+            posts = posts[:limite_articles]
+            break
+        total_pages = int(r.headers.get("X-WP-TotalPages", 1))
+        if page >= total_pages:
+            break
+        page += 1
+    return posts
+
+
+def main():
+    jours, impressions_min, limite_articles = parse_args()
+    print(f"⚙️ Fenetre GSC : {jours} jours — seuil de bruit : {impressions_min} impressions cumulees")
+    if limite_articles:
+        print(f"⚙️ Limite de test WordPress : {limite_articles} articles")
+    print()
+
+    client = bigquery.Client(project=PROJECT_ID)
+
+    # --- 1. Cannibalisation GSC reelle : TOUTES les pages par requete en
+    #        concurrence (pas seulement les 2 premieres).
+    print("📥 [1/4] Requetes GSC en concurrence interne (toutes pages, pas seulement le top 2)...")
+    q_cannibalisation = f"""
+        WITH agrege AS (
+            SELECT query, page,
+                   SUM(impressions) AS impressions, SUM(clics) AS clics,
+                   AVG(position) AS position_moyenne
+            FROM `{PROJECT_ID}.01_raw.gsc_queries`
+            WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL {jours} DAY)
+            GROUP BY query, page
+        ),
+        par_requete AS (
+            SELECT query, COUNT(DISTINCT page) AS nb_pages,
+                   SUM(impressions) AS impressions_totales
+            FROM agrege GROUP BY query
+        )
+        SELECT a.* FROM agrege a
+        JOIN par_requete pr ON pr.query = a.query
+        WHERE pr.nb_pages > 1 AND pr.impressions_totales >= {impressions_min}
+        ORDER BY pr.impressions_totales DESC
+    """
+    try:
+        df_cannib = client.query(q_cannibalisation).to_dataframe()
+    except Exception as e:
+        sys.exit(f"❌ Erreur BigQuery (cannibalisation) : {e}")
+
+    requetes_par_url = defaultdict(list)  # url -> [(query, impressions, clics, position)]
+    for _, row in df_cannib.iterrows():
+        requetes_par_url[norm_url(row["page"])].append(
+            (row["query"], int(row["impressions"]), int(row["clics"]), float(row["position_moyenne"]))
+        )
+    # Pour l'union-find plus bas : pour chaque requete, l'ensemble des pages
+    # qui se la disputent doit etre fusionne dans un seul cluster.
+    requetes_par_url_brut_pour_union = [
+        grp["page"].tolist() for _, grp in df_cannib.groupby("query")
+    ] if not df_cannib.empty else []
+    print(f"   {df_cannib['query'].nunique() if not df_cannib.empty else 0} requete(s) en concurrence interne, "
+          f"{len(requetes_par_url)} URL(s) distinctes impliquees\n")
+
+    # --- 2. Totaux GSC par URL (independamment de toute cannibalisation) --
+    #        la vraie valeur organique de chaque page, fenetre identique.
+    print("📥 [2/4] Totaux GSC par URL (trafic reel, toutes requetes confondues)...")
+    q_totaux = f"""
+        SELECT page,
+               SUM(impressions) AS impressions, SUM(clics) AS clics,
+               AVG(position) AS position_moyenne
+        FROM `{PROJECT_ID}.01_raw.gsc_queries`
+        WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL {jours} DAY)
+        GROUP BY page
+    """
+    try:
+        df_totaux = client.query(q_totaux).to_dataframe()
+    except Exception as e:
+        sys.exit(f"❌ Erreur BigQuery (totaux GSC) : {e}")
+    totaux_par_url = {
+        norm_url(row["page"]): {
+            "impressions": int(row["impressions"]), "clics": int(row["clics"]),
+            "position_moyenne": float(row["position_moyenne"]),
+        }
+        for _, row in df_totaux.iterrows()
+    }
+    print(f"   {len(totaux_par_url)} URL(s) avec du trafic GSC mesure sur la fenetre\n")
+
+    # --- 3. Indexation Google connue (si disponible -- table manuelle) ---
+    print("📥 [3/4] Statut d'indexation Google connu (table manuelle, peut etre vide/partielle)...")
+    indexation_par_url = {}
+    try:
+        df_idx = client.query(
+            f"SELECT url, coverage_state, verdict, checked_at "
+            f"FROM `{PROJECT_ID}.04_pipeline_seo.indexation_google`"
+        ).to_dataframe()
+        for _, row in df_idx.iterrows():
+            indexation_par_url[norm_url(row["url"])] = {
+                "coverage_state": row["coverage_state"], "verdict": row["verdict"],
+                "checked_at": str(row["checked_at"]) if row["checked_at"] is not None else None,
+            }
+        print(f"   {len(indexation_par_url)} URL(s) avec un statut d'indexation connu"
+              + ("" if indexation_par_url else " (table vide -- jamais synchronisee, ou videe depuis)") + "\n")
+    except Exception as e:
+        print(f"   ⚠️ Table indexation_google illisible ({e}) -- statut d'indexation ignore pour cette analyse\n")
+
+    # --- 4. historique_publications : base des clusters editoriaux -------
+    print("📥 [4/4] historique_publications -- construction des clusters editoriaux sitewide...")
+    df_hist = client.query(
+        f"SELECT * FROM `{PROJECT_ID}.04_pipeline_seo.historique_publications`"
+    ).to_dataframe()
+    col_titre = colonne(df_hist, "titre", "title")
+    col_post = colonne(df_hist, "post_id", "id")
+    col_url = colonne(df_hist, "url_wp", "url")
+    col_silo = colonne(df_hist, "silo")
+    col_sous_silo = colonne(df_hist, "sous_silo_strategique", "sous_silo")
+    col_date = colonne(df_hist, "date_publication", "date", "publie_le")
+    manquantes = [n for n, c in [("titre", col_titre), ("post_id", col_post), ("silo", col_silo), ("url", col_url)]
+                  if not c]
+    if manquantes:
+        sys.exit(f"❌ Colonnes introuvables dans historique_publications : {manquantes} -- "
+                 f"colonnes reelles : {list(df_hist.columns)}")
+
+    df_hist["_forme"] = df_hist[col_titre].apply(normaliser_forme)
+    cle_groupe = [col_silo] + ([col_sous_silo] if col_sous_silo else []) + ["_forme"]
+    groupes = df_hist[df_hist["_forme"].str.len() > 0].groupby(cle_groupe)
+    groupes_editoriaux = [g for _, g in groupes if len(g) >= 2]
+    print(f"   {len(df_hist)} articles charges — {len(groupes_editoriaux)} groupe(s) editorial(aux) brut(s) "
+          f"(meme forme de titre, meme silo/sous-silo), tous silos confondus\n")
+
+    # --- 4bis. Fusion des deux sources de clusters par UNION-FIND --------
+    # Important : deux URLs en concurrence sur une MEME requete GSC peuvent
+    # avoir des titres trop differents pour etre regroupees par la seule
+    # similarite de titre (ex. "...decryptage des lignes..." vs
+    # "...comprendre les lignes..." vs "...guide complet..." -- memes mots-
+    # cles cibles, formulations distinctes). Sans cette fusion, un cluster
+    # de cannibalisation GSC confirmee mais editorialement dissemblable
+    # resterait totalement invisible du rapport -- contraire a l'objectif
+    # d'une analyse VRAIMENT exhaustive demandee par l'operateur. On fusionne
+    # donc : (a) toutes les pages en concurrence sur une meme requete GSC,
+    # (b) tous les articles d'un meme groupe editorial -- dans un seul et
+    # meme ensemble disjoint (Union-Find), avant de construire le rapport
+    # final.
+    parent = {}
+
+    def find(x):
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(x, y):
+        rx, ry = find(x), find(y)
+        if rx != ry:
+            parent[rx] = ry
+
+    # URL -> ligne historique_publications (pour post_id/titre/date), et
+    # URL -> cle naturelle utilisee dans les unions (normalisee).
+    url_vers_ligne = {}
+    for _, row in df_hist.iterrows():
+        url_vers_ligne[norm_url(row[col_url])] = row
+
+    for urls_groupe in requetes_par_url_brut_pour_union:
+        urls = [norm_url(u) for u in urls_groupe]
+        for u in urls:
+            find(u)
+        for u in urls[1:]:
+            union(urls[0], u)
+
+    for g in groupes_editoriaux:
+        urls = [norm_url(u) for u in g[col_url].tolist()]
+        for u in urls:
+            find(u)
+        for u in urls[1:]:
+            union(urls[0], u)
+
+    membres_par_racine = defaultdict(set)
+    for u in parent:
+        membres_par_racine[find(u)].add(u)
+    clusters_urls = [sorted(s) for s in membres_par_racine.values() if len(s) >= 2]
+    print(f"   {len(clusters_urls)} cluster(s) APRES fusion des deux sources "
+          f"(cannibalisation GSC + similarite editoriale, doublons de perimetre elimines)\n")
+
+    # --- 5. Maillage interne reel : reverse-index URL -> articles vivants
+    #        qui la lient (necessaire pour evaluer le risque d'une
+    #        suppression/redirection sans correction prealable). --------
+    print("📥 Recuperation de tous les articles publies (WordPress, pour le maillage interne)...")
+    posts = lister_tous_les_posts(limite_articles)
+    print(f"   {len(posts)} articles recuperes\n")
+
+    liens_par_cible = defaultdict(list)
+    print("🔎 Extraction du maillage interne (reverse-index URL -> articles qui la lient)...")
+    for post in posts:
+        post_id = post["id"]
+        titre = nettoyer_texte(post.get("title", {}).get("rendered", ""))
+        contenu = post.get("content", {}).get("raw") or post.get("content", {}).get("rendered", "")
+        for match in PATTERN_A.finditer(contenu):
+            href_brut = match.group(2)
+            url_absolue = urljoin(WP_URL + "/", href_brut)
+            if WP_DOMAIN not in urlparse(url_absolue).netloc:
+                continue
+            cible = norm_url(url_absolue)
+            if cible == norm_url(post.get("link", "")):
+                continue  # un article qui se lie lui-meme n'est pas un risque
+            liens_par_cible[cible].append({"post_id": post_id, "titre": titre[:70]})
+    print(f"   {len(liens_par_cible)} URL(s) internes distinctes ciblees par au moins un lien\n")
+
+    # --- 6. Assemblage : pour chaque cluster (ensemble d'URLs issu de la
+    #        fusion union-find), enrichir chaque URL membre. Une URL peut
+    #        n'avoir AUCUNE ligne dans historique_publications (page pas
+    #        encore synchronisee, ou provenant uniquement du signal GSC) --
+    #        dans ce cas on garde quand meme la ligne, avec post_id/titre/
+    #        date marques "inconnu", plutot que de la faire disparaitre du
+    #        rapport : c'est exactement le genre de cas qu'une analyse
+    #        "profonde" ne doit pas escamoter.
+    def enrichir_url(url):
+        ligne = url_vers_ligne.get(url)
+        totaux = totaux_par_url.get(url, {"impressions": 0, "clics": 0, "position_moyenne": None})
+        requetes = requetes_par_url.get(url, [])
+        idx = indexation_par_url.get(url)
+        liens_entrants = liens_par_cible.get(url, [])
+        if ligne is not None:
+            post_id, titre, date_pub = ligne[col_post], ligne[col_titre], (str(ligne[col_date]) if col_date else None)
+            silo, sous_silo = ligne[col_silo], (ligne[col_sous_silo] if col_sous_silo else None)
+        else:
+            post_id, titre, date_pub = "inconnu", "(absent de historique_publications)", None
+            silo, sous_silo = None, None
+        return {
+            "post_id": post_id, "titre": titre, "url": url, "date_publication": date_pub,
+            "silo": silo, "sous_silo": sous_silo,
+            "impressions": totaux["impressions"], "clics": totaux["clics"],
+            "position_moyenne": totaux["position_moyenne"],
+            "cannibalisation_confirmee": bool(requetes), "requetes_en_concurrence": requetes,
+            "indexation": idx, "nb_liens_entrants": len(liens_entrants),
+            "liens_entrants_exemples": liens_entrants[:5],
+        }
+
+    clusters_enrichis = []
+    for urls_cluster in clusters_urls:
+        articles = [enrichir_url(u) for u in urls_cluster]
+        impressions_totales = sum(a["impressions"] for a in articles)
+        clics_totaux = sum(a["clics"] for a in articles)
+        cannibalisation_confirmee = any(a["cannibalisation_confirmee"] for a in articles)
+        # Silo/sous-silo d'affichage : le premier connu parmi les membres
+        # (une URL "inconnue" du cluster n'en a pas, mais une autre membre
+        # du meme cluster en a presque toujours un).
+        silo_aff = next((a["silo"] for a in articles if a["silo"]), "silo inconnu")
+        sous_silo_aff = next((a["sous_silo"] for a in articles if a["sous_silo"]), None)
+        clusters_enrichis.append({
+            "silo": silo_aff, "sous_silo": sous_silo_aff,
+            "articles": sorted(articles, key=lambda a: (a["position_moyenne"] if a["position_moyenne"] is not None else 9999)),
+            "impressions_totales": impressions_totales,
+            "clics_totaux": clics_totaux,
+            "cannibalisation_confirmee": cannibalisation_confirmee,
+        })
+
+    # Priorite : cannibalisation GSC confirmee d'abord, puis par impressions.
+    clusters_enrichis.sort(key=lambda c: (not c["cannibalisation_confirmee"], -c["impressions_totales"]))
+
+    # --- 7. Rapport -------------------------------------------------------
+    nb_confirmes = sum(1 for c in clusters_enrichis if c["cannibalisation_confirmee"])
+    nb_editorial_seul = len(clusters_enrichis) - nb_confirmes
+    print(f"{'='*78}")
+    print("RAPPORT — ANALYSE PROFONDE DE CANNIBALISATION / DUPLICATION (SITEWIDE)")
+    print(f"{'='*78}")
+    print(f"Clusters trouves apres fusion GSC+editorial (tous silos) : {len(clusters_enrichis)}")
+    print(f"  dont confirmes par cannibalisation GSC reelle : {nb_confirmes}")
+    print(f"  dont similarite editoriale seule (a surveiller): {nb_editorial_seul}")
+    print(f"Repartition par silo :")
+    par_silo = defaultdict(int)
+    for c in clusters_enrichis:
+        par_silo[c["silo"]] += 1
+    for silo, nb in sorted(par_silo.items(), key=lambda x: -x[1]):
+        print(f"  - {silo} : {nb} cluster(s)")
+    print(f"{'='*78}\n")
+
+    for i, c in enumerate(clusters_enrichis, 1):
+        flag = "🔴 CANNIBALISATION GSC CONFIRMEE" if c["cannibalisation_confirmee"] else "🟡 similarite editoriale seule"
+        print(f"\n{'─'*78}")
+        print(f"CLUSTER {i}/{len(clusters_enrichis)} — {flag}")
+        print(f"  Silo / sous-silo : {c['silo']}" + (f" / {c['sous_silo']}" if c['sous_silo'] else ""))
+        print(f"  {len(c['articles'])} article(s) — impressions cumulees ({jours}j) : "
+              f"{c['impressions_totales']} — clics cumules : {c['clics_totaux']}")
+        print(f"{'─'*78}")
+        for a in c["articles"]:
+            pos = f"{a['position_moyenne']:.1f}" if a["position_moyenne"] is not None else "n/a"
+            idx = a["indexation"]
+            idx_txt = (f"{idx['coverage_state']}" + (f" / verdict={idx['verdict']}" if idx.get('verdict') else "")) \
+                if idx else "non verifie (table indexation vide/partielle)"
+            print(f"\n  📄 post_id={a['post_id']} — \"{a['titre']}\"")
+            print(f"     {a['url']}")
+            print(f"     publie le : {a['date_publication']}")
+            print(f"     GSC ({jours}j) : clics={a['clics']} impressions={a['impressions']} position_moy={pos}")
+            if a["cannibalisation_confirmee"]:
+                print(f"     🔑 En concurrence reelle sur {len(a['requetes_en_concurrence'])} requete(s) GSC :")
+                for q, impr, clics, pos_q in sorted(a["requetes_en_concurrence"], key=lambda x: -x[1])[:5]:
+                    print(f"        - \"{q}\" (impressions={impr}, clics={clics}, position={pos_q:.1f})")
+            print(f"     Indexation Google : {idx_txt}")
+            print(f"     Liens internes entrants (articles vivants qui la lient) : {a['nb_liens_entrants']}")
+            if a["liens_entrants_exemples"]:
+                for l in a["liens_entrants_exemples"]:
+                    print(f"        - post_id={l['post_id']} \"{l['titre']}\"")
+
+    print(f"\n{'='*78}")
+    print("FIN DU RAPPORT — lecture seule, aucune action appliquee.")
+    print(f"{'='*78}")
+
+
+if __name__ == "__main__":
+    main()
