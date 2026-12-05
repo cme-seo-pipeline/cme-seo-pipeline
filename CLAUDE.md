@@ -7404,3 +7404,43 @@ même coup) ; les 5 autres (PR=0) à traiter ensuite sans ordre particulier.
 wp-admin, comme pour toute correction de canonical/redirection RankMath
 de ce projet (même limite déjà documentée plusieurs fois : aucune route
 REST/ajax authentifiable par Application Password pour ces deux champs).
+
+### Correctif appliqué par l'opérateur — 6/7 confirmés en live, 1 résiduel (05/12/2026, suite)
+
+L'opérateur a confirmé avoir vidé le champ Canonical URL (RankMath →
+Avancé) pour les 7 articles. Plutôt que de prendre sa confirmation sans
+vérification (discipline établie de ce projet — ne jamais se fier à un
+statut déclaré sans un contrôle indépendant quand il est peu coûteux),
+nouveau script ciblé `scripts-maintenance/verifier_fix_canonical_0512.py`
+(distinct du scan exhaustif existant, dédié aux 7 cas déjà connus),
+dispatché via le pont GitHub Actions (run `47532273123`), log lu
+directement (jamais le seul statut `success`/`failure`).
+
+**Résultat réel : 6/7 corrigés, 1 toujours cassé** — `post_id=659`
+(`cheque-energie-2026`) a toujours un canonical pointant vers l'ancien
+permalien court (`/cheque-energie-2026/`), qui redirige toujours (301)
+vers la vraie URL longue (`/aide-energetique/cheque-energie/cheque-energie-2026/`).
+Les 6 autres (2218, 1333, 1006, 851, 847, 821) sont confirmés
+auto-référencés (canonical = leur propre URL), comportement RankMath
+attendu une fois le champ vidé.
+
+**Hypothèse la plus probable pour le cas résiduel** : soit l'enregistrement
+n'a pas pris pour cet article précis (faute de frappe, mauvais post lors
+du clic à travers les 7 onglets wp-admin), soit le cache serveur (LiteSpeed,
+voir plus haut "Cache — deux couches distinctes à purger") sert encore une
+version mise en cache de la page d'AVANT la modification du champ
+meta — un changement de champ RankMath via wp-admin ne vide pas
+nécessairement le cache de page, contrairement à une mise à jour de
+contenu. **Non tranchable depuis ce sandbox** (pas d'accès direct au
+cache ni à l'état réel du champ en base).
+
+**Action recommandée à l'opérateur** : (1) repurger les 2 caches
+LiteSpeed (cPanel + wp-admin) puis revérifier avec `?t=$RANDOM` ; (2) si
+le problème persiste, rouvrir spécifiquement l'article `cheque-energie-2026`
+(post_id=659) dans wp-admin → RankMath → Avancé et confirmer que le champ
+Canonical URL y est bien vide, en enregistrant de nouveau si besoin. Le
+script `verifier_fix_canonical_0512.py` peut être redispatché tel quel
+après l'une ou l'autre action pour confirmer.
+
+**Chantier Ahrefs canonical/3xx-trafic clos à 6/7 — 1 cas résiduel en
+attente d'une nouvelle action opérateur**, pas un blocage côté code.
