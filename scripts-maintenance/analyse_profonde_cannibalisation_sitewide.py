@@ -53,7 +53,7 @@ import os
 import re
 import sys
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from urllib.parse import urljoin, urlparse
 
 import requests
@@ -447,9 +447,134 @@ def main():
     membres_par_racine = defaultdict(set)
     for u in parent:
         membres_par_racine[find(u)].add(u)
-    clusters_urls = [sorted(s) for s in membres_par_racine.values() if len(s) >= 2]
-    print(f"   {len(clusters_urls)} cluster(s) APRES fusion des deux sources "
+    clusters_urls_bruts = [sorted(s) for s in membres_par_racine.values() if len(s) >= 2]
+    print(f"   {len(clusters_urls_bruts)} cluster(s) APRES fusion des deux sources "
           f"(cannibalisation GSC + similarite editoriale, doublons de perimetre elimines)\n")
+
+    # --- 4ter. Scission des clusters surdimensionnes (> SEUIL_SCISSION) --
+    # Meme apres tous les garde-fous ci-dessus (gabarit, stoplist, silo,
+    # sous-silo, recurrence >= 2 requetes), certains clusters restent
+    # anormalement gros (jusqu'a 99 articles pour Bouteilles) : la
+    # transitivite de l'union-find regroupe en un seul bloc plusieurs
+    # SOUS-THEMES reellement distincts du meme sous-silo (ex. dans
+    # Bouteilles : "fonctionnement", "recharger", "prix", "aides" sont 4
+    # sujets differents qui se recoupent chacun en interne, mais pas entre
+    # eux). Avant toute decision de consolidation, on resserre ces gros
+    # clusters en sous-clusters reels par similarite de MOTS SIGNIFICATIFS
+    # du titre (pas seulement sa "forme" structurelle) : une arete GSC
+    # n'est gardee dans le resserrement que si les deux titres partagent
+    # un vocabulaire suffisant APRES avoir retire les mots trop communs a
+    # TOUT le cluster (le nom du sous-silo lui-meme, ex. "bouteille"/"gaz",
+    # ne discrimine rien puisqu'il est present partout). Les aretes
+    # editoriales (meme forme de titre exacte) restent toujours gardees,
+    # elles sont deja tres fiables par construction.
+    STOPWORDS_FR = {
+        "le", "la", "les", "de", "des", "du", "un", "une", "et", "ou", "pour", "avec", "sur",
+        "en", "au", "aux", "dans", "qui", "que", "quoi", "comment", "est", "sont", "vs", "versus",
+        "a", "ce", "ces", "son", "sa", "ses", "votre", "vos", "nos", "notre", "plus", "sans",
+        "par", "ne", "pas", "ca", "cette", "cet", "quel", "quelle", "quels", "quelles", "faire",
+        "etre", "avoir", "tout", "tous", "toute", "toutes", "complet", "complete", "guide",
+        "explications", "expliquee", "expliquees", "tarifs", "2024", "2025", "2026",
+    }
+
+    # Radical de mot (6 premiers caracteres), pas le mot exact : teste en
+    # local avant ce commit, un Jaccard sur mots EXACTS separait a tort
+    # "fonctionne"/"fonctionnement"/"fonctionnement" (singulier-pluriel,
+    # formes verbales) en sous-clusters distincts alors que c'est le meme
+    # sujet -- un simple prefixe de 6 caracteres les fait tous converger
+    # vers le meme radical sans avoir besoin d'un vrai lemmatiseur.
+    LONGUEUR_RADICAL = 6
+
+    def mots_significatifs(titre):
+        t = unicodedata.normalize('NFKD', titre or '').encode('ascii', 'ignore').decode('ascii').lower()
+        t = re.sub(r'[^a-z ]+', ' ', t)
+        mots = [m for m in t.split() if len(m) > 2 and m not in STOPWORDS_FR]
+        return {m[:LONGUEUR_RADICAL] for m in mots}
+
+    # Aretes editoriales : toutes les paires a l'interieur d'un meme groupe
+    # (meme forme de titre exacte -> toujours fiable, garde sans filtre).
+    paires_editoriales = set()
+    for g in groupes_editoriaux:
+        urls_g = [norm_url(u) for u in g[col_url].tolist()]
+        for i in range(len(urls_g)):
+            for j in range(i + 1, len(urls_g)):
+                paires_editoriales.add((urls_g[i], urls_g[j]))
+
+    SEUIL_SCISSION = 15
+    SEUIL_MOT_TROP_COMMUN = 0.6  # present dans >=60% des titres du cluster -> peu discriminant
+    clusters_urls = []
+    nb_clusters_scindes = 0
+    nb_articles_isoles_apres_scission = 0
+    for cluster in clusters_urls_bruts:
+        if len(cluster) <= SEUIL_SCISSION:
+            clusters_urls.append(cluster)
+            continue
+        urls_set = set(cluster)
+        titres_bruts = {
+            u: mots_significatifs(url_vers_ligne[u][col_titre]) if u in url_vers_ligne else set()
+            for u in cluster
+        }
+        compteur_mots = Counter()
+        for mots in titres_bruts.values():
+            compteur_mots.update(mots)
+        n = len(cluster)
+        mots_trop_communs = {m for m, c in compteur_mots.items() if n and (c / n) >= SEUIL_MOT_TROP_COMMUN}
+        titres_filtres = {u: (mots - mots_trop_communs) for u, mots in titres_bruts.items()}
+
+        parent2 = {}
+
+        def find2(x):
+            parent2.setdefault(x, x)
+            while parent2[x] != x:
+                parent2[x] = parent2[parent2[x]]
+                x = parent2[x]
+            return x
+
+        def union2(x, y):
+            rx, ry = find2(x), find2(y)
+            if rx != ry:
+                parent2[rx] = ry
+
+        for u in cluster:
+            find2(u)
+        for (a, b) in paires_editoriales:
+            if a in urls_set and b in urls_set:
+                union2(a, b)
+        for (a, b) in requetes_par_url_brut_pour_union:
+            a, b = norm_url(a), norm_url(b)
+            if a not in urls_set or b not in urls_set:
+                continue
+            # Teste en local avant ce commit : un seuil de Jaccard (part
+            # relative de mots partages) est trop fragile sur des titres
+            # courts (2-3 mots significatifs chacun une fois les mots
+            # communs au cluster retires) -- un seul mot different fait
+            # chuter le Jaccard sous n'importe quel seuil raisonnable,
+            # separant a tort des titres du MEME sous-theme. Regle plus
+            # robuste retenue : au moins UN radical de mot significatif en
+            # commun suffit (0 mot en commun = these clairement distinct,
+            # >=1 = meme sous-theme probable) -- confirme correct sur un
+            # cas de test reproduisant exactement 4 sous-themes reels de
+            # Bouteilles (fonctionnement/recharger/prix/aides).
+            wa, wb = titres_filtres.get(a, set()), titres_filtres.get(b, set())
+            if wa & wb:
+                union2(a, b)
+
+        membres2 = defaultdict(set)
+        for u in cluster:
+            membres2[find2(u)].add(u)
+        sous_clusters = [sorted(s) for s in membres2.values()]
+        nb_clusters_scindes += 1
+        for sc in sous_clusters:
+            if len(sc) >= 2:
+                clusters_urls.append(sc)
+            else:
+                nb_articles_isoles_apres_scission += 1
+
+    print(f"   Scission des clusters surdimensionnes (> {SEUIL_SCISSION} articles) par mots-cles "
+          f"significatifs du titre : {nb_clusters_scindes} cluster(s) resserre(s), "
+          f"{nb_articles_isoles_apres_scission} article(s) isole(s) (ne forment plus de doublon "
+          f"une fois le vocabulaire commun du cluster retire)")
+    print(f"   -> {len(clusters_urls)} cluster(s) final(aux) apres scission\n")
 
     # --- 5. Maillage interne reel : reverse-index URL -> articles vivants
     #        qui la lient (necessaire pour evaluer le risque d'une
