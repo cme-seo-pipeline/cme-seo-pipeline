@@ -7358,3 +7358,49 @@ minime et sain, correctif optionnel prêt si demandé ; #4 (titres trop
 longs) ne révèle aucune régression et n'est que du backlog ancien.
 Aucune correction de code appliquée à ce stade — diagnostic uniquement,
 conformément à la consigne du jour.
+
+### Cross-validation avec les exports CSV Ahrefs réels + liste d'action livrée (05/12/2026, suite)
+
+Le même jour, l'opérateur a fourni les deux exports CSV détaillés
+d'Ahrefs (niveau URL, pas seulement le PDF de synthèse) pour les 2 sujets
+qu'il a désignés explicitement comme **les plus urgents** :
+"3XX page receives organic traffic" et "Canonical points to redirect" —
+confirmant le même périmètre que les sections #1/#2 ci-dessus.
+
+**Cross-validation, aucun écart trouvé** :
+- CSV "Canonical points to redirect" : **7 lignes, correspondant
+  exactement aux 7 post_id** déjà identifiés par
+  `diagnostiquer_canonical_vers_redirect_0512.py` (2218, 1333, 1006, 851,
+  847, 821, 659) — mêmes URLs, même pattern (canonical pointant vers
+  l'ancien permalien court, lui-même en 301 vers la vraie page). Le CSV
+  apporte une colonne supplémentaire utile (`PR`, le score d'autorité
+  interne Ahrefs) absente de mon propre diagnostic : `reduire-sa-facture-
+  delectricite` (post_id=1333) ressort avec PR=25, nettement devant
+  `attestation-de-contrat-delectricite` (post_id=2218, PR=1) et les 5
+  autres (PR=0) — donne un ordre de priorité de correction par autorité
+  réelle de la page plutôt qu'arbitraire.
+- CSV "3XX page receives organic traffic" : **1 seule ligne** —
+  `attestation-de-contrat-delectricite` (Ahrefs "Organic traffic"=9) —
+  qui fait partie des 5 URLs déjà trouvées par
+  `diagnostiquer_3xx_trafic_organique_0512.py` (celle-ci avait 3
+  clics/2097 impressions sur 90j côté GSC — ordre de grandeur cohérent
+  avec l'estimation Ahrefs, échelle différente). Confirme que corriger
+  cet article résout les deux lignes de l'audit Ahrefs en une seule
+  action.
+
+**Liste d'action livrée à l'opérateur** (pas une correction de code —
+confirmé le même jour que `rank_math_canonical_url` n'est pas exposé en
+REST, voir plus haut) : tableau des 7 articles trié par `PR` Ahrefs
+décroissant, avec pour chacun son canonical actuel erroné et un lien
+d'édition direct `{WP_URL}/wp-admin/post.php?post={id}&action=edit` —
+geste attendu de l'opérateur pour chacun : onglet RankMath → **Avancé**
+→ champ **Canonical URL** → vider le champ (auto-canonical RankMath) ou y
+remettre l'URL propre de l'article lui-même. Priorité n°1 = post_id=1333
+(PR=25, le plus gros gisement d'autorité du lot) ; priorité n°2 =
+post_id=2218 (PR=1, traite aussi la ligne "3XX avec trafic organique" du
+même coup) ; les 5 autres (PR=0) à traiter ensuite sans ordre particulier.
+
+**Pas encore appliqué** — action manuelle opérateur en attente dans
+wp-admin, comme pour toute correction de canonical/redirection RankMath
+de ce projet (même limite déjà documentée plusieurs fois : aucune route
+REST/ajax authentifiable par Application Password pour ces deux champs).
