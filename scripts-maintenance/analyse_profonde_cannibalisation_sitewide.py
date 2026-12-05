@@ -232,6 +232,10 @@ def main():
           f"(meme forme de titre, meme silo/sous-silo), tous silos confondus")
 
     url_vers_silo = {norm_url(row[col_url]): row[col_silo] for _, row in df_hist.iterrows()}
+    url_vers_sous_silo = {
+        norm_url(row[col_url]): (row[col_sous_silo] if col_sous_silo else None)
+        for _, row in df_hist.iterrows()
+    }
     print(f"   {len(url_vers_silo)} URL(s) avec un silo connu (utilise pour filtrer la fusion GSC plus bas)\n")
 
     # --- 2. Cannibalisation GSC reelle : TOUTES les pages par requete en
@@ -315,17 +319,27 @@ def main():
                     # peuvent alors recidiver ensemble sur 2 requetes
                     # ombrelle distinctes sans etre un vrai doublon. Trouve
                     # en conditions reelles (cluster de 580 articles tous
-                    # silos confondus). Garde-fou : n'unir deux pages via
-                    # GSC que si elles appartiennent au MEME SILO -- tous
-                    # les clusters deja confirmes de ce projet sont
-                    # intra-silo (souvent meme intra-sous-silo) ; une vraie
-                    # duplication de contenu ne traverse jamais les silos.
-                    # Si le silo d'une des deux pages est inconnu (URL pas
-                    # dans historique_publications), on exclut par prudence
-                    # plutot que de risquer un nouveau pont non confirme.
+                    # silos confondus). Un 1er garde-fou "meme silo" a
+                    # reduit ce cluster a 194 articles (toujours trop) --
+                    # en realite des requetes larges au niveau du SILO
+                    # (ex. "gaz", "prix du gaz") relient de la meme maniere
+                    # des sous-silos distincts (Bouteilles, Compteur Gaz,
+                    # Demenagement Gaz...) qui ne sont pas des doublons
+                    # entre eux. Tous les clusters deja confirmes de ce
+                    # projet sont strictement intra-SOUS-SILO (facture gaz
+                    # vs facture gaz, jamais facture gaz vs bouteilles) --
+                    # garde-fou resserre au sous-silo, pas seulement au
+                    # silo. Si le silo/sous-silo d'une des deux pages est
+                    # inconnu (URL pas dans historique_publications), on
+                    # exclut par prudence plutot que de risquer un nouveau
+                    # pont non confirme.
                     silo_1 = url_vers_silo.get(norm_url(pages[i]))
                     silo_2 = url_vers_silo.get(norm_url(pages[j]))
+                    sous_silo_1 = url_vers_sous_silo.get(norm_url(pages[i]))
+                    sous_silo_2 = url_vers_sous_silo.get(norm_url(pages[j]))
                     if not silo_1 or not silo_2 or silo_1 != silo_2:
+                        continue
+                    if not sous_silo_1 or not sous_silo_2 or sous_silo_1 != sous_silo_2:
                         continue
                     paire = (pages[i], pages[j])
                     compteur_paires[paire] += 1
