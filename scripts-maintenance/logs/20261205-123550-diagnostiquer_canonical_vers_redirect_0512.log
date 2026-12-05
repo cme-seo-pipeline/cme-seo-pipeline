@@ -1,0 +1,69 @@
+# Execution du 2026-12-05T12:35:50Z
+# Script    : scripts-maintenance/diagnostiquer_canonical_vers_redirect_0512.py
+# Arguments : 
+
+Recuperation de la liste complete des posts + pages publies...
+1286 URLs a verifier (posts + pages).
+
+
+======================================================================
+11 URL(s) avec un canonical DIFFERENT de leur propre URL :
+======================================================================
+
+  post_id=14193 (posts)
+    URL reelle   : https://www.comprendre-mon-energie.fr/solaire/batterie-panneaux-solaires/aides-batterie-solaire-2026/
+    Canonical -> : https://www.comprendre-mon-energie.fr/solaire/batterie-panneaux-solaires/batterie-solaire-vs-panneau-seul-roi-2026/
+    (canonical repond 200)
+
+  post_id=13807 (posts)
+    URL reelle   : https://www.comprendre-mon-energie.fr/solaire/chauffe-eau-solaire/aides-chauffe-eau-solaire-2026/
+    Canonical -> : https://www.comprendre-mon-energie.fr/solaire/chauffe-eau-solaire/chauffe-eau-solaire-vs-gaz-roi/
+    (canonical repond 200)
+
+  post_id=6266 (posts)
+    URL reelle   : https://www.comprendre-mon-energie.fr/gaz/chauffage-gaz/chauffage-gaz-aout-2026/
+    Canonical -> : https://www.comprendre-mon-energie.fr/gaz/chauffage-gaz/aides-chauffage-gaz-2026-0822/
+    (canonical repond 200)
+
+  post_id=5766 (posts)
+    URL reelle   : https://www.comprendre-mon-energie.fr/gaz/bouteilles/installation-bouteille-gaz-etapes-normes-0814-3/
+    Canonical -> : https://www.comprendre-mon-energie.fr/gaz/facture-gaz/facture-gaz-ttc-vs-ht-taxes/
+    (canonical repond 200)
+
+  post_id=2218 (posts)
+    URL reelle   : https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/attestation-de-contrat-delectricite/
+    Canonical -> : https://www.comprendre-mon-energie.fr/attestation-de-contrat-delectricite/
+    🔴 CANONICAL REDIRIGE -> redirige vers https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/attestation-de-contrat-delectricite/
+
+  post_id=1333 (posts)
+    URL reelle   : https://www.comprendre-mon-energie.fr/electricite/facture-electricite/reduire-sa-facture-delectricite/
+    Canonical -> : https://www.comprendre-mon-energie.fr/reduire-sa-facture-delectricite/
+    🔴 CANONICAL REDIRIGE -> redirige vers https://www.comprendre-mon-energie.fr/electricite/facture-electricite/reduire-sa-facture-delectricite/
+
+  post_id=1006 (posts)
+    URL reelle   : https://www.comprendre-mon-energie.fr/electricite/heures-pleines-creuses/tarif-de-base/
+    Canonical -> : https://www.comprendre-mon-energie.fr/tarif-de-base/
+    🔴 CANONICAL REDIRIGE -> redirige vers https://www.comprendre-mon-energie.fr/electricite/heures-pleines-creuses/tarif-de-base/
+
+  post_id=851 (posts)
+    URL reelle   : https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/comprendre-sa-facture-delectricite/
+    Canonical -> : https://www.comprendre-mon-energie.fr/comprendre-sa-facture-delectricite/
+    🔴 CANONICAL REDIRIGE -> redirige vers https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/comprendre-sa-facture-delectricite/
+
+  post_id=847 (posts)
+    URL reelle   : https://www.comprendre-mon-energie.fr/aide-energetique/prime-energie/aide-etat-thermostat-connecte/
+    Canonical -> : https://www.comprendre-mon-energie.fr/aide-etat-thermostat-connecte/
+    🔴 CANONICAL REDIRIGE -> redirige vers https://www.comprendre-mon-energie.fr/aide-energetique/prime-energie/aide-etat-thermostat-connecte/
+
+  post_id=821 (posts)
+    URL reelle   : https://www.comprendre-mon-energie.fr/gaz/chauffage-gaz/guide-chauffage-gaz/
+    Canonical -> : https://www.comprendre-mon-energie.fr/chauffage-gaz/
+    🔴 CANONICAL REDIRIGE -> redirige vers https://www.comprendre-mon-energie.fr/gaz/chauffage-gaz/
+
+  post_id=659 (posts)
+    URL reelle   : https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-2026/
+    Canonical -> : https://www.comprendre-mon-energie.fr/cheque-energie-2026/
+    🔴 CANONICAL REDIRIGE -> redirige vers https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-2026/
+
+======================================================================
+BILAN : 7 cas confirmes ou le canonical pointe vers une URL qui redirige (sur 11 divergences canonical/URL trouvees, 1286 URLs scannees).
