@@ -203,9 +203,40 @@ def main():
 
     client = bigquery.Client(project=PROJECT_ID)
 
-    # --- 1. Cannibalisation GSC reelle : TOUTES les pages par requete en
+    # --- 0. historique_publications, recupere EN PREMIER (avant le calcul
+    #        de cannibalisation GSC) pour disposer du silo/sous-silo de
+    #        chaque URL connue : necessaire au filtre "meme silo" plus bas,
+    #        qui s'est revele indispensable en conditions reelles (voir
+    #        section suivante).
+    print("📥 [1/5] historique_publications -- construction des clusters editoriaux sitewide...")
+    df_hist = client.query(
+        f"SELECT * FROM `{PROJECT_ID}.04_pipeline_seo.historique_publications`"
+    ).to_dataframe()
+    col_titre = colonne(df_hist, "titre", "title")
+    col_post = colonne(df_hist, "post_id", "id")
+    col_url = colonne(df_hist, "url_wp", "url")
+    col_silo = colonne(df_hist, "silo")
+    col_sous_silo = colonne(df_hist, "sous_silo_strategique", "sous_silo")
+    col_date = colonne(df_hist, "date_publication", "date", "publie_le")
+    manquantes = [n for n, c in [("titre", col_titre), ("post_id", col_post), ("silo", col_silo), ("url", col_url)]
+                  if not c]
+    if manquantes:
+        sys.exit(f"❌ Colonnes introuvables dans historique_publications : {manquantes} -- "
+                 f"colonnes reelles : {list(df_hist.columns)}")
+
+    df_hist["_forme"] = df_hist[col_titre].apply(normaliser_forme)
+    cle_groupe = [col_silo] + ([col_sous_silo] if col_sous_silo else []) + ["_forme"]
+    groupes = df_hist[df_hist["_forme"].str.len() > 0].groupby(cle_groupe)
+    groupes_editoriaux = [g for _, g in groupes if len(g) >= 2]
+    print(f"   {len(df_hist)} articles charges — {len(groupes_editoriaux)} groupe(s) editorial(aux) brut(s) "
+          f"(meme forme de titre, meme silo/sous-silo), tous silos confondus")
+
+    url_vers_silo = {norm_url(row[col_url]): row[col_silo] for _, row in df_hist.iterrows()}
+    print(f"   {len(url_vers_silo)} URL(s) avec un silo connu (utilise pour filtrer la fusion GSC plus bas)\n")
+
+    # --- 2. Cannibalisation GSC reelle : TOUTES les pages par requete en
     #        concurrence (pas seulement les 2 premieres).
-    print("📥 [1/4] Requetes GSC en concurrence interne (toutes pages, pas seulement le top 2)...")
+    print("📥 [2/5] Requetes GSC en concurrence interne (toutes pages, pas seulement le top 2)...")
     q_cannibalisation = f"""
         WITH agrege AS (
             SELECT query, page,
@@ -275,6 +306,27 @@ def main():
                 continue
             for i in range(len(pages)):
                 for j in range(i + 1, len(pages)):
+                    # Meme avec la recurrence >= 2 requetes, un bruit
+                    # residuel subsiste : des requetes "ombrelle" larges
+                    # (ex. "aide energetique 2026", "aides energie 2026")
+                    # peuvent chacune toucher plusieurs articles DIFFERENTS
+                    # qui ne sont PAS des doublons entre eux (juste tous
+                    # vaguement lies au meme theme d'aides), et ces articles
+                    # peuvent alors recidiver ensemble sur 2 requetes
+                    # ombrelle distinctes sans etre un vrai doublon. Trouve
+                    # en conditions reelles (cluster de 580 articles tous
+                    # silos confondus). Garde-fou : n'unir deux pages via
+                    # GSC que si elles appartiennent au MEME SILO -- tous
+                    # les clusters deja confirmes de ce projet sont
+                    # intra-silo (souvent meme intra-sous-silo) ; une vraie
+                    # duplication de contenu ne traverse jamais les silos.
+                    # Si le silo d'une des deux pages est inconnu (URL pas
+                    # dans historique_publications), on exclut par prudence
+                    # plutot que de risquer un nouveau pont non confirme.
+                    silo_1 = url_vers_silo.get(norm_url(pages[i]))
+                    silo_2 = url_vers_silo.get(norm_url(pages[j]))
+                    if not silo_1 or not silo_2 or silo_1 != silo_2:
+                        continue
                     paire = (pages[i], pages[j])
                     compteur_paires[paire] += 1
                     requetes_par_paire[paire].append(q)
@@ -291,7 +343,7 @@ def main():
 
     # --- 2. Totaux GSC par URL (independamment de toute cannibalisation) --
     #        la vraie valeur organique de chaque page, fenetre identique.
-    print("📥 [2/4] Totaux GSC par URL (trafic reel, toutes requetes confondues)...")
+    print("📥 [3/5] Totaux GSC par URL (trafic reel, toutes requetes confondues)...")
     q_totaux = f"""
         SELECT page,
                SUM(impressions) AS impressions, SUM(clics) AS clics,
@@ -314,7 +366,7 @@ def main():
     print(f"   {len(totaux_par_url)} URL(s) avec du trafic GSC mesure sur la fenetre\n")
 
     # --- 3. Indexation Google connue (si disponible -- table manuelle) ---
-    print("📥 [3/4] Statut d'indexation Google connu (table manuelle, peut etre vide/partielle)...")
+    print("📥 [4/5] Statut d'indexation Google connu (table manuelle, peut etre vide/partielle)...")
     indexation_par_url = {}
     try:
         df_idx = client.query(
@@ -330,30 +382,6 @@ def main():
               + ("" if indexation_par_url else " (table vide -- jamais synchronisee, ou videe depuis)") + "\n")
     except Exception as e:
         print(f"   ⚠️ Table indexation_google illisible ({e}) -- statut d'indexation ignore pour cette analyse\n")
-
-    # --- 4. historique_publications : base des clusters editoriaux -------
-    print("📥 [4/4] historique_publications -- construction des clusters editoriaux sitewide...")
-    df_hist = client.query(
-        f"SELECT * FROM `{PROJECT_ID}.04_pipeline_seo.historique_publications`"
-    ).to_dataframe()
-    col_titre = colonne(df_hist, "titre", "title")
-    col_post = colonne(df_hist, "post_id", "id")
-    col_url = colonne(df_hist, "url_wp", "url")
-    col_silo = colonne(df_hist, "silo")
-    col_sous_silo = colonne(df_hist, "sous_silo_strategique", "sous_silo")
-    col_date = colonne(df_hist, "date_publication", "date", "publie_le")
-    manquantes = [n for n, c in [("titre", col_titre), ("post_id", col_post), ("silo", col_silo), ("url", col_url)]
-                  if not c]
-    if manquantes:
-        sys.exit(f"❌ Colonnes introuvables dans historique_publications : {manquantes} -- "
-                 f"colonnes reelles : {list(df_hist.columns)}")
-
-    df_hist["_forme"] = df_hist[col_titre].apply(normaliser_forme)
-    cle_groupe = [col_silo] + ([col_sous_silo] if col_sous_silo else []) + ["_forme"]
-    groupes = df_hist[df_hist["_forme"].str.len() > 0].groupby(cle_groupe)
-    groupes_editoriaux = [g for _, g in groupes if len(g) >= 2]
-    print(f"   {len(df_hist)} articles charges — {len(groupes_editoriaux)} groupe(s) editorial(aux) brut(s) "
-          f"(meme forme de titre, meme silo/sous-silo), tous silos confondus\n")
 
     # --- 4bis. Fusion des deux sources de clusters par UNION-FIND --------
     # Important : deux URLs en concurrence sur une MEME requete GSC peuvent
@@ -412,7 +440,7 @@ def main():
     # --- 5. Maillage interne reel : reverse-index URL -> articles vivants
     #        qui la lient (necessaire pour evaluer le risque d'une
     #        suppression/redirection sans correction prealable). --------
-    print("📥 Recuperation de tous les articles publies (WordPress, pour le maillage interne)...")
+    print("📥 [5/5] Recuperation de tous les articles publies (WordPress, pour le maillage interne)...")
     posts = lister_tous_les_posts(limite_articles)
     print(f"   {len(posts)} articles recuperes\n")
 
