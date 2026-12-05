@@ -1,0 +1,39 @@
+# Execution du 2026-12-05T12:50:22Z
+# Script    : scripts-maintenance/verifier_canonical_meta_rest_0512.py
+# Arguments : 
+
+post_id=2218
+  link (API)                : https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/attestation-de-contrat-delectricite/
+  meta.rank_math_canonical_url : '<absent du dict meta>'
+  cles meta contenant 'canonical' : []
+
+post_id=1333
+  link (API)                : https://www.comprendre-mon-energie.fr/electricite/facture-electricite/reduire-sa-facture-delectricite/
+  meta.rank_math_canonical_url : '<absent du dict meta>'
+  cles meta contenant 'canonical' : []
+
+post_id=1006
+  link (API)                : https://www.comprendre-mon-energie.fr/electricite/heures-pleines-creuses/tarif-de-base/
+  meta.rank_math_canonical_url : '<absent du dict meta>'
+  cles meta contenant 'canonical' : []
+
+post_id=851
+  link (API)                : https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/comprendre-sa-facture-delectricite/
+  meta.rank_math_canonical_url : '<absent du dict meta>'
+  cles meta contenant 'canonical' : []
+
+post_id=847
+  link (API)                : https://www.comprendre-mon-energie.fr/aide-energetique/prime-energie/aide-etat-thermostat-connecte/
+  meta.rank_math_canonical_url : '<absent du dict meta>'
+  cles meta contenant 'canonical' : []
+
+post_id=821
+  link (API)                : https://www.comprendre-mon-energie.fr/gaz/chauffage-gaz/guide-chauffage-gaz/
+  meta.rank_math_canonical_url : '<absent du dict meta>'
+  cles meta contenant 'canonical' : []
+
+post_id=659
+  link (API)                : https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-2026/
+  meta.rank_math_canonical_url : '<absent du dict meta>'
+  cles meta contenant 'canonical' : []
+
