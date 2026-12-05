@@ -1,0 +1,70 @@
+# Execution du 2026-12-05T12:20:48Z
+# Script    : scripts-maintenance/diagnostiquer_liens_vers_redirections.py
+# Arguments : 
+
+📥 Recuperation de tous les articles publies...
+   1273 articles a analyser
+
+🔎 Extraction des liens internes dans le contenu...
+   1137 URLs internes uniques ciblees
+
+🌐 Verification de la toute PREMIERE reponse de chaque lien (sans suivre)...
+   ... 50/1137 verifies
+   ... 100/1137 verifies
+   ... 150/1137 verifies
+   ... 200/1137 verifies
+   ... 250/1137 verifies
+   ... 300/1137 verifies
+   ... 350/1137 verifies
+   ... 400/1137 verifies
+   ... 450/1137 verifies
+   ... 500/1137 verifies
+   ... 550/1137 verifies
+   ... 600/1137 verifies
+   ... 650/1137 verifies
+   ... 700/1137 verifies
+   ... 750/1137 verifies
+   ... 800/1137 verifies
+   ... 850/1137 verifies
+   ... 900/1137 verifies
+   ... 950/1137 verifies
+   ... 1000/1137 verifies
+   ... 1050/1137 verifies
+   ... 1100/1137 verifies
+
+======================================================================
+RAPPORT — LIENS INTERNES POINTANT VERS UNE REDIRECTION
+======================================================================
+Articles analyses              : 1273
+URLs internes uniques ciblees   : 1137
+OK (reponse directe, pas de 3xx): 1134
+Liens pointant vers une redirection : 3
+Articles concernes (au moins 1 lien): 5
+======================================================================
+
+⚠️ LIENS A CORRIGER (3) :
+
+  🔗 https://www.comprendre-mon-energie.fr/electricite/chauffage-electricite/pompe-a-chaleur-air-air-fonctionnement/
+     Statut initial : HTTP 301
+     → Destination finale : https://www.comprendre-mon-energie.fr/renovation-energetique/pompe-a-chaleur/pompe-a-chaleur-air-air-fonctionnement/ (HTTP 200)
+     Cite dans 2 article(s) :
+       - post_id=15063 "pompes à chaleur air-air et leur rendement énergétique réel" — Radiateur électrique : consommation énergétique et efficacité thermiqu
+         https://www.comprendre-mon-energie.fr/electricite/chauffage-electricite/radiateur-electrique-fonctionnement-types/
+       - post_id=14841 "PAC air-air est plus efficace dans un logement rénové" — Pompe à chaleur air-air : COP et rendement énergétique réel vs annoncé
+         https://www.comprendre-mon-energie.fr/electricite/chauffage-electricite/pompe-a-chaleur-air-air-fonctionnement-rendement-1202/
+
+  🔗 https://www.comprendre-mon-energie.fr/solaire/batterie-panneaux-solaires/aides-batterie-solaire-2026/
+     Statut initial : HTTP 301
+     → Destination finale : https://www.comprendre-mon-energie.fr/solaire/batterie-panneaux-solaires/batterie-solaire-vs-panneau-seul-roi-2026/ (HTTP 200)
+     Cite dans 2 article(s) :
+       - post_id=14832 "consultez la liste complète des dispositifs d&rsquo;aide pour l&rsquo;installati" — Batterie solaire : checklist de sécurité avant l&rsquo;installation pr
+         https://www.comprendre-mon-energie.fr/solaire/batterie-panneaux-solaires/installer-batterie-solaire-etapes-securite/
+       - post_id=14607 "aides et subventions disponibles en 2026" — Batterie solaire : processus technique charge-décharge
+         https://www.comprendre-mon-energie.fr/solaire/batterie-panneaux-solaires/fonctionnement-batterie-stockage-solaire-1201/
+
+  🔗 https://www.comprendre-mon-energie.fr/solaire/chauffe-eau-solaire/aides-chauffe-eau-solaire-2026/
+     Statut initial : HTTP 301
+     → Destination finale : https://www.comprendre-mon-energie.fr/solaire/chauffe-eau-solaire/chauffe-eau-solaire-vs-gaz-roi/ (HTTP 200)
+     Cite dans 1 article(s) :
+       - post_id=14608 "MaPrimeRénov&rsquo; et les Certificats d&rsquo;Économie d&rsquo;Énergie (CEE) co" — Chauffe-eau solaire : dimensionner et entretenir son installation
+         https://www.comprendre-mon-energie.fr/solaire/chauffe-eau-solaire/fonctionnement-chauffe-eau-solaire-1201/
