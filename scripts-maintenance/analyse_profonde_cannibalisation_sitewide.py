@@ -236,30 +236,28 @@ def main():
             (row["query"], int(row["impressions"]), int(row["clics"]), float(row["position_moyenne"]))
         )
 
-    # Pour l'union-find plus bas : pour chaque requete, l'ensemble des pages
-    # qui se la disputent doit etre fusionne dans un seul cluster -- MAIS
-    # uniquement si cette requete est un signal de concurrence reel, pas du
-    # bruit. Sans ce filtre de qualite, le premier run reel de ce script a
-    # produit un "cluster" de 928 articles (quasi tout le site) : des
-    # requetes generiques/de marque (le nom du site, "oui") ou des requetes
-    # de tres longue traine ou chaque page ne capte qu'1-2 impressions
-    # creent des ponts transitifs artificiels entre des sujets totalement
-    # sans rapport (l'union-find fusionne transitivement A-B puis B-C des
-    # qu'une seule requete, meme du bruit, relie B aux deux). Meme logique
-    # de qualite que la classification "forte" de detecter_cannibalisation_gsc.py
-    # (la 2e page doit capter une part significative des impressions et se
-    # classer dans une zone plausible), reprise ici comme condition
-    # d'eligibilite a la fusion plutot que de simple affichage.
-    PART_MIN_DEUXIEME_PAGE = 0.15
-    POSITION_MAX_DEUXIEME_PAGE = 50
-    IMPRESSIONS_MIN_DEUXIEME_PAGE = 5  # plancher ABSOLU, pas seulement un %
-    # -- sans lui, 2 vrais articles sans rapport qui captent chacun 3-5
-    # impressions residuelles sur une requete large (apres exclusion d'une
-    # page d'archive qui dominait cette requete) peuvent se retrouver a
-    # "50% de part" l'un de l'autre -- un pourcentage est trompeur sur un
-    # tout petit volume absolu. Trouve en testant ce correctif en local
-    # avant tout run reel (cf. historique git).
-    requetes_par_url_brut_pour_union = []
+    # Pour l'union-find plus bas : deux approches par pourcentage/position
+    # ont ete essayees et ont echoue en conditions reelles (928 puis 721
+    # puis 603 articles fusionnes a tort dans un seul cluster) -- la chaine
+    # de transitivite de l'union-find amplifie la moindre faiblesse d'un
+    # seuil ponctuel, et un partage tres inegal (un "vrai" doublon domine
+    # souvent a 95%+ par le gagnant, ce qui fait a tort echouer un seuil de
+    # part minimale) ne peut pas etre distingue d'une simple coincidence
+    # statistique sur une SEULE requete.
+    #
+    # Approche retenue, bien plus robuste : deux pages ne sont fusionnees
+    # que si elles se retrouvent TOUTES LES DEUX parmi les pages en
+    # concurrence sur AU MOINS 2 requetes DISTINCTES (apres filtrage des
+    # requetes generiques/de marque et des pages hors gabarit d'article).
+    # Une recurrence sur plusieurs mots-cles differents est exactement la
+    # signature d'un vrai doublon de contenu (verifie sur les clusters deja
+    # confirmes de ce projet : le cluster Bouteilles partage 5 a 7 requetes
+    # entre les 2 memes pages) ; une coincidence de bruit sur une seule
+    # requete, elle, ne recidive quasiment jamais sur une 2e requete
+    # independante entre les deux memes pages precises.
+    MIN_REQUETES_COMMUNES = 2
+    compteur_paires = defaultdict(int)
+    requetes_par_paire = defaultdict(list)
     nb_requetes_exclues_bruit = 0
     nb_requetes_exclues_hors_gabarit = 0
     if not df_cannib.empty:
@@ -271,32 +269,25 @@ def main():
             # article (profondeur 3) -- une page d'archive/outil qui
             # ranke aussi sur cette requete ne doit pas servir de pont
             # entre deux articles qui, eux, sont peut-etre sans rapport.
-            grp_articles = grp[grp["page"].apply(est_url_article)]
-            if grp_articles["page"].nunique() < 2:
+            pages = sorted(set(grp[grp["page"].apply(est_url_article)]["page"].tolist()))
+            if len(pages) < 2:
                 nb_requetes_exclues_hors_gabarit += 1
                 continue
-            grp_triee = grp_articles.sort_values("impressions", ascending=False).reset_index(drop=True)
-            total = grp_triee["impressions"].sum()
-            # Re-verifie le seuil de bruit APRES avoir retire les pages
-            # hors gabarit (ex. une page d'archive qui dominait la requete
-            # peut avoir fait passer le seuil initial cote SQL alors que
-            # les VRAIS articles ne totalisent presque rien a eux seuls).
-            if total < impressions_min:
-                nb_requetes_exclues_hors_gabarit += 1
-                continue
-            deuxieme = grp_triee.iloc[1]
-            part_deuxieme = (deuxieme["impressions"] / total) if total else 0
-            if (part_deuxieme >= PART_MIN_DEUXIEME_PAGE
-                    and deuxieme["position_moyenne"] <= POSITION_MAX_DEUXIEME_PAGE
-                    and deuxieme["impressions"] >= IMPRESSIONS_MIN_DEUXIEME_PAGE):
-                requetes_par_url_brut_pour_union.append(grp_triee["page"].tolist())
-            else:
-                nb_requetes_exclues_bruit += 1
+            for i in range(len(pages)):
+                for j in range(i + 1, len(pages)):
+                    paire = (pages[i], pages[j])
+                    compteur_paires[paire] += 1
+                    requetes_par_paire[paire].append(q)
+
+    requetes_par_url_brut_pour_union = [
+        list(paire) for paire, nb in compteur_paires.items() if nb >= MIN_REQUETES_COMMUNES
+    ]
     print(f"   {df_cannib['query'].nunique() if not df_cannib.empty else 0} requete(s) en concurrence interne, "
           f"{len(requetes_par_url)} URL(s) distinctes impliquees")
-    print(f"   -> {len(requetes_par_url_brut_pour_union)} requete(s) retenue(s) pour la fusion de clusters "
-          f"(signal reel entre VRAIS articles), {nb_requetes_exclues_bruit} ecartee(s) comme bruit/generique, "
-          f"{nb_requetes_exclues_hors_gabarit} ecartee(s) car moins de 2 vraies pages-articles impliquees\n")
+    print(f"   -> {len(requetes_par_url_brut_pour_union)} paire(s) de vrais articles co-recurrentes sur "
+          f">= {MIN_REQUETES_COMMUNES} requetes distinctes (signal robuste), "
+          f"{nb_requetes_exclues_bruit} requete(s) ecartee(s) comme bruit/generique, "
+          f"{nb_requetes_exclues_hors_gabarit} requete(s) ecartee(s) car moins de 2 vraies pages-articles impliquees\n")
 
     # --- 2. Totaux GSC par URL (independamment de toute cannibalisation) --
     #        la vraie valeur organique de chaque page, fenetre identique.
@@ -511,6 +502,17 @@ def main():
         print(f"  - {silo} : {nb} cluster(s)")
     print(f"{'='*78}\n")
 
+    # Garde-fou : meme apres les filtres ci-dessus, un cluster anormalement
+    # gros (> SEUIL_ALERTE_TAILLE_CLUSTER articles) est plus probablement
+    # un residu de bruit transitif (un maillon encore trop permissif) qu'un
+    # vrai cas de duplication a cette echelle -- aucun des clusters reels
+    # deja confirmes dans ce projet (facture gaz, resiliation contrat gaz)
+    # ne depasse une quinzaine d'articles. On l'affiche quand meme (lecture
+    # seule, rien n'est cache), mais en version condensee et signalee, pour
+    # ne pas noyer le rapport et pour que ce signal saute aux yeux plutot
+    # que de se confondre avec un vrai cluster exploitable.
+    SEUIL_ALERTE_TAILLE_CLUSTER = 15
+
     for i, c in enumerate(clusters_enrichis, 1):
         flag = "🔴 CANNIBALISATION GSC CONFIRMEE" if c["cannibalisation_confirmee"] else "🟡 similarite editoriale seule"
         print(f"\n{'─'*78}")
@@ -519,6 +521,17 @@ def main():
         print(f"  {len(c['articles'])} article(s) — impressions cumulees ({jours}j) : "
               f"{c['impressions_totales']} — clics cumules : {c['clics_totaux']}")
         print(f"{'─'*78}")
+
+        if len(c["articles"]) > SEUIL_ALERTE_TAILLE_CLUSTER:
+            print(f"\n  ⚠️ CLUSTER ANORMALEMENT GRAND ({len(c['articles'])} > {SEUIL_ALERTE_TAILLE_CLUSTER}) -- "
+                  f"probablement un residu de bruit transitif (une requete encore trop large relie des pages "
+                  f"sans rapport reel) plutot qu'une vraie duplication a cette echelle. Affichage condense "
+                  f"(post_id, position, impressions uniquement) -- A VERIFIER MANUELLEMENT avant toute conclusion.")
+            for a in c["articles"]:
+                pos = f"{a['position_moyenne']:.1f}" if a["position_moyenne"] is not None else "n/a"
+                print(f"     post_id={a['post_id']} pos={pos} impr={a['impressions']} clics={a['clics']} — {a['url']}")
+            continue
+
         for a in c["articles"]:
             pos = f"{a['position_moyenne']:.1f}" if a["position_moyenne"] is not None else "n/a"
             idx = a["indexation"]
