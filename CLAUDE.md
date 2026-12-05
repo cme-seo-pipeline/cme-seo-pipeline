@@ -7520,3 +7520,106 @@ les 3 scripts de ce chantier sont strictement lecture seule par design
 chaque recommandation, et surtout l'arbitrage par cluster de
 cannibalisation, reste entièrement éditoriale et manuelle, côté
 opérateur. `python3 -m py_compile` validé sur le nouveau script.
+
+## Confirmation du mécanisme pipeline + diagnostic CTR sitewide (05/12/2026)
+
+Demande opérateur, le même jour, en deux volets : (1) confirmer que
+l'intégration "titre/meta qui augmentent le CTR" est bien dans le
+pipeline pour tous les futurs articles (pas seulement les lots CTR
+ponctuels déjà traités), et (2) un état des lieux complet de ce qui ne
+va pas sur le site aujourd'hui, le CTR global étant perçu comme "sous les
+1%".
+
+**Volet 1 — déjà fait, confirmé par relecture directe du code** :
+`CONSIGNE_STYLE_SNIPPET_MARQUE` (`pipeline/pipeline.py`, ligne ~1347) est
+bien injectée de manière INCONDITIONNELLE dans le prompt de
+`generer_brief_silo()` (ligne 1427, juste avant la demande de JSON) —
+s'applique donc à CHAQUE brief généré, donc à tous les articles du run
+quotidien (`rediger_et_publier()`) et aux chemins annexes qui réutilisent
+cette même fonction. Déployée le 03/12/2026, rien à refaire ici — chaque
+nouvel article reçoit déjà un titre/meta inspiré du style des grandes
+marques du secteur (EDF, Engie, TotalEnergies, Enedis, GRDF, Selectra),
+avec le garde-fou anti-troncature (`reformuler_si_trop_long()`, même
+date) et l'interdiction d'inventer un chiffre/une promesse non présente
+dans le brief.
+
+**Volet 2 — audit CTR sitewide (sans filtre --sous-silo, toutes les
+données `01_raw.gsc_queries`)**, `auditer_ctr_potentiel_perdu.py
+--jours=180 --position-max=70 --impressions-min=5 --top=50` (pont GitHub
+Actions, run `47536879455`, log
+`scripts-maintenance/logs/20261205-153353-auditer_ctr_potentiel_perdu.log`) :
+
+**Le vrai chiffre est bien plus bas que "sous les 1%"** — CTR global
+mesuré sur 180 jours, tous silos confondus : **≈0,06%** (88 clics pour
+≈139 557 impressions cumulées). Détail par silo :
+
+| Silo | Clics | Impressions | Position moy. | CTR réel | CTR attendu (grille sectorielle) |
+|---|---|---|---|---|---|
+| 1. Gaz | 53 | 39 437 | 39,4 | 0,13% | ≈0,20% |
+| 5. Électricité | 24 | 46 328 | 40,9 | 0,05% | ≈0,20% |
+| 3. Aide Énergétique | 10 | 36 471 | 39,2 | 0,03% | ≈0,20% |
+| 4. Solaire | 1 | 10 622 | 44,6 | 0,01% | ≈0,20% |
+| 2. Rénovation Énergétique | 0 | 6 586 | 42,1 | 0,00% | ≈0,20% |
+
+**Root cause dominante, déjà identifiée en partie le 14/11/2026
+("Classement des silos par trafic organique"), reconfirmée ici à
+l'échelle du site entier** : ce n'est d'abord PAS un problème de
+titre/meta — c'est un problème de **position moyenne**. Une position
+moyenne de 39 à 55 sur tous les silos signifie que l'immense majorité du
+contenu du site ne se classe jamais en page 1-2 de Google (où le CTR
+normal est de 5 à 28%) — à ces positions, même le meilleur snippet du
+monde ne génère quasiment aucun clic, parce que la page n'est quasiment
+jamais vue. Le CTR est structurellement plafonné par le classement avant
+même d'être limité par le titre/la meta. Retravailler les snippets
+(comme fait le 03/12 et le 05/12 pour 5 sous-silos) reste utile, mais
+seulement sur le sous-ensemble de pages qui ont déjà une BONNE position
+(top 20-30) et sous-performent malgré elle — c'est précisément ce que ce
+script isole.
+
+**Le top 50 des pages "bien positionnées mais sous-cliquées" (celles où
+un nouveau titre/meta ferait une vraie différence)** — ≈269,5 clics
+manqués estimés sur 180 jours pour ce seul lot de 50 pages. Les plus gros
+gisements :
+
+| # | Page | Position | Impressions | Clics réels | Clics manqués est. |
+|---|---|---|---|---|---|
+| 1 | `attestation-de-contrat-delectricite` (l'ancienne URL du double-URL déjà documenté le 12/11 et le 05/12 — canonical) | 11,0 | 4053 | 7 | 53,8 |
+| 2 | `facture-electricite/justificatif-de-domicile` | 13,0 | 1800 | 1 | 26,0 |
+| 3 | `bouteilles/prix-bouteille-gaz-2026-tarifs-1015-2` | 10,6 | 2000 | 14 | 16,0 |
+| 4 | `aides-chauffe-eau-thermodynamique/installation-...-1101` | 7,0 | 332 | 0 | 13,3 |
+| 5 | `bouteilles/prix-bouteille-gaz-2026-tarifs` | 8,5 | 835 | 14 | 11,1 |
+| 6 | `contrat-electricite/resilition-contrat-electricite-delais-legaux` | 9,0 | 360 | 0 | 10,8 |
+
+Le reste du top 50 est dans le log committé — majoritairement des
+sous-silos déjà couverts par les 2 chantiers CTR précédents
+(Bouteilles, MaPrimeRénov', Facture/Contrat Électricité, Chèque énergie)
+plus une dizaine de pages d'**Aide pompe à chaleur**, **Rénovation
+Énergétique** (isolation, chauffe-eau thermodynamique, pompe à chaleur,
+bilan énergétique, rénovation globale) et **Solaire/panneaux-solaires**
+qui n'avaient encore jamais été auditées.
+
+**Constat important #1 — recoupement avec le canonical déjà en cours de
+correction** : la page #1 du classement (`attestation-de-contrat-
+delectricite`, 53,8 clics manqués estimés) est l'URL courte du
+double-URL déjà diagnostiqué le 12/11/2026 et dont le canonical vient
+d'être corrigé le 05/12/2026 (6/7, ce cas précis étant le 1 résiduel,
+voir section précédente) — une fois ce résiduel réglé et Google
+re-crawlé, ce chiffre devrait bouger de lui-même, indépendamment de tout
+retravail de snippet.
+
+**Constat important #2 — la cannibalisation éditoriale reste le
+deuxième facteur structurel**, déjà documenté à plusieurs reprises
+(Gaz/Contrat-Facture le 03/12, clusters MaPrimeRénov'/Bouteilles le
+05/12) : plusieurs pages du top 50 appartiennent à des familles de
+quasi-doublons déjà connues (`prix-bouteille-gaz-2026-tarifs` et sa
+variante `-1015-2` apparaissent toutes les deux dans le top 5).
+
+**Aucune action corrective appliquée à ce stade** — diagnostic sitewide
+uniquement, lecture seule (même discipline que tous les audits CTR/404/
+cannibalisation précédents de ce projet). Décision à prendre avec
+l'opérateur : étendre `generer_recommandations_ctr_convertisseurs.py`
+(déjà générique via `--sous-silo=`) aux sous-silos non encore couverts
+de ce top 50 (Aide pompe à chaleur, Rénovation Énergétique, Solaire/
+panneaux-solaires), et/ou traiter les pages hors sous-silo (`attestation-
+de-contrat-delectricite`, orpheline de toute catégorie dans GSC) au cas
+par cas.
