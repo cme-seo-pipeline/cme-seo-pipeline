@@ -7623,3 +7623,158 @@ de ce top 50 (Aide pompe à chaleur, Rénovation Énergétique, Solaire/
 panneaux-solaires), et/ou traiter les pages hors sous-silo (`attestation-
 de-contrat-delectricite`, orpheline de toute catégorie dans GSC) au cas
 par cas.
+
+## Analyse profonde de cannibalisation sitewide, avant toute action sur Gaz (05/12/2026)
+
+Suite directe de la discussion du même jour sur "le vrai problème" (Gaz
+est le silo le plus fort en trafic mais le pire convertisseur, 0,10
+lead/clic — voir la section CTR précédente et la synthèse du 02/12/2026).
+Question posée : Gaz peut-il servir à générer des leads et à faire mieux
+ranker les autres silos ? Réponse apportée avec les données déjà en main
+(aucun nouveau diagnostic nécessaire à ce stade) : non directement (Gaz
+reste un silo d'autorité/couverture, pas de conversion — le mécanisme
+`RENFORCEMENT_MAILLAGE_CONVERSION` du 03/12 canalise déjà son autorité
+vers les vrais convertisseurs), et le vrai verrou pour que Gaz aide à
+mieux ranker Contrat Gaz/Facture Gaz est la cannibalisation interne déjà
+confirmée dans ces 2 sous-silos le 03/12/2026.
+
+**Décision opérateur, par question explicite avant toute action** (verbatim,
+critique à respecter pour la suite de ce chantier) : *"on fait une analyse
+profonde avant de choisir quoi que ce soit, car l'idée la plus loin c'est
+la suppression des pages qu'elles sont déjà indexées et qui génèrent du
+trafic"* — periemetre validé : analyse **sitewide**, pas seulement les 3
+clusters Gaz déjà connus, avant tout choix de consolidation. Confirmé
+séparément : le mécanisme de maillage renforcé (`RENFORCEMENT_MAILLAGE_CONVERSION`)
+devra, une fois les pages gagnantes identifiées, être étendu pour cibler
+aussi Contrat Gaz/Facture Gaz (pas seulement les 3 convertisseurs
+Électricité/Aide déjà ciblés) — **pas encore implémenté**, dépend du
+résultat de cette analyse.
+
+### Nouveau script : `scripts-maintenance/analyse_profonde_cannibalisation_sitewide.py`
+
+Lecture seule, aucune écriture WordPress/BigQuery. Fusionne deux sources
+de clusters (comme `detecter_cannibalisation_gsc.py` et
+`analyser_duplication_editoriale.py` du 20/10/2026, mais unifiées et
+étendues à tout le site) : cannibalisation GSC réelle (toutes les pages
+par requête en concurrence, pas seulement les 2 premières) + similarité
+éditoriale (même forme de titre, même silo/sous-silo). Pour chaque URL de
+chaque cluster : trafic GSC réel (fenêtre 365j), statut d'indexation
+Google connu (`04_pipeline_seo.indexation_google`), nombre et liste des
+articles vivants qui la lient en interne (risque de lien cassé en cas de
+suppression/redirection) — exactement les données nécessaires pour juger
+du risque d'une éventuelle suppression, comme demandé.
+
+**Itération difficile (6 runs réels avant un résultat exploitable)** —
+chaque run lisait le vrai log (jamais le seul statut `success`), racine du
+problème à chaque fois confirmée par inspection directe du contenu avant
+de corriger :
+1. **1er run : cluster de 928 articles** (quasi tout le site). Cause :
+   fusion par union-find transitive sur TOUTE requête GSC en concurrence,
+   sans filtre de qualité — des requêtes génériques/de marque ("oui", "le
+   nom du site") et des URLs avec fragment (#ancre) d'une même page
+   traitées comme des pages distinctes créaient des ponts artificiels.
+   Corrigé : `norm_url()` retire le fragment, stoplist des requêtes
+   génériques/de marque.
+2. **2e run : 721 articles.** Cause : des pages d'archive/catégorie
+   (profondeur 1-2, ex. `/aide-energetique/`, `/solaire/`), d'anciens
+   simulateurs (`/comparateur-energie/`) et les URLs courtes orphelines
+   déjà identifiées le même jour (`/attestation-de-contrat-delectricite/`,
+   `/cheque-energie-2026/`) rankent légitimement sur des requêtes larges
+   aux côtés de dizaines d'articles, sans être des doublons entre eux.
+   Corrigé : `est_url_article()`, n'accepte que les URLs de profondeur 3
+   (`/{silo}/{sous-silo}/{slug}/`, le gabarit réel d'un article).
+3. **3e/4e run : toujours 603 puis un filtre pourcentage/position
+   (part≥25%, position≤30, repris de la classification "forte" de
+   `detecter_cannibalisation_gsc.py`) encore insuffisant** — un seuil de
+   part minimale échoue à tort sur un vrai doublon très inégal (le cluster
+   Bouteilles, 255 vs 9 impressions, ne passerait jamais 25%). **Changement
+   d'approche** : deux pages ne sont fusionnées que si elles co-apparaissent
+   en concurrence sur **au moins 2 requêtes GSC distinctes** (après filtre
+   de gabarit + stoplist) — une recurrence sur plusieurs mots-clés est la
+   signature d'un vrai doublon, une coïncidence de bruit ne récidive
+   quasiment jamais sur une 2e requête indépendante.
+4. **5e run : 580 articles, tous silos confondus.** Cause : des requêtes
+   "ombrelle" larges (ex. "aide energetique 2026") touchent plusieurs
+   articles de silos différents qui ne sont pas des doublons entre eux, et
+   peuvent réapparaître ensemble sur 2 requêtes ombrelle distinctes.
+   Corrigé : n'unir deux pages via GSC que si elles sont du **même silo**
+   (historique_publications chargée en premier pour disposer de cet
+   index) — une page de silo inconnu est exclue par prudence.
+5. **6e run : 194 articles (silo Gaz entier).** Cause : des requêtes
+   larges au niveau du SILO (ex. "gaz", "prix du gaz") relient des
+   sous-silos distincts (Bouteilles, Compteur Gaz, Déménagement Gaz) qui
+   ne sont pas des doublons entre eux. Garde-fou resserré au **même
+   sous-silo**, pas seulement au même silo — tous les clusters déjà
+   confirmés de ce projet sont strictement intra-sous-silo. **Limite
+   assumée** : rend invisible le cas de cannibalisation CROSS-sous-silo
+   déjà documenté séparément le 03/12/2026 (`comparatifs-fournisseurs-gaz`
+   vs `facture-gaz`/`contrat-gaz`) — c'était déjà un constat secondaire
+   distinct, pas un vrai doublon de contenu, donc son absence ici est un
+   compromis acceptable.
+6. **Garde-fou de sortie ajouté en complément** : tout cluster final de
+   plus de 15 articles est affiché en version condensée avec un
+   avertissement explicite ("probablement un résidu de bruit transitif...
+   à vérifier manuellement"), plutôt que présenté comme un résultat sûr.
+
+### Résultat final (7e run, après tous les correctifs)
+
+**74 clusters trouvés sur l'ensemble du site** (4 silos actifs + Rénovation
+Énergétique), **673 articles impliqués au total** (sur ~1286 articles
+publiés — plus de la moitié du site touchée par au moins une relation de
+quasi-doublon), 110 173 impressions GSC cumulées (365j) sur l'ensemble de
+ces clusters :
+
+| Silo | Clusters | Articles impliqués |
+|---|---|---|
+| 1. Gaz | 15 | 207 |
+| 3. Aide Énergétique | 23 | 207 |
+| 5. Électricité | 18 | 191 |
+| 4. Solaire | 13 | 58 |
+| 2. Rénovation Énergétique | 5 | 10 |
+
+**67 des 74 clusters sont "propres"** (2 à 15 articles chacun), avec des
+titres quasi identiques au sein du même sous-silo — signal net et
+directement exploitable, ex. : `Gaz/Comparatifs Fournisseurs Gaz` (3x
+"Gaz naturel vs propane : quel fournisseur choisir ?"), `Électricité/
+Chauffage Électricité` (3x "Installation radiateur/chauffage électrique"),
+`Aide Énergétique/Aide pompe à chaleur` (6x variantes de "Pompe à chaleur
+air-air"), et un cas de doublon pur et simple : `Électricité/Déménagement`
+#72, le MÊME titre ("Électricité et déménagement : checklist complète")
+publié deux fois.
+
+**7 clusters restent anormalement grands (19 à 99 articles) malgré tous
+les correctifs**, flaggés explicitement "à vérifier manuellement" :
+Gaz/Bouteilles (99), Aide Énergétique/MaPrimeRénov' (59), Aide
+Énergétique/Chèque énergie (48), Électricité/Facture Électricité (40),
+Aide Énergétique/Aides chauffe-eau thermodynamique (35), Gaz/Facture Gaz
+(29), Électricité/Contrat Électricité (19). Hypothèse la plus probable,
+pas encore vérifiée : la transitivité de l'union-find regroupe
+probablement PLUSIEURS sous-thèmes distincts du même sous-silo (ex. dans
+Bouteilles : "fonctionnement", "recharger", "prix", "aides" sont des
+sujets différents qui se recoupent chacun en interne) en un seul cluster
+rapporté — ces 7 nécessitent une relecture humaine pour les scinder en
+sous-clusters avant toute décision, plutôt que d'être traités comme un
+seul bloc de 99 pages à fusionner.
+
+**Limite à garder en tête pour toute décision de suppression** (directement
+pertinente vu l'intention de l'opérateur) : la table
+`04_pipeline_seo.indexation_google` est quasi vide (synchronisation
+manuelle jamais planifiée, voir "Audit 404 / effet d'écrasement" du
+31/10/2026) — ce diagnostic ne peut donc PAS confirmer le statut
+d'indexation Google réel pour la plupart des pages candidates. Les deux
+signaux disponibles et fiables restent le trafic GSC réel (clics/
+impressions/position, déjà dans le rapport) et le nombre de liens internes
+entrants (déjà dans le rapport, un article avec 0 lien entrant est plus
+sûr à retoucher qu'un article lié par plusieurs autres).
+
+**Aucune action appliquée** — lecture seule, conformément à la demande
+explicite de l'opérateur. Log complet du dernier run (74 clusters, détail
+par article) committé dans le repo
+(`scripts-maintenance/logs/`, run GitHub Actions associé) pour relecture.
+Prochaines étapes, en attente de décision opérateur : (1) relecture
+manuelle des 7 clusters surdimensionnés pour les scinder en sous-thèmes
+réels, (2) choix d'une page "gagnante" par cluster (meilleure position/
+plus de liens entrants), (3) consolidation du maillage interne vers cette
+gagnante, (4) extension de `RENFORCEMENT_MAILLAGE_CONVERSION` vers les
+gagnantes de Contrat Gaz/Facture Gaz — aucune de ces 4 étapes n'est
+commencée.
