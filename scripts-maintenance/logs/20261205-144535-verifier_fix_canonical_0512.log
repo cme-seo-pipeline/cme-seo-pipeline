@@ -1,0 +1,18 @@
+# Execution du 2026-12-05T14:45:35Z
+# Script    : scripts-maintenance/verifier_fix_canonical_0512.py
+# Arguments : 
+
+Verification du correctif canonical sur 7 post_id(s)...
+
+post_id=2218 : ✅ CORRIGE -- canonical = https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/attestation-de-contrat-delectricite/ (auto-reference)
+post_id=1333 : ✅ CORRIGE -- canonical = https://www.comprendre-mon-energie.fr/electricite/facture-electricite/reduire-sa-facture-delectricite/ (auto-reference)
+post_id=1006 : ✅ CORRIGE -- canonical = https://www.comprendre-mon-energie.fr/electricite/heures-pleines-creuses/tarif-de-base/ (auto-reference)
+post_id=851 : ✅ CORRIGE -- canonical = https://www.comprendre-mon-energie.fr/electricite/contrat-electricite/comprendre-sa-facture-delectricite/ (auto-reference)
+post_id=847 : ✅ CORRIGE -- canonical = https://www.comprendre-mon-energie.fr/aide-energetique/prime-energie/aide-etat-thermostat-connecte/ (auto-reference)
+post_id=821 : ✅ CORRIGE -- canonical = https://www.comprendre-mon-energie.fr/gaz/chauffage-gaz/guide-chauffage-gaz/ (auto-reference)
+post_id=659 (https://www.comprendre-mon-energie.fr/aide-energetique/cheque-energie/cheque-energie-2026/)
+    canonical actuel : https://www.comprendre-mon-energie.fr/cheque-energie-2026/
+    🔴 TOUJOURS CASSE (redirige)
+
+======================================================================
+BILAN : 6/7 corriges (canonical auto-reference), 1 toujours divergents, 0 erreur(s)/non resolus.
