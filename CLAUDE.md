@@ -7228,3 +7228,133 @@ re-exécuté après le correctif) : **0/10 sous-silos Pro à 0 article** —
 les 6 au quota ont toujours 3 articles chacun, les 4 ex-vides en ont
 désormais 1 chacun. Chantier clos, sauf le risque résiduel documenté
 ci-dessus si "Marché de Gros Gaz" rejoint un jour le quota.
+
+## Audit Ahrefs du 05/12/2026 — Health Score 97 (contre 88 le 21/11), 4 sujets prioritaires traités
+
+PDF Site Audit Ahrefs fourni par l'opérateur (05/12/2026), avec consigne
+explicite de ne traiter que les sujets prioritaires. Health Score **97**
+(contre 88 le 21/11/2026, voir "Audit Ahrefs du 21/11/2026" plus haut) —
+confirme que les chantiers sitemap (26/11) et liens-vers-redirections
+(27/11) ont bien payé. 4 sujets retenus (2 "Erreurs" + 2 "Avertissements"
+en récurrence malgré un correctif déjà appliqué) ; délibérément écartés
+comme bruit normal/non urgent : simples redirections 3XX (22 cas), meta
+description trop courte (5 cas), pages noindex (11 cas), et les notices
+purement informationnelles.
+
+**Méthodologie, comme pour tous les audits 404/redirect précédents de ce
+projet** : le PDF Ahrefs est une vue d'ensemble sans détail par URL — 4
+nouveaux scripts lecture seule, pont GitHub Actions, dispatchés
+**séquentiellement** (leçon du 01/12/2026 sur la course de push lors de
+dispatches parallèles, reconfirmée ce jour-là : le run de réverification
+de "Page has links to redirect" a terminé `success` sur le vrai travail
+mais `failure` sur le commit de son propre log, collision avec mon
+propre commit des 3 scripts de ce jour — log reconstruit à la main via
+`gh run view --log` et recommité pour ne pas perdre la trace).
+
+### 1. "Canonical points to redirect" (7 cas) + 2. "3XX page receives organic traffic" (5 cas) — même root cause, confirmée
+
+`scripts-maintenance/diagnostiquer_canonical_vers_redirect_0512.py`
+(scanne tous les posts/pages publiés — 1286 URLs —, lit le `<link
+rel="canonical">` réellement rendu, vérifie en HTTP sans suivre les
+redirections si l'URL canonique elle-même redirige) : **7 cas confirmés,
+exactement le chiffre Ahrefs** — post_id 2218, 1333, 1006, 851, 847, 821,
+659. Les 7 partagent un **même schéma** : le canonical pointe vers
+l'ANCIEN permalien court (`/{slug}/`, d'avant la restructuration en
+`/{silo}/{sous-silo}/{slug}/`), lequel redirige désormais (301) **en
+retour** vers la vraie URL longue — un canonical circulaire/inversé qui
+dilue le signal de consolidation au lieu de le concentrer. Post_id=2218
+(`attestation-de-contrat-delectricite`) est le cas déjà identifié le
+12/11/2026 ("Page pilier ... perte de trafic, diagnostic 360") — la note
+du 12/11 indiquant que l'opérateur pensait le correctif RankMath déjà
+fait depuis juin n'était donc pas exacte, ou a été depuis régressée ; ce
+diagnostic confirme en tout cas que le canonical est **toujours** mal
+orienté sur cet article, et révèle 6 autres articles avec exactement le
+même défaut, jamais signalés jusqu'ici.
+
+4 autres "divergences" canonical/URL trouvées par le même scan (post_id
+14193, 13807, 6266, 5766) sont **volontairement écartées, pas un bug** :
+leur canonical pointe vers un AUTRE article vivant (HTTP 200), une
+déclaration de contenu dupliqué légitime (probablement issue du
+mécanisme anti-duplication du 20/10/2026), pas vers une redirection.
+
+`scripts-maintenance/diagnostiquer_3xx_trafic_organique_0512.py` (croise
+les 958 pages à trafic GSC réel sur 90j avec leur statut HTTP live) :
+**5 URL(s)** reçoivent encore du trafic organique réel alors qu'elles
+redirigent désormais — et ce sont **exactement 5 des 7 anciennes URLs
+courtes identifiées ci-dessus** (`attestation-de-contrat-delectricite`
+3 clics/2097 impressions, `aide-etat-thermostat-connecte` 0/382,
+`cheque-energie-2026` 0/162, `comprendre-sa-facture-delectricite`
+0/211, `reduire-sa-facture-delectricite` 0/23). **Confirme que #1 et #2
+sont la même anomalie vue sous deux angles** : Google continue de
+montrer/indexer l'ancienne URL courte précisément parce que le
+canonical de la vraie page pointe dessus plutôt que vers elle-même —
+corriger le canonical devrait, à terme, résorber aussi ce second
+symptôme une fois Google re-crawlé. Les 2 cas restants (post_id 821
+`guide-chauffage-gaz`, 1006 `tarif-de-base`) n'apparaissent pas encore
+dans le trafic GSC sur cette fenêtre — probablement une question de
+temps/volume, pas une différence de nature.
+
+**Non automatisable depuis ce sandbox, confirmé par un test dédié** :
+`scripts-maintenance/verifier_canonical_meta_rest_0512.py` (lecture
+seule) a vérifié si `rank_math_canonical_url` est exposé en REST comme
+le sont `rank_math_title`/`rank_math_description` (déjà écrits par
+`publier_article()`, voir le payload `meta` de `pipeline.py`) — **non**,
+absent du dict `meta` pour les 7 articles testés. RankMath n'enregistre
+pas ce champ pour l'API REST (contrairement au titre/à la meta
+description) — même famille de limite que celle déjà documentée pour
+les redirections 301 (aucune route REST/ajax utilisable avec
+l'authentification par Application Password). **Correction manuelle
+opérateur nécessaire**, pour chacun des 7 post_id : wp-admin → éditer
+l'article → RankMath → Avancé → Canonical URL → remplacer l'ancienne
+URL courte par l'URL propre de l'article (ou vider le champ pour
+revenir à l'auto-canonical natif de RankMath, équivalent).
+
+### 3. "Page has links to redirect" — récurrence très faible, pas un signe d'échec du correctif du 27/11
+
+Réexécution de `diagnostiquer_liens_vers_redirections.py` (script du
+27/11/2026, inchangé) : **1273 articles analysés, 1137 URLs internes
+uniques, seulement 3 liens (5 articles) pointant encore vers une
+redirection** — contre 68 articles/130 liens corrigés le 27/11/2026.
+Dérive minime et attendue (nouveaux articles publiés depuis, chacun
+pouvant introduire un nouveau lien de maillage vers une cible qui a
+depuis changé d'URL) — cohérente avec le signal Ahrefs ("+11 nouveaux"
+depuis le 14/11, fenêtre de crawl différente de celle de ce diagnostic).
+**Pas de régression du correctif du 27/11** — le mécanisme continue de
+fonctionner, juste un peu de bruit organique au fil des nouvelles
+publications. Les 3 liens trouvés : 2 vers
+`.../solaire/batterie-panneaux-solaires/aides-batterie-solaire-2026/`→
+`batterie-solaire-vs-panneau-seul-roi-2026/`, 1 vers
+`.../solaire/chauffe-eau-solaire/aides-chauffe-eau-solaire-2026/` →
+`chauffe-eau-solaire-vs-gaz-roi/` (coïncidence : ces 2 URLs cibles sont
+aussi 2 des "divergences canonical non-problématiques" du point 1 — même
+ancien contenu "aides-X-2026" redirigé vers son remplaçant). **Pas encore
+corrigé** — même script `fix_liens_redirections_maillage_2711.py` du
+27/11/2026 réutilisable tel quel (dry-run puis `--apply`) si l'opérateur
+valide ; différé ici pour rester dans le périmètre "diagnostic d'abord"
+demandé.
+
+### 4. "Title too long" — 0 régression du nouveau mécanisme, pur backlog pré-existant
+
+`scripts-maintenance/diagnostiquer_titres_trop_longs_0512.py` (lit
+`rank_math_title` > 60 caractères depuis `rankmath_seo_data`, classe par
+date de publication relative au 04/12/2026 — jour du déploiement de
+`CONSIGNE_STYLE_SNIPPET_MARQUE` + du durcissement RankMath
+`reformuler_si_trop_long()`, tous deux du 03-04/12/2026) : **28 cas au
+total, 25 AVANT le 04/12 (juillet-août 2026, bien avant tout correctif de
+longueur), 0 APRÈS le 04/12, 3 sans date connue** (pages très anciennes/
+hors suivi : mentions légales, 2 pages de comparateur/fournisseur
+probablement antérieures au suivi `historique_publications`). **Confirme
+que le nouveau mécanisme fonctionne sans régression** — zéro titre trop
+long produit depuis son déploiement. Les 25+3 cas restants sont un pur
+backlog éditorial de l'été 2026, à traiter un jour via une correction
+manuelle ou un script dédié si l'opérateur le souhaite — aucune urgence,
+aucun lien avec le chantier récent.
+
+**Bilan global de l'audit** : 2 des 4 sujets prioritaires (#1 canonical,
+#2 trafic sur 3xx) sont en réalité une seule et même anomalie
+structurelle sur 7 articles, non corrigible par ce pipeline (action
+manuelle RankMath requise) ; #3 (liens vers redirections) est un bruit
+minime et sain, correctif optionnel prêt si demandé ; #4 (titres trop
+longs) ne révèle aucune régression et n'est que du backlog ancien.
+Aucune correction de code appliquée à ce stade — diagnostic uniquement,
+conformément à la consigne du jour.
