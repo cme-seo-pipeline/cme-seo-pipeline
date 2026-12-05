@@ -134,6 +134,28 @@ REQUETES_GENERIQUES_EXCLUES = {
 }
 
 
+def est_url_article(url):
+    """Vrai seulement si l'URL suit le gabarit de permalien d'un article
+    du pipeline (/{silo}/{sous-silo}/{slug}/, profondeur 3 -- deja
+    documente plusieurs fois dans CLAUDE.md comme 'le schema de permalien
+    habituel'). Exclut par construction : page d'accueil, pages d'archive
+    de silo/sous-silo (profondeur 1-2, ex. /aide-energetique/,
+    /electricite/comparatifs-fournisseurs-electricite/), anciennes pages
+    d'outil/simulateur (/comparateur-energie/, /devis-panneau-solaire/),
+    pages legales/statiques, et les anciennes URLs courtes orphelines deja
+    identifiees ce jour meme (ex. /attestation-de-contrat-delectricite/,
+    /cheque-energie-2026/) qui redirigent vers leur vraie URL longue.
+    Necessaire : le premier run reel (sans ce filtre) a produit un cluster
+    de 721 'articles' -- en realite des dizaines d'articles distincts
+    relies entre eux UNIQUEMENT via des pages d'archive/outil qui rankent
+    legitimement sur les memes requetes larges que de nombreux articles,
+    sans que ces articles ne soient pour autant des doublons entre eux."""
+    chemin = urlparse(url).path.strip('/')
+    if not chemin:
+        return False
+    return len(chemin.split('/')) == 3
+
+
 def colonne(df, *candidats):
     for c in candidats:
         if c in df.columns:
@@ -230,25 +252,51 @@ def main():
     # d'eligibilite a la fusion plutot que de simple affichage.
     PART_MIN_DEUXIEME_PAGE = 0.15
     POSITION_MAX_DEUXIEME_PAGE = 50
+    IMPRESSIONS_MIN_DEUXIEME_PAGE = 5  # plancher ABSOLU, pas seulement un %
+    # -- sans lui, 2 vrais articles sans rapport qui captent chacun 3-5
+    # impressions residuelles sur une requete large (apres exclusion d'une
+    # page d'archive qui dominait cette requete) peuvent se retrouver a
+    # "50% de part" l'un de l'autre -- un pourcentage est trompeur sur un
+    # tout petit volume absolu. Trouve en testant ce correctif en local
+    # avant tout run reel (cf. historique git).
     requetes_par_url_brut_pour_union = []
     nb_requetes_exclues_bruit = 0
+    nb_requetes_exclues_hors_gabarit = 0
     if not df_cannib.empty:
         for q, grp in df_cannib.groupby("query"):
             if q.strip().lower() in REQUETES_GENERIQUES_EXCLUES:
                 nb_requetes_exclues_bruit += 1
                 continue
-            grp_triee = grp.sort_values("impressions", ascending=False).reset_index(drop=True)
+            # Ne garder que les pages qui suivent le gabarit d'un VRAI
+            # article (profondeur 3) -- une page d'archive/outil qui
+            # ranke aussi sur cette requete ne doit pas servir de pont
+            # entre deux articles qui, eux, sont peut-etre sans rapport.
+            grp_articles = grp[grp["page"].apply(est_url_article)]
+            if grp_articles["page"].nunique() < 2:
+                nb_requetes_exclues_hors_gabarit += 1
+                continue
+            grp_triee = grp_articles.sort_values("impressions", ascending=False).reset_index(drop=True)
             total = grp_triee["impressions"].sum()
+            # Re-verifie le seuil de bruit APRES avoir retire les pages
+            # hors gabarit (ex. une page d'archive qui dominait la requete
+            # peut avoir fait passer le seuil initial cote SQL alors que
+            # les VRAIS articles ne totalisent presque rien a eux seuls).
+            if total < impressions_min:
+                nb_requetes_exclues_hors_gabarit += 1
+                continue
             deuxieme = grp_triee.iloc[1]
             part_deuxieme = (deuxieme["impressions"] / total) if total else 0
-            if part_deuxieme >= PART_MIN_DEUXIEME_PAGE and deuxieme["position_moyenne"] <= POSITION_MAX_DEUXIEME_PAGE:
+            if (part_deuxieme >= PART_MIN_DEUXIEME_PAGE
+                    and deuxieme["position_moyenne"] <= POSITION_MAX_DEUXIEME_PAGE
+                    and deuxieme["impressions"] >= IMPRESSIONS_MIN_DEUXIEME_PAGE):
                 requetes_par_url_brut_pour_union.append(grp_triee["page"].tolist())
             else:
                 nb_requetes_exclues_bruit += 1
     print(f"   {df_cannib['query'].nunique() if not df_cannib.empty else 0} requete(s) en concurrence interne, "
           f"{len(requetes_par_url)} URL(s) distinctes impliquees")
     print(f"   -> {len(requetes_par_url_brut_pour_union)} requete(s) retenue(s) pour la fusion de clusters "
-          f"(signal reel), {nb_requetes_exclues_bruit} ecartee(s) comme bruit/generique\n")
+          f"(signal reel entre VRAIS articles), {nb_requetes_exclues_bruit} ecartee(s) comme bruit/generique, "
+          f"{nb_requetes_exclues_hors_gabarit} ecartee(s) car moins de 2 vraies pages-articles impliquees\n")
 
     # --- 2. Totaux GSC par URL (independamment de toute cannibalisation) --
     #        la vraie valeur organique de chaque page, fenetre identique.
