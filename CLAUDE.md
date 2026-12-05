@@ -7444,3 +7444,79 @@ après l'une ou l'autre action pour confirmer.
 
 **Chantier Ahrefs canonical/3xx-trafic clos à 6/7 — 1 cas résiduel en
 attente d'une nouvelle action opérateur**, pas un blocage côté code.
+
+## CTR étendu à Gaz/Bouteilles + Aide Énergétique/MaPrimeRénov' (05/12/2026)
+
+Suite directe du chantier canonical ci-dessus : une fois le correctif
+Ahrefs vérifié (6/7, 1 résiduel non bloquant), question posée à
+l'opérateur sur le prochain chantier, avec sa propre règle de priorité
+("on traite que ce qui est prioritaire, si le degré de priorité n'est
+pas urgent on peut passer aux CTR"). Deux candidats concurrents, aucun
+jugé urgent : (a) la cannibalisation Gaz/Contrat-Facture (root cause
+confirmée le 03/12/2026, options de fusion/réactivation non tranchées)
+et (b) les 3 liens résiduels "Page has links to redirect" du même audit
+Ahrefs (script déjà prêt, `fix_liens_redirections_maillage_2711.py`).
+**Décision opérateur, par question explicite** : passer directement au
+CTR maintenant, et étendre la méthodologie du 03/12/2026 (3 sous-silos
+"convertisseurs") aux **2 sous-silos "autorité" les plus gros** — Gaz/
+Bouteilles et Aide Énergétique/MaPrimeRénov' (identifiés le 02/12/2026,
+"Synthèse données réelles — autorité de trafic vs conversion", comme
+portant 72% des clics organiques mesurés du site) — plutôt qu'un audit
+sitewide complet ou un traitement séquentiel des deux.
+
+**Exécuté** (mêmes scripts que le 03/12/2026, déjà génériques par
+`--sous-silo=<slugs GSC>`, aucune modification de code nécessaire) :
+1. `auditer_ctr_potentiel_perdu.py --sous-silo=bouteilles,maprimerenov
+   --jours=180 --position-max=70 --impressions-min=5 --top=30` — bilan :
+   silo Gaz (filtré) clics=48/impr=18707/pos.moy=39.3 ; silo Aide
+   Énergétique (filtré) clics=3/impr=11130/pos.moy=33.6 — même ordre de
+   grandeur de sous-classement que les convertisseurs du 03/12. **≈86,3
+   clics manqués estimés sur 180j (top 30)**.
+2. `generer_recommandations_ctr_convertisseurs.py
+   --sous-silo=bouteilles,maprimerenov` (paramètres par défaut : 180j,
+   position≤60, ≥5 impr., top 15 — identiques au 03/12) : **15
+   recommandations de titre/meta** inspirées du style des grandes
+   marques du secteur, **≈72,3 clics manqués estimés sur le top 15**.
+   Toutes les 15 respectent la limite durcie du 03/12 (titre ≤60, meta
+   ≤160, aucune troncature) — zéro `⚠️ depassements` dans le log.
+   **Les 15 pages candidates n'avaient AUCUN titre/meta RankMath défini**
+   (`AUCUN`/`AUCUNE` sur les 15, contrairement au lot du 03/12 où 2/15
+   en avaient déjà un) — cohérent avec ces 2 sous-silos n'ayant jamais
+   fait l'objet d'un travail éditorial de snippet SERP jusqu'ici.
+
+**⚠️ Constat important, propre à ce lot (absent du lot du 03/12) :
+plusieurs des 15 pages sont des quasi-doublons entre elles, déjà
+documentés par ailleurs dans ce fichier** — appliquer isolément chaque
+recommandation ne résout pas la cannibalisation sous-jacente, elle
+l'habille seulement d'un meilleur snippet :
+- **#8 et #15** (`maprimerenov-vs-autres-aides-comparatif-1020`/`-1023`) :
+  la recommandation générée est **le même titre mot pour mot**
+  ("MaPrimeRénov vs autres aides : comparatif complet") pour les 2 pages
+  — confirme en pratique le risque déjà identifié en théorie.
+- **#4, #5, #6, #9, #10** (MaPrimeRénov' "démarches"/"comment ça
+  marche"/"fonctionnement"/"délais") : 5 pages très proches sur le même
+  sujet général ; #5 et #10 reçoivent un titre quasi identique
+  ("MaPrimeRénov : fonctionnement et conditions").
+- **#1 et #2** (Bouteilles, "prix-bouteille-gaz-2026-tarifs-1015-2" vs
+  sans suffixe) : déjà un cluster de duplication connu (cluster 18,
+  analyse du 20/10/2026, 2 publications à 71 secondes d'intervalle).
+Documenté explicitement dans le script de liens d'édition ci-dessous,
+avec recommandation à l'opérateur de choisir une page "gagnante" par
+cluster plutôt que d'appliquer la même recommandation partout.
+
+3. **Nouveau script**
+   `scripts-maintenance/lister_liens_edition_ctr_bouteilles_maprimerenov_0512.py`
+   (même pattern que `lister_liens_edition_recommandations_ctr.py` du
+   03/12/2026 : résolution du `post_id` en LIVE via l'API REST publique
+   par slug, jamais via le snapshot `wp_url_mapping` — déjà confirmé
+   insuffisant au 1er essai du 03/12) — génère les 15 liens d'édition
+   directs `wp-admin/post.php?post={id}&action=edit#rank-math-meta-box`,
+   avec l'avertissement de cannibalisation ci-dessus répété en tête de
+   fichier.
+
+**Aucune action corrective de code ni d'écriture WordPress/BigQuery** —
+les 3 scripts de ce chantier sont strictement lecture seule par design
+(même discipline que le 03/12/2026, "Option 1") : l'application de
+chaque recommandation, et surtout l'arbitrage par cluster de
+cannibalisation, reste entièrement éditoriale et manuelle, côté
+opérateur. `python3 -m py_compile` validé sur le nouveau script.

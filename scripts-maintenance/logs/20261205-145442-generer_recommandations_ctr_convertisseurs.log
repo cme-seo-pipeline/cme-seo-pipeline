@@ -2,226 +2,220 @@
 # Script    : scripts-maintenance/generer_recommandations_ctr_convertisseurs.py
 # Arguments : --sous-silo=bouteilles,maprimerenov
 
-/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
-  warnings.warn(message, FutureWarning)
-/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
-  warnings.warn(
-/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
-  warnings.warn(
-🎯 Recommandations CTR (LECTURE SEULE, aucune ecriture) -- sous-silos : ['bouteilles', 'maprimerenov']
-   Fenetre : 180j, position<=60.0, >=5 impr., top 15
-
-
-==========================================================================================
-#1 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/prix-bouteille-gaz-2026-tarifs-1015-2/
-1. Gaz / bouteilles — position 10.6 — CTR reel 0.70% vs attendu 1.50% — ≈16.0 clics manques
-Mot-cle : prix bouteille de gaz leclerc 13 kg 2026
-
-ACTUEL
-  Titre : AUCUN
-  Meta  : AUCUNE
-
-RECOMMANDE
-  Titre : Prix bouteille gaz 13 kg Leclerc 2026  (37 car.)
-  Meta  : Consultez les tarifs actuels des bouteilles de gaz 13 kg chez Leclerc en 2026. Comparaison des prix et guide d'achat pour bien choisir votre bouteille.  (151 car.)
-  Technique empruntee : Adoption du format direct informatif des majors (EDF, TotalEnergies) : bénéfice immédiat (prix/tarifs) + spécificité produit (13 kg Leclerc) + année actuelle + appel à l'action implicite par verbes d'action (Consultez, Comparaison) sans promesse invérifiable.
-
-==========================================================================================
-#2 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/prix-bouteille-gaz-2026-tarifs/
-1. Gaz / bouteilles — position 8.5 — CTR reel 1.68% vs attendu 3.00% — ≈11.1 clics manques
-Mot-cle : augmentation du gaz en bouteille en 2026
-
-ACTUEL
-  Titre : AUCUN
-  Meta  : AUCUNE
-
-RECOMMANDE
-  Titre : Prix bouteille gaz 2026 : tarifs et augmentations  (49 car.)
-  Meta  : Découvrez les tarifs des bouteilles de gaz en 2026 et les augmentations prévues. Analyse complète des prix et conseils pour maîtriser votre consommation.  (153 car.)
-  Technique empruntee : Adoption du modèle informatif-rassurant des énergéticiens français : question directe en titre + réponse concrète en meta avec bénéfice utilisateur (maîtrise/transparence) plutôt que promesse commerciale.
-
-==========================================================================================
-#3 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-travaux-eligibles-non-eligibles/
-3. Aide Energetique / maprimerenov — position 21.5 — CTR reel 0.00% vs attendu 0.50% — ≈10.4 clics manques
-Mot-cle : monprojetdetravaux.fr chaud charge
-
-ACTUEL
-  Titre : AUCUN
-  Meta  : AUCUNE
-
-RECOMMANDE
-  Titre : Travaux éligibles MaPrimeRénov' | Liste complète  (48 car.)
-  Meta  : Découvrez quels travaux sont éligibles à MaPrimeRénov'. Guide officiel des aides énergétiques sans engagement pour vos rénovations.  (131 car.)
-  Technique empruntee : Bénéfice direct en début de titre (liste complète), suivi du mot-clé principal, puis dans la meta : formulation active (Découvrez), mention de l'officialité et de l'absence d'engagement (style GRDF/Enedis) pour rassurer l'utilisateur hésitant.
-
-==========================================================================================
-#4 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-demarches-obtention-guide/
-3. Aide Energetique / maprimerenov — position 14.6 — CTR reel 0.00% vs attendu 1.50% — ≈6.1 clics manques
-Mot-cle : ma-gestion-renovation.fr chauffe certifié
-
-ACTUEL
-  Titre : AUCUN
-  Meta  : AUCUNE
-
-RECOMMANDE
-  Titre : MaPrimeRénov' : démarches et conditions d'obtention  (51 car.)
-  Meta  : Découvrez comment obtenir MaPrimeRénov'. Conditions, démarches officielles et guide complet pour financer vos travaux de rénovation énergétique.  (144 car.)
-  Technique empruntee : Approche informative avec bénéfice concis en tête + legittimité officielle (« démarches officielles », « guide complet ») inspirée du style direct et rassurant des majors énergétiques françaises
-
-==========================================================================================
-#5 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/comment-fonctionne-maprimerenov-1018/
-3. Aide Energetique / maprimerenov — position 18.3 — CTR reel 0.00% vs attendu 1.00% — ≈5.0 clics manques
-Mot-cle : ma-gestion-renovation.fr chauffe certifié
-
-ACTUEL
-  Titre : AUCUN
-  Meta  : AUCUNE
-
-RECOMMANDE
-  Titre : MaPrimeRénov : aide rénovation thermique  (40 car.)
-  Meta  : Découvrez MaPrimeRénov, l'aide officielle pour financer vos travaux de rénovation énergétique. Chauffage, isolation : consultez les conditions et montants.  (155 car.)
-  Technique empruntee : Mise en avant du bénéfice concret (aide officielle) en premier, suivi de cas d'usage concrets (chauffage, isolation), avec terminaison sur appel à l'action informatif, calquée sur le style direct et rassurant des majors du secteur.
-
-==========================================================================================
-#6 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-fonctionnement-systeme-complet/
-3. Aide Energetique / maprimerenov — position 12.6 — CTR reel 0.00% vs attendu 1.50% — ≈4.2 clics manques
-Mot-cle : maison-mineur-energies.fr chauffage dossier
-
-ACTUEL
-  Titre : AUCUN
-  Meta  : AUCUNE
-
-RECOMMANDE
-  Titre : MaPrimeRénov : fonctionnement et conditions  (43 car.)
-  Meta  : Découvrez comment fonctionne MaPrimeRénov, l'aide gouvernementale pour vos travaux de rénovation énergétique. Conditions, montants et démarches expliqués.  (154 car.)
-  Technique empruntee : Bénéfice immédiat en début de titre (aide nommée) + clarté descriptive + formulation active dans la meta + absence de jargon, style EDF/ENGIE qui privilégie l'accessibilité et la confiance institutionnelle
-
-==========================================================================================
-#7 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/recharge-bouteille-gaz-guide-tarifs/
-1. Gaz / bouteilles — position 17.0 — CTR reel 0.00% vs attendu 1.00% — ≈4.0 clics manques
-Mot-cle : prix consigne bouteille de gaz
-
-ACTUEL
-  Titre : AUCUN
-  Meta  : AUCUNE
-
-RECOMMANDE
-  Titre : Prix consigne bouteille de gaz : guide complet  (46 car.)
-  Meta  : Découvrez les tarifs et conditions de consigne des bouteilles de gaz. Comparez les offres et trouvez la solution adaptée à vos besoins sans engagement.  (151 car.)
-  Technique empruntee : Approche informative + bénéfice concis (découvrir/comparer) + rassurance (sans engagement) calquée sur le style GRDF/Selectra qui privilégie clarté et utilité pratique dans le snippet.
-
-==========================================================================================
-#8 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-vs-autres-aides-comparatif-1020/
-3. Aide Energetique / maprimerenov — position 17.8 — CTR reel 0.00% vs attendu 1.00% — ≈3.6 clics manques
-Mot-cle : je-renove-mon-habitat.fr comparatif
-
-ACTUEL
-  Titre : AUCUN
-  Meta  : AUCUNE
-
-RECOMMANDE
-  Titre : MaPrimeRénov vs autres aides : comparatif complet  (49 car.)
-  Meta  : Comparez MaPrimeRénov avec les autres dispositifs d'aide à la rénovation. Guide gratuit pour choisir les meilleures aides selon votre projet.  (141 car.)
-  Technique empruntee : Approche informative directe des grands énergéticiens (EDF, Engie) : bénéfice concret en début (comparaison utile), mentions de gratuité/engagement zéro, formulation active au service du lecteur, sans promesse chiffrée.
-
-==========================================================================================
-#9 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-delais-versement-statut/
-3. Aide Energetique / maprimerenov — position 8.2 — CTR reel 0.00% vs attendu 3.00% — ≈3.3 clics manques
-Mot-cle : travauxsuccess.fr énergie délai
-
-ACTUEL
-  Titre : AUCUN
-  Meta  : AUCUNE
-
-RECOMMANDE
-  Titre : MaPrimeRénov : délais de versement et statut  (44 car.)
-  Meta  : Consultez les délais de versement de MaPrimeRénov selon votre statut. Informations officielles pour suivre votre aide à la rénovation énergétique.  (146 car.)
-  Technique empruntee : Approche informative directe avec bénéfice concis (délais clairs) + marqueur d'autorité (officiel) + formulation active, inspirée du style GRDF/Enedis qui privilégient la clarté procédurale et la confiance institutionnelle.
-
-==========================================================================================
-#10 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/comment-fonctionne-maprimerenov-dossier/
-3. Aide Energetique / maprimerenov — position 19.1 — CTR reel 0.32% vs attendu 1.00% — ≈2.1 clics manques
-Mot-cle : ma-gestion-renovation.fr conformité alimentation
-
-ACTUEL
-  Titre : AUCUN
-  Meta  : AUCUNE
-
-RECOMMANDE
-  Titre : MaPrimeRénov : fonctionnement et conditions  (43 car.)
-  Meta  : Découvrez comment fonctionne MaPrimeRénov. Aide financière pour vos travaux de rénovation énergétique. Gratuit, sans engagement.  (128 car.)
-  Technique empruntee : Bénéfice immédiat (Découvrez comment) + clarté fonctionnelle + 3 piliers rassurants (gratuit/sans engagement) inspirés du ton direct et informatif d'EDF/Engie
-
-==========================================================================================
-#11 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-montants-revenus-regions/
-3. Aide Energetique / maprimerenov — position 35.2 — CTR reel 0.00% vs attendu 0.20% — ≈1.4 clics manques
-Mot-cle : plafond de ressources pour aide pompe à chaleur
-
-ACTUEL
-  Titre : AUCUN
-  Meta  : AUCUNE
-
-RECOMMANDE
-  Titre : Plafonds de ressources MaPrimeRénov' pompe à chaleur  (52 car.)
-  Meta  : Découvrez les plafonds de revenus pour bénéficier de MaPrimeRénov' selon votre région. Aide officielle pour votre pompe à chaleur, sans engagement.  (147 car.)
-  Technique empruntee : Mise en avant du bénéfice concret (plafonds + régions) en titre, suivi d'une promesse claire et rassurante (officiel + sans engagement) avec verbe actif en meta-description, calquée sur la structure GRDF/Enedis/Selectra.
-
-==========================================================================================
-#12 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/prix-bouteille-de-gaz-tarifs-1002/
-1. Gaz / bouteilles — position 48.9 — CTR reel 0.00% vs attendu 0.20% — ≈1.3 clics manques
-Mot-cle : prix d'une bouteille de gaz
-
-ACTUEL
-  Titre : AUCUN
-  Meta  : AUCUNE
-
-RECOMMANDE
-  Titre : Prix bouteille de gaz : tarifs actuels et comparatif  (52 car.)
-  Meta  : Découvrez les tarifs des bouteilles de gaz selon le type et le fournisseur. Comparaison des prix et conseils pour bien choisir votre offre.  (139 car.)
-  Technique empruntee : Approche informative et comparative des majors de l'énergie : bénéfice direct (tarifs/prix), structure question-réponse, formulation active, absence de jargon technique.
-
-==========================================================================================
-#13 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/bouteille-gaz-butane-vs-propane/
-1. Gaz / bouteilles — position 59.3 — CTR reel 0.00% vs attendu 0.20% — ≈1.3 clics manques
-Mot-cle : propane
-
-ACTUEL
-  Titre : AUCUN
-  Meta  : AUCUNE
-
-RECOMMANDE
-  Titre : Propane ou Butane : Comparatif et Différences  (45 car.)
-  Meta  : Découvrez les différences entre le propane et le butane pour choisir le bon combustible. Guide complet pour vos besoins énergétiques.  (133 car.)
-  Technique empruntee : Formulation en question/comparatif direct (style EDF/GRDF) + bénéfice concret de clarté en meta + ton informatif rassurant sans promesse chiffrée
-
-==========================================================================================
-#14 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/conditions-eligibilite-maprimerenov-montants/
-3. Aide Energetique / maprimerenov — position 53.0 — CTR reel 0.00% vs attendu 0.20% — ≈1.3 clics manques
-Mot-cle : ma prime rénov panneau solaire
-
-ACTUEL
-  Titre : AUCUN
-  Meta  : AUCUNE
-
-RECOMMANDE
-  Titre : MaPrimeRénov' Panneaux Solaires : Conditions & Montants  (55 car.)
-  Meta  : Découvrez les conditions et montants de MaPrimeRénov' pour vos panneaux solaires. Aide officielle sans engagement pour vos travaux de rénovation énergétique.  (157 car.)
-  Technique empruntee : Lead avec bénéfice concret (découvrez les conditions/montants), suivi de rassurance (aide officielle, sans engagement) sur le modèle EDF/Engie qui positionne d'abord l'information utile puis les garanties de confiance.
-
-==========================================================================================
-#15 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-vs-autres-aides-comparatif-1023/
-3. Aide Energetique / maprimerenov — position 29.5 — CTR reel 0.00% vs attendu 0.50% — ≈1.2 clics manques
-Mot-cle : vite-mes-travaux.fr chaud alternatives
-
-ACTUEL
-  Titre : AUCUN
-  Meta  : AUCUNE
-
-RECOMMANDE
-  Titre : MaPrimeRénov vs autres aides : comparatif complet  (49 car.)
-  Meta  : Comparez MaPrimeRénov avec les autres dispositifs d'aide aux travaux de rénovation. Découvrez le comparatif officiel pour choisir la meilleure aide.  (148 car.)
-  Technique empruntee : Mise en avant du bénéfice concret (comparaison utile) + caution officielle ("officiel") + formulation active ("Découvrez") et clarté structurelle, reprenant le style informatif et rassurant des grands acteurs comme Engie ou EDF
-
-==========================================================================================
-Total clics manques estimes sur les 15 pages listees : 72.3 sur 180j.
-LECTURE SEULE : aucune ecriture WordPress ni BigQuery -- a appliquer manuellement en wp-admin/RankMath apres validation editoriale.
+ 🎯 Recommandations CTR (LECTURE SEULE, aucune ecriture) -- sous-silos : ['bouteilles', 'maprimerenov']
+    Fenetre : 180j, position<=60.0, >=5 impr., top 15
+ 
+ 
+ ==========================================================================================
+ #1 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/prix-bouteille-gaz-2026-tarifs-1015-2/
+ 1. Gaz / bouteilles — position 10.6 — CTR reel 0.70% vs attendu 1.50% — ≈16.0 clics manques
+ Mot-cle : prix bouteille de gaz leclerc 13 kg 2026
+ 
+ ACTUEL
+   Titre : AUCUN
+   Meta  : AUCUNE
+ 
+ RECOMMANDE
+   Titre : Prix bouteille gaz 13 kg Leclerc 2026  (37 car.)
+   Meta  : Consultez les tarifs actuels des bouteilles de gaz 13 kg chez Leclerc en 2026. Comparaison des prix et guide d'achat pour bien choisir votre bouteille.  (151 car.)
+   Technique empruntee : Adoption du format direct informatif des majors (EDF, TotalEnergies) : bénéfice immédiat (prix/tarifs) + spécificité produit (13 kg Leclerc) + année actuelle + appel à l'action implicite par verbes d'action (Consultez, Comparaison) sans promesse invérifiable.
+ 
+ ==========================================================================================
+ #2 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/prix-bouteille-gaz-2026-tarifs/
+ 1. Gaz / bouteilles — position 8.5 — CTR reel 1.68% vs attendu 3.00% — ≈11.1 clics manques
+ Mot-cle : augmentation du gaz en bouteille en 2026
+ 
+ ACTUEL
+   Titre : AUCUN
+   Meta  : AUCUNE
+ 
+ RECOMMANDE
+   Titre : Prix bouteille gaz 2026 : tarifs et augmentations  (49 car.)
+   Meta  : Découvrez les tarifs des bouteilles de gaz en 2026 et les augmentations prévues. Analyse complète des prix et conseils pour maîtriser votre consommation.  (153 car.)
+   Technique empruntee : Adoption du modèle informatif-rassurant des énergéticiens français : question directe en titre + réponse concrète en meta avec bénéfice utilisateur (maîtrise/transparence) plutôt que promesse commerciale.
+ 
+ ==========================================================================================
+ #3 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-travaux-eligibles-non-eligibles/
+ 3. Aide Energetique / maprimerenov — position 21.5 — CTR reel 0.00% vs attendu 0.50% — ≈10.4 clics manques
+ Mot-cle : monprojetdetravaux.fr chaud charge
+ 
+ ACTUEL
+   Titre : AUCUN
+   Meta  : AUCUNE
+ 
+ RECOMMANDE
+   Titre : Travaux éligibles MaPrimeRénov' | Liste complète  (48 car.)
+   Meta  : Découvrez quels travaux sont éligibles à MaPrimeRénov'. Guide officiel des aides énergétiques sans engagement pour vos rénovations.  (131 car.)
+   Technique empruntee : Bénéfice direct en début de titre (liste complète), suivi du mot-clé principal, puis dans la meta : formulation active (Découvrez), mention de l'officialité et de l'absence d'engagement (style GRDF/Enedis) pour rassurer l'utilisateur hésitant.
+ 
+ ==========================================================================================
+ #4 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-demarches-obtention-guide/
+ 3. Aide Energetique / maprimerenov — position 14.6 — CTR reel 0.00% vs attendu 1.50% — ≈6.1 clics manques
+ Mot-cle : ma-gestion-renovation.fr chauffe certifié
+ 
+ ACTUEL
+   Titre : AUCUN
+   Meta  : AUCUNE
+ 
+ RECOMMANDE
+   Titre : MaPrimeRénov' : démarches et conditions d'obtention  (51 car.)
+   Meta  : Découvrez comment obtenir MaPrimeRénov'. Conditions, démarches officielles et guide complet pour financer vos travaux de rénovation énergétique.  (144 car.)
+   Technique empruntee : Approche informative avec bénéfice concis en tête + legittimité officielle (« démarches officielles », « guide complet ») inspirée du style direct et rassurant des majors énergétiques françaises
+ 
+ ==========================================================================================
+ #5 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/comment-fonctionne-maprimerenov-1018/
+ 3. Aide Energetique / maprimerenov — position 18.3 — CTR reel 0.00% vs attendu 1.00% — ≈5.0 clics manques
+ Mot-cle : ma-gestion-renovation.fr chauffe certifié
+ 
+ ACTUEL
+   Titre : AUCUN
+   Meta  : AUCUNE
+ 
+ RECOMMANDE
+   Titre : MaPrimeRénov : aide rénovation thermique  (40 car.)
+   Meta  : Découvrez MaPrimeRénov, l'aide officielle pour financer vos travaux de rénovation énergétique. Chauffage, isolation : consultez les conditions et montants.  (155 car.)
+   Technique empruntee : Mise en avant du bénéfice concret (aide officielle) en premier, suivi de cas d'usage concrets (chauffage, isolation), avec terminaison sur appel à l'action informatif, calquée sur le style direct et rassurant des majors du secteur.
+ 
+ ==========================================================================================
+ #6 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-fonctionnement-systeme-complet/
+ 3. Aide Energetique / maprimerenov — position 12.6 — CTR reel 0.00% vs attendu 1.50% — ≈4.2 clics manques
+ Mot-cle : maison-mineur-energies.fr chauffage dossier
+ 
+ ACTUEL
+   Titre : AUCUN
+   Meta  : AUCUNE
+ 
+ RECOMMANDE
+   Titre : MaPrimeRénov : fonctionnement et conditions  (43 car.)
+   Meta  : Découvrez comment fonctionne MaPrimeRénov, l'aide gouvernementale pour vos travaux de rénovation énergétique. Conditions, montants et démarches expliqués.  (154 car.)
+   Technique empruntee : Bénéfice immédiat en début de titre (aide nommée) + clarté descriptive + formulation active dans la meta + absence de jargon, style EDF/ENGIE qui privilégie l'accessibilité et la confiance institutionnelle
+ 
+ ==========================================================================================
+ #7 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/recharge-bouteille-gaz-guide-tarifs/
+ 1. Gaz / bouteilles — position 17.0 — CTR reel 0.00% vs attendu 1.00% — ≈4.0 clics manques
+ Mot-cle : prix consigne bouteille de gaz
+ 
+ ACTUEL
+   Titre : AUCUN
+   Meta  : AUCUNE
+ 
+ RECOMMANDE
+   Titre : Prix consigne bouteille de gaz : guide complet  (46 car.)
+   Meta  : Découvrez les tarifs et conditions de consigne des bouteilles de gaz. Comparez les offres et trouvez la solution adaptée à vos besoins sans engagement.  (151 car.)
+   Technique empruntee : Approche informative + bénéfice concis (découvrir/comparer) + rassurance (sans engagement) calquée sur le style GRDF/Selectra qui privilégie clarté et utilité pratique dans le snippet.
+ 
+ ==========================================================================================
+ #8 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-vs-autres-aides-comparatif-1020/
+ 3. Aide Energetique / maprimerenov — position 17.8 — CTR reel 0.00% vs attendu 1.00% — ≈3.6 clics manques
+ Mot-cle : je-renove-mon-habitat.fr comparatif
+ 
+ ACTUEL
+   Titre : AUCUN
+   Meta  : AUCUNE
+ 
+ RECOMMANDE
+   Titre : MaPrimeRénov vs autres aides : comparatif complet  (49 car.)
+   Meta  : Comparez MaPrimeRénov avec les autres dispositifs d'aide à la rénovation. Guide gratuit pour choisir les meilleures aides selon votre projet.  (141 car.)
+   Technique empruntee : Approche informative directe des grands énergéticiens (EDF, Engie) : bénéfice concret en début (comparaison utile), mentions de gratuité/engagement zéro, formulation active au service du lecteur, sans promesse chiffrée.
+ 
+ ==========================================================================================
+ #9 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-delais-versement-statut/
+ 3. Aide Energetique / maprimerenov — position 8.2 — CTR reel 0.00% vs attendu 3.00% — ≈3.3 clics manques
+ Mot-cle : travauxsuccess.fr énergie délai
+ 
+ ACTUEL
+   Titre : AUCUN
+   Meta  : AUCUNE
+ 
+ RECOMMANDE
+   Titre : MaPrimeRénov : délais de versement et statut  (44 car.)
+   Meta  : Consultez les délais de versement de MaPrimeRénov selon votre statut. Informations officielles pour suivre votre aide à la rénovation énergétique.  (146 car.)
+   Technique empruntee : Approche informative directe avec bénéfice concis (délais clairs) + marqueur d'autorité (officiel) + formulation active, inspirée du style GRDF/Enedis qui privilégient la clarté procédurale et la confiance institutionnelle.
+ 
+ ==========================================================================================
+ #10 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/comment-fonctionne-maprimerenov-dossier/
+ 3. Aide Energetique / maprimerenov — position 19.1 — CTR reel 0.32% vs attendu 1.00% — ≈2.1 clics manques
+ Mot-cle : ma-gestion-renovation.fr conformité alimentation
+ 
+ ACTUEL
+   Titre : AUCUN
+   Meta  : AUCUNE
+ 
+ RECOMMANDE
+   Titre : MaPrimeRénov : fonctionnement et conditions  (43 car.)
+   Meta  : Découvrez comment fonctionne MaPrimeRénov. Aide financière pour vos travaux de rénovation énergétique. Gratuit, sans engagement.  (128 car.)
+   Technique empruntee : Bénéfice immédiat (Découvrez comment) + clarté fonctionnelle + 3 piliers rassurants (gratuit/sans engagement) inspirés du ton direct et informatif d'EDF/Engie
+ 
+ ==========================================================================================
+ #11 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-montants-revenus-regions/
+ 3. Aide Energetique / maprimerenov — position 35.2 — CTR reel 0.00% vs attendu 0.20% — ≈1.4 clics manques
+ Mot-cle : plafond de ressources pour aide pompe à chaleur
+ 
+ ACTUEL
+   Titre : AUCUN
+   Meta  : AUCUNE
+ 
+ RECOMMANDE
+   Titre : Plafonds de ressources MaPrimeRénov' pompe à chaleur  (52 car.)
+   Meta  : Découvrez les plafonds de revenus pour bénéficier de MaPrimeRénov' selon votre région. Aide officielle pour votre pompe à chaleur, sans engagement.  (147 car.)
+   Technique empruntee : Mise en avant du bénéfice concret (plafonds + régions) en titre, suivi d'une promesse claire et rassurante (officiel + sans engagement) avec verbe actif en meta-description, calquée sur la structure GRDF/Enedis/Selectra.
+ 
+ ==========================================================================================
+ #12 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/prix-bouteille-de-gaz-tarifs-1002/
+ 1. Gaz / bouteilles — position 48.9 — CTR reel 0.00% vs attendu 0.20% — ≈1.3 clics manques
+ Mot-cle : prix d'une bouteille de gaz
+ 
+ ACTUEL
+   Titre : AUCUN
+   Meta  : AUCUNE
+ 
+ RECOMMANDE
+   Titre : Prix bouteille de gaz : tarifs actuels et comparatif  (52 car.)
+   Meta  : Découvrez les tarifs des bouteilles de gaz selon le type et le fournisseur. Comparaison des prix et conseils pour bien choisir votre offre.  (139 car.)
+   Technique empruntee : Approche informative et comparative des majors de l'énergie : bénéfice direct (tarifs/prix), structure question-réponse, formulation active, absence de jargon technique.
+ 
+ ==========================================================================================
+ #13 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/bouteille-gaz-butane-vs-propane/
+ 1. Gaz / bouteilles — position 59.3 — CTR reel 0.00% vs attendu 0.20% — ≈1.3 clics manques
+ Mot-cle : propane
+ 
+ ACTUEL
+   Titre : AUCUN
+   Meta  : AUCUNE
+ 
+ RECOMMANDE
+   Titre : Propane ou Butane : Comparatif et Différences  (45 car.)
+   Meta  : Découvrez les différences entre le propane et le butane pour choisir le bon combustible. Guide complet pour vos besoins énergétiques.  (133 car.)
+   Technique empruntee : Formulation en question/comparatif direct (style EDF/GRDF) + bénéfice concret de clarté en meta + ton informatif rassurant sans promesse chiffrée
+ 
+ ==========================================================================================
+ #14 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/conditions-eligibilite-maprimerenov-montants/
+ 3. Aide Energetique / maprimerenov — position 53.0 — CTR reel 0.00% vs attendu 0.20% — ≈1.3 clics manques
+ Mot-cle : ma prime rénov panneau solaire
+ 
+ ACTUEL
+   Titre : AUCUN
+   Meta  : AUCUNE
+ 
+ RECOMMANDE
+   Titre : MaPrimeRénov' Panneaux Solaires : Conditions & Montants  (55 car.)
+   Meta  : Découvrez les conditions et montants de MaPrimeRénov' pour vos panneaux solaires. Aide officielle sans engagement pour vos travaux de rénovation énergétique.  (157 car.)
+   Technique empruntee : Lead avec bénéfice concret (découvrez les conditions/montants), suivi de rassurance (aide officielle, sans engagement) sur le modèle EDF/Engie qui positionne d'abord l'information utile puis les garanties de confiance.
+ 
+ ==========================================================================================
+ #15 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-vs-autres-aides-comparatif-1023/
+ 3. Aide Energetique / maprimerenov — position 29.5 — CTR reel 0.00% vs attendu 0.50% — ≈1.2 clics manques
+ Mot-cle : vite-mes-travaux.fr chaud alternatives
+ 
+ ACTUEL
+   Titre : AUCUN
+   Meta  : AUCUNE
+ 
+ RECOMMANDE
+   Titre : MaPrimeRénov vs autres aides : comparatif complet  (49 car.)
+   Meta  : Comparez MaPrimeRénov avec les autres dispositifs d'aide aux travaux de rénovation. Découvrez le comparatif officiel pour choisir la meilleure aide.  (148 car.)
+   Technique empruntee : Mise en avant du bénéfice concret (comparaison utile) + caution officielle ("officiel") + formulation active ("Découvrez") et clarté structurelle, reprenant le style informatif et rassurant des grands acteurs comme Engie ou EDF
+ 
+ ==========================================================================================
+ Total clics manques estimes sur les 15 pages listees : 72.3 sur 180j.
+ LECTURE SEULE : aucune ecriture WordPress ni BigQuery -- a appliquer manuellement en wp-admin/RankMath apres validation editoriale.
