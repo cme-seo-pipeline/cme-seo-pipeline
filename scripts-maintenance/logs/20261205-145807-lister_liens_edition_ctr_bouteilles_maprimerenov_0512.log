@@ -1,0 +1,58 @@
+# Execution du 2026-12-05T14:58:07Z
+# Script    : scripts-maintenance/lister_liens_edition_ctr_bouteilles_maprimerenov_0512.py
+# Arguments : 
+
+====================================================================================================
+LIENS D'EDITION DIRECTS — 15 pages, recommandations CTR du 05/12/2026 (Bouteilles + MaPrimeRénov')
+====================================================================================================
+⚠️ Voir l'avertissement de cannibalisation en tete de ce fichier avant d'appliquer les recommandations sur tout un cluster de pages proches.
+
+Resolution EN LIVE via l'API REST WordPress publique (par slug).
+Clique sur le lien wp-admin pour ouvrir l'article en edition, scroll automatique sur la meta-box RankMath (Titre SEO / Meta description).
+
+#1 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/prix-bouteille-gaz-2026-tarifs-1015-2/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=9792&action=edit#rank-math-meta-box
+
+#2 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/prix-bouteille-gaz-2026-tarifs/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=9788&action=edit#rank-math-meta-box
+
+#3 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-travaux-eligibles-non-eligibles/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=10620&action=edit#rank-math-meta-box
+
+#4 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-demarches-obtention-guide/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=8820&action=edit#rank-math-meta-box
+
+#5 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/comment-fonctionne-maprimerenov-1018/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=10826&action=edit#rank-math-meta-box
+
+#6 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-fonctionnement-systeme-complet/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=12841&action=edit#rank-math-meta-box
+
+#7 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/recharge-bouteille-gaz-guide-tarifs/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=11023&action=edit#rank-math-meta-box
+
+#8 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-vs-autres-aides-comparatif-1020/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=11039&action=edit#rank-math-meta-box
+
+#9 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-delais-versement-statut/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=8711&action=edit#rank-math-meta-box
+
+#10 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/comment-fonctionne-maprimerenov-dossier/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=11462&action=edit#rank-math-meta-box
+
+#11 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-montants-revenus-regions/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=12392&action=edit#rank-math-meta-box
+
+#12 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/prix-bouteille-de-gaz-tarifs-1002/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=9347&action=edit#rank-math-meta-box
+
+#13 — https://www.comprendre-mon-energie.fr/gaz/bouteilles/bouteille-gaz-butane-vs-propane/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=9659&action=edit#rank-math-meta-box
+
+#14 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/conditions-eligibilite-maprimerenov-montants/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=8576&action=edit#rank-math-meta-box
+
+#15 — https://www.comprendre-mon-energie.fr/aide-energetique/maprimerenov/maprimerenov-vs-autres-aides-comparatif-1023/
+   Edition  : https://www.comprendre-mon-energie.fr/wp-admin/post.php?post=11364&action=edit#rank-math-meta-box
+
+LECTURE SEULE : aucune ecriture WordPress ni BigQuery.
