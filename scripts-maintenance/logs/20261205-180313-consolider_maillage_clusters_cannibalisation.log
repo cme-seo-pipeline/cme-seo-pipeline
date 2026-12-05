@@ -1,0 +1,678 @@
+# Execution du 2026-12-05T18:03:13Z
+# Script    : scripts-maintenance/consolider_maillage_clusters_cannibalisation.py
+# Arguments : 
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+⚙️ Mode : dry-run (lecture seule) — fenetre GSC 365j, seuil bruit 15 impressions
+
+📥 [1/5] historique_publications -- construction des clusters editoriaux sitewide...
+   1226 articles charges — 48 groupe(s) editorial(aux) brut(s) (meme forme de titre, meme silo/sous-silo), tous silos confondus
+   1225 URL(s) avec un silo connu (utilise pour filtrer la fusion GSC plus bas)
+
+📥 [2/5] Requetes GSC en concurrence interne (toutes pages, pas seulement le top 2)...
+   1728 requete(s) en concurrence interne, 910 URL(s) distinctes impliquees
+   -> 2948 paire(s) de vrais articles co-recurrentes sur >= 2 requetes distinctes (signal robuste), 4 requete(s) ecartee(s) comme bruit/generique, 55 requete(s) ecartee(s) car moins de 2 vraies pages-articles impliquees
+
+📥 [3/5] Totaux GSC par URL (trafic reel, toutes requetes confondues)...
+   1083 URL(s) avec du trafic GSC mesure sur la fenetre
+
+📥 [4/5] Statut d'indexation Google connu (table manuelle, peut etre vide/partielle)...
+   495 URL(s) avec un statut d'indexation connu
+
+   74 cluster(s) APRES fusion des deux sources (cannibalisation GSC + similarite editoriale, doublons de perimetre elimines)
+
+   Scission des clusters surdimensionnes (> 15 articles) par mots-cles significatifs du titre : 7 cluster(s) resserre(s), 40 article(s) isole(s) (ne forment plus de doublon une fois le vocabulaire commun du cluster retire)
+   -> 95 cluster(s) final(aux) apres scission
+
+
+📊 95 cluster(s) a traiter pour la consolidation de maillage.
+
+🔎 Comptage des liens internes deja entrants (pour le choix du gagnant)...
+   1273 articles scannes, 1137 URL(s) ciblees par au moins un lien
+
+CLUSTER 1/95 — gagnant : post_id=10830 "Électricité : combien économiser en changeant de" (position=38.1875, clics=0, liens_entrants=5)
+   + post_id=9257 "Changement fournisseur électricité : procédure et délais" -> ajoute un lien vers post_id=10830
+   + post_id=12394 "Changement de fournisseur électricité : checklist" -> ajoute un lien vers post_id=10830
+   + post_id=13407 "Changement fournisseur électricité : checklist complète" -> ajoute un lien vers post_id=10830
+   + post_id=5800 "Changement fournisseur électricité : procédure et économies" -> ajoute un lien vers post_id=10830
+   + post_id=8578 "Changer de fournisseur électricité : comparateur et" -> ajoute un lien vers post_id=10830
+   + post_id=9255 "Électricité : combien économiser en changeant de" -> ajoute un lien vers post_id=10830
+   + post_id=5188 "Changer de fournisseur électricité : démarches et délais" -> ajoute un lien vers post_id=10830
+   + post_id=12853 "Changement fournisseur électricité : guide complet pas" -> ajoute un lien vers post_id=10830
+   + post_id=14200 "Changer de fournisseur électricité : calculer vraiment" -> ajoute un lien vers post_id=10830
+   + post_id=10832 "Changer de fournisseur électricité : guide complet" -> ajoute un lien vers post_id=10830
+   + post_id=11256 "Changer de fournisseur électricité : économies réelles et" -> ajoute un lien vers post_id=10830
+   + post_id=13813 "Changer de fournisseur électricité : calendrier et étapes" -> ajoute un lien vers post_id=10830
+   + post_id=13406 "Changement fournisseur électricité : coûts cachés" -> ajoute un lien vers post_id=10830
+CLUSTER 2/95 — gagnant : post_id=12843 "Batterie solaire 10 kWh : dimensionnement exact" (position=28.77407407407407, clics=0, liens_entrants=4)
+   + post_id=12842 "Batterie solaire 10 kWh : comparatif marques et modèles" -> ajoute un lien vers post_id=12843
+   + post_id=13018 "Batterie solaire 5 kWh : guide complet d'achat et ROI" -> ajoute un lien vers post_id=12843
+   + post_id=13672 "Batterie solaire : guide technique du stockage d'énergie" -> ajoute un lien vers post_id=12843
+   + post_id=13401 "Batterie solaire : calculateur de ROI personnalisé" -> ajoute un lien vers post_id=12843
+   + post_id=13019 "Panneau solaire seul ou avec batterie : rentabilité réelle" -> ajoute un lien vers post_id=12843
+CLUSTER 3/95 — gagnant : post_id=13253 "Kit solaire 6kW : retour sur investissement année par année" (position=24.503548387096778, clics=0, liens_entrants=2)
+   + post_id=12847 "Kit solaire 6kW : dimensionner et configurer" -> ajoute un lien vers post_id=13253
+CLUSTER 4/95 — gagnant : post_id=13024 "Panneaux solaires 400W : consommation électrique réelle" (position=22.208518518518517, clics=0, liens_entrants=0)
+   + post_id=13025 "Panneaux solaires 400W : calculateur ROI personnalisé" -> ajoute un lien vers post_id=13024
+CLUSTER 5/95 — gagnant : post_id=11043 "Installation électricité : délais et démarches expliqués" (position=19.798749999999995, clics=0, liens_entrants=5)
+   + post_id=14385 "Mise en service électricité : étapes administratives" -> ajoute un lien vers post_id=11043
+   + post_id=10734 "Installation électricité : étapes, délais et coûts" -> ajoute un lien vers post_id=11043
+CLUSTER 6/95 — gagnant : post_id=12855 "Tarification électricité : formule de calcul du prix" (position=37.734822695035454, clics=0, liens_entrants=1)
+   + post_id=13259 "Facture électricité : décortiquer la formule de calcul pas" -> ajoute un lien vers post_id=12855
+   + post_id=9261 "Consommation électrique : les appareils qui consomment le" -> ajoute un lien vers post_id=12855
+   + post_id=11045 "Calculateur de coût électricité : simulez votre" -> ajoute un lien vers post_id=12855
+   + post_id=9263 "Estimation facture électricité : simuler votre consommation" -> ajoute un lien vers post_id=12855
+   + post_id=9466 "Tarif électricité : les facteurs qui font varier votre prix" -> ajoute un lien vers post_id=12855
+CLUSTER 7/95 — gagnant : post_id=14073 "Facture électricité : guide visuel annoté ligne par ligne" (position=15.16346153846154, clics=0, liens_entrants=5)
+   + post_id=8717 "Structure tarifaire électricité : comprendre les" -> ajoute un lien vers post_id=14073
+   + post_id=8083 "Comment lire sa facture d'électricité : guide pratique" -> ajoute un lien vers post_id=14073
+   + post_id=8085 "Comment lire sa facture d'électricité : guide pratique" -> ajoute un lien vers post_id=14073
+   + post_id=13948 "Facture électricité : template vierge à annoter soi-même" -> ajoute un lien vers post_id=14073
+   + post_id=12694 "Facture électricité : modèle annoté pour comprendre chaque" -> ajoute un lien vers post_id=14073
+   + post_id=11260 "Facture électricité : structure tarifaire et frais cachés" -> ajoute un lien vers post_id=14073
+   + post_id=8464 "Décoder les frais cachés de votre facture électricité : ce" -> ajoute un lien vers post_id=14073
+   + post_id=7490 "Facture électrique : décrypter vos charges et dépenses" -> ajoute un lien vers post_id=14073
+   + post_id=12519 "Facture électricité : décoder les charges fixes et" -> ajoute un lien vers post_id=14073
+   + post_id=10628 "Facture électricité : décrypter les tarifs et les frais" -> ajoute un lien vers post_id=14073
+   + post_id=6419 "Lire et comprendre sa facture d'électricité" -> ajoute un lien vers post_id=14073
+   + post_id=4669 "Comprendre sa facture électricité : détail ligne par ligne" -> ajoute un lien vers post_id=14073
+   + post_id=11153 "Lire sa facture électricité : décrypter chaque ligne" -> ajoute un lien vers post_id=14073
+   + post_id=8081 "Comment lire sa facture électricité : guide complet" -> ajoute un lien vers post_id=14073
+   + post_id=5504 "Lire sa facture électricité : décryptage complet" -> ajoute un lien vers post_id=14073
+   + post_id=10738 "Décoder les codes facture électricité : lexique des" -> ajoute un lien vers post_id=14073
+   + post_id=10740 "Lire sa facture électricité : guide pratique décrypté" -> ajoute un lien vers post_id=14073
+   + post_id=12396 "Facture électricité : guide pratique pour les locataires et" -> ajoute un lien vers post_id=14073
+   + post_id=3561 "Lire sa facture d'électricité : guide complet 2026" -> ajoute un lien vers post_id=14073
+CLUSTER 8/95 — gagnant : post_id=13409 "Facture électricité : guide interactif avec simulateur" (position=42.36363636363637, clics=0, liens_entrants=1)
+   + post_id=12693 "Facture électricité : guide interactif pour identifier" -> ajoute un lien vers post_id=13409
+CLUSTER 9/95 — gagnant : post_id=13408 "Facture électricité : erreurs courantes et comment" (position=37.21153846153845, clics=0, liens_entrants=1)
+   + post_id=11151 "Facture électricité : les erreurs de facturation à vérifier" -> ajoute un lien vers post_id=13408
+CLUSTER 10/95 — gagnant : post_id=10836 "Comparer les tarifs électricité : économisez jusqu'à 15%" (position=35.8550909090909, clics=0, liens_entrants=3)
+   + post_id=6883 "Comparer les fournisseurs électricité : tarifs et offres" -> ajoute un lien vers post_id=10836
+   + post_id=9689 "Comparer les offres électricité : trouver le meilleur prix" -> ajoute un lien vers post_id=10836
+   + post_id=12854 "Tarifs électricité 2024-2025 : comparatif des offres" -> ajoute un lien vers post_id=10836
+CLUSTER 11/95 — gagnant : post_id=12359 "Chauffe-eau solaire vs électrique : quel est le plus" (position=18.96875, clics=0, liens_entrants=6)
+   + post_id=13252 "Chauffe-eau solaire : budget détaillé par type" -> ajoute un lien vers post_id=12359
+   + post_id=13402 "Chauffe-eau solaire : budget réel 2026 selon votre région" -> ajoute un lien vers post_id=12359
+   + post_id=12358 "Chauffe-eau solaire rentabilité : économies réelles par an" -> ajoute un lien vers post_id=12359
+   + post_id=13020 "Chauffe-eau solaire vs électrique : rentabilité année" -> ajoute un lien vers post_id=12359
+   + post_id=12683 "Chauffe-eau solaire vs électrique : comparatif détaillé" -> ajoute un lien vers post_id=12359
+   + post_id=13021 "Chauffe-eau solaire vs gaz : analyse des coûts réels" -> ajoute un lien vers post_id=12359
+   + post_id=12844 "Chauffe-eau solaire : simulateur de devis gratuit et ROI" -> ajoute un lien vers post_id=12359
+   + post_id=4779 "Prix chauffe-eau solaire 2025 : coûts réels et ROI" -> ajoute un lien vers post_id=12359
+CLUSTER 12/95 — gagnant : post_id=13023 "Kit solaire 9kW : étude de cas réelle - consommation type" (position=53.0340663900415, clics=0, liens_entrants=0)
+   + post_id=13022 "Kit solaire 9kW : guide d'achat par marque et modèle" -> ajoute un lien vers post_id=13023
+   + post_id=12352 "Prix kit solaire autoconsommation installation comprise" -> ajoute un lien vers post_id=13023
+CLUSTER 13/95 — gagnant : post_id=13405 "Système solaire combiné : budget 2026 par type" (position=9.083333333333334, clics=0, liens_entrants=2)
+   + post_id=13026 "Système solaire combiné : rentabilité réelle et économies" -> ajoute un lien vers post_id=13405
+   + post_id=12515 "Système solaire combiné 2026 : évolutions technologiques et" -> ajoute un lien vers post_id=13405
+   + post_id=4363 "Coût système solaire combiné : budget réel 2025" -> ajoute un lien vers post_id=13405
+   + post_id=3664 "Système solaire combiné : fonctionnement et avantages" -> ajoute un lien vers post_id=13405
+   + post_id=13675 "Système solaire combiné : comment ça marche vraiment" -> ajoute un lien vers post_id=13405
+   + post_id=13255 "Système solaire combiné : guide complet des aides" -> ajoute un lien vers post_id=13405
+   + post_id=12851 "Système solaire combiné : budget installation région" -> ajoute un lien vers post_id=13405
+   + post_id=5144 "Système solaire combiné : chauffage et ECS intégrés" -> ajoute un lien vers post_id=13405
+   + post_id=14068 "Système solaire combiné : schéma et composants clés" -> ajoute un lien vers post_id=13405
+   + post_id=12690 "Système solaire combiné vs chaudière gaz : comparatif" -> ajoute un lien vers post_id=13405
+   + post_id=13027 "Système solaire combiné vs chaudière gaz : ROI et payback" -> ajoute un lien vers post_id=13405
+   + post_id=12356 "Système solaire combiné vs chaudière gaz : quel est le plus" -> ajoute un lien vers post_id=13405
+   + post_id=12689 "Chauffe-eau gaz vs système solaire combiné : analyse" -> ajoute un lien vers post_id=13405
+   + post_id=13944 "Chauffe-eau solaire seul : suffit-il vraiment" -> ajoute un lien vers post_id=13405
+CLUSTER 14/95 — gagnant : post_id=13678 "Résiliation électricité : délais légaux par situation" (position=20.714285714285715, clics=0, liens_entrants=4)
+   + post_id=13029 "Droits du consommateur électricité : recours et protection" -> ajoute un lien vers post_id=13678
+   + post_id=6357 "Résiliation contrat électricité : droits et procédure" -> ajoute un lien vers post_id=13678
+   + post_id=10736 "Résiliation contrat électricité : délais et procédures" -> ajoute un lien vers post_id=13678
+   + post_id=8824 "Résiliation contrat électricité : délais et procédure" -> ajoute un lien vers post_id=13678
+   + post_id=6355 "Résiliation contrat électricité : délais et procédure" -> ajoute un lien vers post_id=13678
+   + post_id=13256 "Résiliation électricité : frais cachés et clauses" -> ajoute un lien vers post_id=13678
+   + post_id=11464 "Résilier son contrat électricité sans frais : guide" -> ajoute un lien vers post_id=13678
+   + post_id=4632 "Résiliation contrat électricité : délais, frais et procédure" -> ajoute un lien vers post_id=13678
+   + post_id=6809 "Résiliation contrat électricité : délais et procédure" -> ajoute un lien vers post_id=13678
+   + post_id=12692 "Résiliation électricité : délais spécifiques par type" -> ajoute un lien vers post_id=13678
+   + post_id=8462 "Résiliation contrat électricité : droits et procédure" -> ajoute un lien vers post_id=13678
+   + post_id=11149 "Résiliation contrat électricité : droits et procédure" -> ajoute un lien vers post_id=13678
+   + post_id=11147 "Résilier contrat électricité : les pénalités et frais" -> ajoute un lien vers post_id=13678
+   + post_id=6353 "Résiliation contrat électricité : délais et procédure" -> ajoute un lien vers post_id=13678
+   + post_id=12691 "Délais de résiliation électricité : préavis légaux" -> ajoute un lien vers post_id=13678
+CLUSTER 15/95 — gagnant : post_id=13257 "Résiliation électricité : modèles de lettres recommandées" (position=37.43818181818181, clics=0, liens_entrants=3)
+   + post_id=11465 "Résiliation électricité : modèles de lettre et étapes" -> ajoute un lien vers post_id=13257
+CLUSTER 16/95 — gagnant : post_id=9365 "Aides électricité 2026 : obtenir vos réductions" (position=20.11197368421053, clics=0, liens_entrants=3)
+   + post_id=7340 "Aide électricité 2026 : tous les dispositifs pour payer" -> ajoute un lien vers post_id=9365
+   + post_id=4095 "Aides électricité 2026 : réductions et subventions" -> ajoute un lien vers post_id=9365
+   + post_id=9808 "Aides électricité 2026 : réductions et chèques énergie" -> ajoute un lien vers post_id=9365
+   + post_id=11366 "Aides électricité 2026 : réductions et chèques" -> ajoute un lien vers post_id=9365
+   + post_id=9806 "Aides électricité 2026 : conditions d'éligibilité et" -> ajoute un lien vers post_id=9365
+   + post_id=7342 "Aides électricité 2026 : réduire votre facture" -> ajoute un lien vers post_id=9365
+CLUSTER 17/95 — gagnant : post_id=5235 "Tarif social électricité 2026 : conditions et demande" (position=12.908682634730535, clics=7, liens_entrants=71)
+   + post_id=11368 "Chèque énergie 2026 : conditions d'éligibilité et montants" -> ajoute un lien vers post_id=5235
+   + post_id=9369 "Aides électricité 2026 : réductions et chèques énergie" -> ajoute un lien vers post_id=5235
+   + post_id=11367 "Aides électricité 2026 : guide complet des dispositifs" -> ajoute un lien vers post_id=5235
+   + post_id=8584 "Aides pour payer sa facture d'électricité : les solutions" -> ajoute un lien vers post_id=5235
+   + post_id=9367 "MaPrimeRénov' électricité : accélérer la transition" -> ajoute un lien vers post_id=5235
+   + post_id=9810 "Aides électricité : comparatif des dispositifs par profil" -> ajoute un lien vers post_id=5235
+   + post_id=13031 "Réduction facture électricité : stratégies et dispositifs" -> ajoute un lien vers post_id=5235
+   + post_id=8582 "Chèques énergie électricité : comment l'obtenir et" -> ajoute un lien vers post_id=5235
+   + post_id=4934 "Réduction facture électricité : 7 astuces pour baisser" -> ajoute un lien vers post_id=5235
+CLUSTER 18/95 — gagnant : post_id=7654 "Réduction facture gaz : aides et dispositifs 2026" (position=17.02777777777778, clics=0, liens_entrants=5)
+   + post_id=5535 "Aides facture gaz 2024 : allocations et réductions" -> ajoute un lien vers post_id=7654
+   + post_id=14373 "Aides facture gaz 2026 : liste complète des allocations" -> ajoute un lien vers post_id=7654
+   + post_id=11133 "Aides facture gaz 2026 : critères d'éligibilité et" -> ajoute un lien vers post_id=7654
+   + post_id=13241 "Aides facture gaz 2026 : comment les cumuler pour maximiser" -> ajoute un lien vers post_id=7654
+   + post_id=12674 "Réductions d'impôt gaz 2026 : MaPrimeRénov' et éco-PTZ" -> ajoute un lien vers post_id=7654
+   + post_id=13935 "Aides facture gaz 2026 : guide complet pour maximiser" -> ajoute un lien vers post_id=7654
+CLUSTER 19/95 — gagnant : post_id=10724 "Éco-PTZ chauffe-eau thermodynamique : conditions et montant" (position=12.282689075630252, clics=0, liens_entrants=5)
+   + post_id=4454 "Aides chauffe-eau thermodynamique 2025 : montants et critère" -> ajoute un lien vers post_id=10724
+   + post_id=12837 "Aides chauffe-eau thermodynamique 2026 : dossier" -> ajoute un lien vers post_id=10724
+   + post_id=11246 "Aides chauffe-eau thermodynamique 2026 : montants et" -> ajoute un lien vers post_id=10724
+   + post_id=6539 "Aides chauffe-eau thermodynamique : cumuler MaPrimeRénov'" -> ajoute un lien vers post_id=10724
+   + post_id=7656 "Aides chauffe-eau thermodynamique : cumuler MaPrimeRénov'" -> ajoute un lien vers post_id=10724
+   + post_id=10918 "Aides chauffe-eau thermodynamique 2026 : évolutions" -> ajoute un lien vers post_id=10724
+   + post_id=9353 "Aides chauffe-eau thermodynamique : liste complète" -> ajoute un lien vers post_id=10724
+   + post_id=9351 "Chauffe-eau thermodynamique : guide complet des aides 2024" -> ajoute un lien vers post_id=10724
+   + post_id=10920 "Aides financières chauffe-eau thermodynamique 2026" -> ajoute un lien vers post_id=10724
+   + post_id=13499 "Chauffe-eau thermodynamique : simulateur d'aides" -> ajoute un lien vers post_id=10724
+   + post_id=13500 "CEE chauffe-eau thermodynamique : demande et dossier" -> ajoute un lien vers post_id=10724
+   + post_id=10722 "Chauffe-eau thermodynamique : peut-on cumuler" -> ajoute un lien vers post_id=10724
+CLUSTER 20/95 — gagnant : post_id=9243 "Chauffe-eau thermodynamique : budget total à prévoir (achat" (position=27.604184397163117, clics=0, liens_entrants=3)
+   + post_id=10820 "Chauffe-eau thermodynamique : quel prix et quel budget" -> ajoute un lien vers post_id=9243
+   + post_id=13013 "Chauffe-eau thermodynamique : coût total de possession" -> ajoute un lien vers post_id=9243
+   + post_id=8283 "Chauffe-eau thermodynamique : comparatif des marques et" -> ajoute un lien vers post_id=9243
+   + post_id=12675 "Chauffe-eau thermodynamique : guide d'achat par budget" -> ajoute un lien vers post_id=9243
+   + post_id=9245 "Chauffe-eau thermodynamique : quel prix et quel coût" -> ajoute un lien vers post_id=9243
+   + post_id=12387 "Chauffe-eau thermodynamique : comparateur de prix et" -> ajoute un lien vers post_id=9243
+CLUSTER 21/95 — gagnant : post_id=7197 "Installation chauffe-eau thermodynamique : étapes et coûts" (position=41.48645161290322, clics=0, liens_entrants=2)
+   + post_id=8448 "Chauffe-eau thermodynamique : erreurs d'installation à" -> ajoute un lien vers post_id=7197
+   + post_id=4855 "Installation chauffe-eau thermodynamique : étapes et coûts 2" -> ajoute un lien vers post_id=7197
+   + post_id=5941 "Installation chauffe-eau thermodynamique : étapes et coûts" -> ajoute un lien vers post_id=7197
+   + post_id=8450 "Installation chauffe-eau thermodynamique : étapes et coûts" -> ajoute un lien vers post_id=7197
+   + post_id=8703 "Installation chauffe-eau thermodynamique : étapes et coûts" -> ajoute un lien vers post_id=7197
+   + post_id=9670 "Installation chauffe-eau thermodynamique : étapes et coûts" -> ajoute un lien vers post_id=7197
+   + post_id=11029 "Chauffe-eau thermodynamique : guide complet pour installer" -> ajoute un lien vers post_id=7197
+   + post_id=11031 "Installation chauffe-eau thermodynamique : étapes et coûts" -> ajoute un lien vers post_id=7197
+   + post_id=13246 "Installation chauffe-eau thermodynamique : permis" -> ajoute un lien vers post_id=7197
+   + post_id=12388 "Installation chauffe-eau thermodynamique : checklist et" -> ajoute un lien vers post_id=7197
+   + post_id=6734 "Installer un chauffe-eau thermodynamique : étapes et prix" -> ajoute un lien vers post_id=7197
+CLUSTER 22/95 — gagnant : post_id=13938 "Chèque énergie 2026 : barème complet et seuils de revenus" (position=16.362499999999997, clics=0, liens_entrants=1)
+   + post_id=10924 "Chèque énergie : qui peut en bénéficier en 2026" -> ajoute un lien vers post_id=13938
+   + post_id=10824 "Chèque énergie : comment l'utiliser pour vos factures" -> ajoute un lien vers post_id=13938
+   + post_id=11248 "Chèque énergie 2026 : simulation personnalisée du montant" -> ajoute un lien vers post_id=13938
+   + post_id=4019 "Chèque énergie 2025 : montants, conditions et utilisation" -> ajoute un lien vers post_id=13938
+   + post_id=9672 "Chèque énergie 2026 : les nouveaux plafonds de revenus et" -> ajoute un lien vers post_id=13938
+   + post_id=7587 "Chèque énergie 2026 : montant, conditions et" -> ajoute un lien vers post_id=13938
+   + post_id=6875 "Chèque énergie 2026 : montant, conditions et démarche" -> ajoute un lien vers post_id=13938
+   + post_id=8452 "Chèque énergie 2026 : simulation et calcul de votre montant" -> ajoute un lien vers post_id=13938
+   + post_id=9563 "Chèque énergie : démarches de demande et documents" -> ajoute un lien vers post_id=13938
+   + post_id=12839 "Chèque énergie 2026 : test d'éligibilité rapide" -> ajoute un lien vers post_id=13938
+   + post_id=6284 "Chèque énergie : qui peut le demander et conditions" -> ajoute un lien vers post_id=13938
+   + post_id=9249 "Chèque énergie : qui peut en bénéficier en 2026" -> ajoute un lien vers post_id=13938
+   + post_id=7836 "Chèque énergie : qui peut l'utiliser et comment ?" -> ajoute un lien vers post_id=13938
+   + post_id=8572 "Chèque énergie : qui peut le demander et comment l'utiliser" -> ajoute un lien vers post_id=13938
+   + post_id=12502 "Chèque énergie : les pièges à éviter et les bonnes" -> ajoute un lien vers post_id=13938
+   + post_id=12503 "Chèque énergie : calculer son montant personnel selon ses" -> ajoute un lien vers post_id=13938
+   + post_id=12390 "Chèque énergie 2026 : barème de revenus et seuils" -> ajoute un lien vers post_id=13938
+   + post_id=9675 "Chèque énergie : montant 2026 et conditions d'éligibilité" -> ajoute un lien vers post_id=13938
+   + post_id=8816 "Chèque énergie : montant exact et calcul 2026" -> ajoute un lien vers post_id=13938
+   + post_id=13397 "Chèque énergie : tableau comparatif des montants par revenu" -> ajoute un lien vers post_id=13938
+   + post_id=13670 "Chèque énergie : guide complet des démarches auprès" -> ajoute un lien vers post_id=13938
+   + post_id=11250 "Chèque énergie : montants 2026 et conditions d'accès" -> ajoute un lien vers post_id=13938
+   + post_id=13398 "Chèque énergie 2026 : calculatrice interactive" -> ajoute un lien vers post_id=13938
+   + post_id=5722 "Chèque énergie 2025 : montants et bénéficiaires" -> ajoute un lien vers post_id=13938
+   + post_id=5001 "Chèque énergie 2025 : montants et conditions" -> ajoute un lien vers post_id=13938
+   + post_id=8454 "Chèque énergie 2026 : montants, conditions et démarches" -> ajoute un lien vers post_id=13938
+   + post_id=10614 "Chèque énergie : vérifier son éligibilité et estimer son" -> ajoute un lien vers post_id=13938
+   + post_id=13248 "Chèque énergie : paiement en ligne, délais et plateformes" -> ajoute un lien vers post_id=13938
+   + post_id=6067 "Chèque énergie : comment l'utiliser pour vos factures" -> ajoute un lien vers post_id=13938
+   + post_id=8570 "Chèque énergie : les erreurs à éviter pour bien l'utiliser" -> ajoute un lien vers post_id=13938
+   + post_id=9798 "Chèque énergie : guide pratique pour l'utiliser en ligne et" -> ajoute un lien vers post_id=13938
+   + post_id=9800 "Chèque énergie : comment l'utiliser pour vos factures" -> ajoute un lien vers post_id=13938
+   + post_id=11139 "Chèque énergie : les erreurs courantes qui vous coûtent" -> ajoute un lien vers post_id=13938
+   + post_id=14192 "Chèque énergie : les erreurs de présentation qui font" -> ajoute un lien vers post_id=13938
+   + post_id=14376 "Chèque énergie : montants et délais de remboursement" -> ajoute un lien vers post_id=13938
+   + post_id=6671 "Chèque énergie : comment l'utiliser chez vos fournisseurs" -> ajoute un lien vers post_id=13938
+   + post_id=7336 "Chèque énergie : comment l'utiliser chez tous les" -> ajoute un lien vers post_id=13938
+   + post_id=11460 "Chèque énergie : les étapes concrètes pour le présenter" -> ajoute un lien vers post_id=13938
+   + post_id=13182 "Chèque énergie : les fournisseurs acceptent-ils vraiment " -> ajoute un lien vers post_id=13938
+   + post_id=12678 "Chèque énergie : mode d'emploi pour le utiliser auprès" -> ajoute un lien vers post_id=13938
+CLUSTER 23/95 — gagnant : post_id=14062 "Chèque énergie : usages interdits et cas de refus" (position=18.7, clics=0, liens_entrants=3)
+   + post_id=11461 "Chèque énergie : les usages autorisés et interdits selon" -> ajoute un lien vers post_id=14062
+CLUSTER 24/95 — gagnant : post_id=12838 "Chèque énergie 2026 : liste complète des catégories" (position=16.309841269841257, clics=1, liens_entrants=5)
+   + post_id=10922 "Chèque énergie 2026 : les catégories de ménages exclus et" -> ajoute un lien vers post_id=12838
+CLUSTER 25/95 — gagnant : post_id=4697 "Chaudière fioul : aides 2025 et solutions de remplacement" (position=56.49090909090909, clics=0, liens_entrants=1)
+   + post_id=5423 "Aides chaudière fioul 2025 : tous les dispositifs" -> ajoute un lien vers post_id=4697
+CLUSTER 26/95 — gagnant : post_id=6953 "Aides chauffage gaz 2026 : MaPrimeRénov et dispositifs" (position=38.76475000000001, clics=0, liens_entrants=3)
+   + post_id=5992 "Aides chauffage gaz 2024 : MaPrimeRénov et dispositifs" -> ajoute un lien vers post_id=6953
+   + post_id=8275 "Aides chauffage gaz 2026 : critères d'éligibilité et" -> ajoute un lien vers post_id=6953
+CLUSTER 27/95 — gagnant : post_id=6280 "Installation chaudière gaz condensation : prix et aides" (position=58.806200000000004, clics=0, liens_entrants=3)
+   + post_id=5052 "Installation chaudière gaz condensation : guide complet 2025" -> ajoute un lien vers post_id=6280
+CLUSTER 28/95 — gagnant : post_id=4999 "Prix chauffe-eau thermodynamique 2024 : tarifs et économies" (position=37.4173417721519, clics=0, liens_entrants=2)
+   + post_id=4392 "Aides chauffe-eau thermodynamique 2024 : financer votre proj" -> ajoute un lien vers post_id=4999
+CLUSTER 29/95 — gagnant : post_id=10620 "MaPrimeRénov' : les travaux éligibles et non éligibles" (position=26.638903436988524, clics=0, liens_entrants=6)
+   + post_id=14063 "MaPrimeRénov' : simulateur interactif - estimez votre aide" -> ajoute un lien vers post_id=10620
+   + post_id=5308 "MaPrimeRénov' 2025 : calcul montant aide étape" -> ajoute un lien vers post_id=10620
+   + post_id=4930 "MaPrimeRénov' : conditions d'éligibilité 2025" -> ajoute un lien vers post_id=10620
+   + post_id=11252 "MaPrimeRénov' 2026 : conditions d'éligibilité mise à jour" -> ajoute un lien vers post_id=10620
+   + post_id=8576 "MaPrimeRénov' : conditions d'éligibilité 2026 et montants" -> ajoute un lien vers post_id=10620
+   + post_id=7589 "MaPrimeRénov' 2026 : conditions d'éligibilité et montants" -> ajoute un lien vers post_id=10620
+   + post_id=13502 "MaPrimeRénov' : les seuils de revenus qui vous excluent" -> ajoute un lien vers post_id=10620
+   + post_id=12840 "MaPrimeRénov' : calculer son aide selon sa catégorie" -> ajoute un lien vers post_id=10620
+   + post_id=10730 "MaPrimeRénov' 2026 : montants et barèmes par revenus" -> ajoute un lien vers post_id=10620
+   + post_id=9679 "MaPrimeRénov' 2026 : montants et barèmes selon vos revenus" -> ajoute un lien vers post_id=10620
+   + post_id=8574 "MaPrimeRénov' 2026 : montants exacts et conditions" -> ajoute un lien vers post_id=10620
+   + post_id=9677 "MaPrimeRénov' 2026 : montants et conditions d'éligibilité" -> ajoute un lien vers post_id=10620
+   + post_id=9359 "MaPrimeRénov' 2026 : montants et conditions d'éligibilité" -> ajoute un lien vers post_id=10620
+   + post_id=12392 "MaPrimeRénov' : barèmes d'aide par tranche de revenus (2026)" -> ajoute un lien vers post_id=10620
+   + post_id=13503 "MaPrimeRénov' 2026 : tableau des plafonds revenus" -> ajoute un lien vers post_id=10620
+   + post_id=9361 "MaPrimeRénov' : plafonds de revenus et conditions" -> ajoute un lien vers post_id=10620
+   + post_id=12391 "MaPrimeRénov' : plafonds de revenus et montants" -> ajoute un lien vers post_id=10620
+CLUSTER 30/95 — gagnant : post_id=11145 "Comment fonctionne MaPrimeRénov' : guide complet" (position=19.500000000000004, clics=0, liens_entrants=5)
+   + post_id=9804 "Comment fonctionne MaPrimeRénov' : guide complet" -> ajoute un lien vers post_id=11145
+   + post_id=10826 "MaPrimeRénov' : comment fonctionne le dispositif" -> ajoute un lien vers post_id=11145
+   + post_id=5677 "MaPrimeRénov' : cumul avec autres aides 2025" -> ajoute un lien vers post_id=11145
+   + post_id=8709 "MaPrimeRénov' et autres aides : cumuler vos financements" -> ajoute un lien vers post_id=11145
+   + post_id=6673 "Comment fonctionne MaPrimeRénov' ? Guide complet" -> ajoute un lien vers post_id=11145
+   + post_id=9567 "MaPrimeRénov' vs autres aides : lequel choisir" -> ajoute un lien vers post_id=11145
+   + post_id=11037 "MaPrimeRénov' vs autres aides : quel dispositif choisir" -> ajoute un lien vers post_id=11145
+   + post_id=9569 "MaPrimeRénov' vs autres aides : quel financement choisir" -> ajoute un lien vers post_id=11145
+   + post_id=12504 "MaPrimeRénov' : quelles aides cumuler et dans quel ordre" -> ajoute un lien vers post_id=11145
+   + post_id=13671 "MaPrimeRénov' + CEE + éco-PTZ + MaPrimeRénov' Sérénité " -> ajoute un lien vers post_id=11145
+   + post_id=12505 "MaPrimeRénov' + CEE + éco-PTZ : guide pratique du cumul" -> ajoute un lien vers post_id=11145
+   + post_id=13399 "MaPrimeRénov' : tableau récapitulatif des aides compatibles" -> ajoute un lien vers post_id=11145
+   + post_id=7338 "MaPrimeRénov' cumulable : quelles aides associer" -> ajoute un lien vers post_id=11145
+   + post_id=9251 "MaPrimeRénov' vs éco-PTZ : quelle aide choisir ?" -> ajoute un lien vers post_id=11145
+   + post_id=10732 "MaPrimeRénov' vs autres aides : laquelle choisir" -> ajoute un lien vers post_id=11145
+   + post_id=11039 "MaPrimeRénov' vs autres aides : lequel choisir" -> ajoute un lien vers post_id=11145
+   + post_id=11364 "MaPrimeRénov' vs MaPrimeRénov' Sérénité : quelle aide pour" -> ajoute un lien vers post_id=11145
+   + post_id=9253 "MaPrimeRénov' vs Éco-PTZ : quelle aide choisir" -> ajoute un lien vers post_id=11145
+CLUSTER 31/95 — gagnant : post_id=8711 "MaPrimeRénov' : délais de versement et statut" (position=15.386206896551721, clics=0, liens_entrants=7)
+   + post_id=9802 "Comment fonctionne MaPrimeRénov' : étapes et délais" -> ajoute un lien vers post_id=8711
+   + post_id=10828 "Comment fonctionne MaPrimeRénov' : étapes et délais" -> ajoute un lien vers post_id=8711
+   + post_id=4585 "Dossier MaPrimeRénov' : délais traitement et versement" -> ajoute un lien vers post_id=8711
+   + post_id=11463 "MaPrimeRénov' : calendrier détaillé et délais réels de" -> ajoute un lien vers post_id=8711
+   + post_id=10928 "MaPrimeRénov' : délais de versement et calendrier" -> ajoute un lien vers post_id=8711
+   + post_id=8820 "MaPrimeRénov' : démarches et délais d'obtention" -> ajoute un lien vers post_id=8711
+CLUSTER 32/95 — gagnant : post_id=12679 "MaPrimeRénov' : combien de temps avant d'obtenir" (position=11.578125000000002, clics=0, liens_entrants=1)
+   + post_id=6200 "Délai MaPrimeRénov' : combien de temps pour toucher?" -> ajoute un lien vers post_id=12679
+CLUSTER 33/95 — gagnant : post_id=13400 "MaPrimeRénov' : checklist complète avant de soumettre" (position=15.498000000000003, clics=0, liens_entrants=1)
+   + post_id=13016 "MaPrimeRénov' : les 5 mécanismes clés à connaître avant" -> ajoute un lien vers post_id=13400
+CLUSTER 34/95 — gagnant : post_id=5998 "MaPrimeRénov' 2025 : comment ça marche vraiment" (position=76.5, clics=0, liens_entrants=1)
+   + post_id=6351 "MaPrimeRénov' 2026 : comment ça marche vraiment" -> ajoute un lien vers post_id=5998
+CLUSTER 35/95 — gagnant : post_id=5589 "Aides pompe à chaleur 2024 : financement et conditions" (position=22.83206030150753, clics=0, liens_entrants=3)
+   + post_id=4928 "Aides pompe à chaleur 2024 : MaPrimeRénov, CEE, éco-PTZ" -> ajoute un lien vers post_id=5589
+CLUSTER 36/95 — gagnant : post_id=14069 "MaPrimeRénov' chauffage électrique 2027 : conditions" (position=17.057241379310344, clics=0, liens_entrants=5)
+   + post_id=13676 "Aides chauffage électrique 2026 : obtenir vos subventions" -> ajoute un lien vers post_id=14069
+CLUSTER 37/95 — gagnant : post_id=13238 "Aides sociales gaz 2026 : conditions d'éligibilité" (position=24.75, clics=0, liens_entrants=1)
+   + post_id=6341 "Aides bouteille de gaz : subventions et réductions 2026" -> ajoute un lien vers post_id=13238
+   + post_id=8697 "Aides bouteille de gaz : subventions et réductions 2026" -> ajoute un lien vers post_id=13238
+   + post_id=13239 "Aides financières bouteille gaz 2026 : dispositifs d'aide" -> ajoute un lien vers post_id=13238
+CLUSTER 38/95 — gagnant : post_id=8440 "Bouteille de gaz : guide d'achat comparatif pour débutants" (position=16.437500000000007, clics=0, liens_entrants=3)
+   + post_id=5456 "Bouteille de gaz butane vs propane : quelle différence ?" -> ajoute un lien vers post_id=8440
+   + post_id=13931 "Bouteille de gaz butane vs propane : tableau de comparaison" -> ajoute un lien vers post_id=8440
+   + post_id=10718 "Bouteille de gaz butane vs propane : comment choisir" -> ajoute un lien vers post_id=8440
+   + post_id=10716 "Bouteille de gaz butane ou propane : différences" -> ajoute un lien vers post_id=8440
+   + post_id=9659 "Butane ou propane : quel gaz choisir selon votre" -> ajoute un lien vers post_id=8440
+   + post_id=8806 "Bouteille de gaz butane vs propane : quel choix ?" -> ajoute un lien vers post_id=8440
+   + post_id=6475 "Bouteille de gaz butane vs propane : laquelle choisir" -> ajoute un lien vers post_id=8440
+   + post_id=13178 "Butane ou propane en bouteille : critères de sélection" -> ajoute un lien vers post_id=8440
+   + post_id=13662 "Bouteille de gaz propane vs butane : guide d'achat" -> ajoute un lien vers post_id=8440
+   + post_id=8357 "Propane ou butane : comparatif complet des performances et" -> ajoute un lien vers post_id=8440
+   + post_id=14368 "Bouteille gaz propane vs butane : performances thermiques" -> ajoute un lien vers post_id=8440
+   + post_id=11238 "Bouteille de gaz butane vs propane : quel choix" -> ajoute un lien vers post_id=8440
+   + post_id=11355 "Bouteille de gaz : comparatif des fournisseurs et meilleure" -> ajoute un lien vers post_id=8440
+   + post_id=8804 "Bouteille de gaz propane vs butane : guide comparatif" -> ajoute un lien vers post_id=8440
+   + post_id=11127 "Propane ou butane : quel gaz choisir selon son usage et son" -> ajoute un lien vers post_id=8440
+   + post_id=13176 "Bouteille de gaz propane ou butane : tableau de décision" -> ajoute un lien vers post_id=8440
+   + post_id=9663 "Bouteille de gaz propane vs butane : quel choix pour vous ?" -> ajoute un lien vers post_id=8440
+   + post_id=12496 "Propane vs butane : guide d'achat selon vos besoins" -> ajoute un lien vers post_id=8440
+   + post_id=12498 "Propane vs butane : tableau comparatif complet des" -> ajoute un lien vers post_id=8440
+   + post_id=12497 "Propane ou butane en bouteille : avantages, inconvénients" -> ajoute un lien vers post_id=8440
+   + post_id=13177 "Propane vs butane en bouteille : guide technique" -> ajoute un lien vers post_id=8440
+   + post_id=9661 "Bouteille de gaz propane vs butane : quel choix" -> ajoute un lien vers post_id=8440
+CLUSTER 39/95 — gagnant : post_id=13493 "Bouteille de gaz : dépannage rapide des problèmes" (position=21.555555555555554, clics=0, liens_entrants=4)
+   + post_id=9551 "Détendeur de bouteille de gaz : guide d'installation et de" -> ajoute un lien vers post_id=13493
+   + post_id=12384 "Détendeur bouteille de gaz : rôle, entretien et dépannage" -> ajoute un lien vers post_id=13493
+   + post_id=13390 "Détendeur de gaz : guide de dépannage et réparation" -> ajoute un lien vers post_id=13493
+   + post_id=13391 "Bouteille de gaz : dépannage des dysfonctionnements" -> ajoute un lien vers post_id=13493
+CLUSTER 40/95 — gagnant : post_id=11454 "Bouteille de gaz : autonomie réelle et calcul de" (position=32.1229, clics=0, liens_entrants=6)
+   + post_id=14054 "Bouteille de gaz : calcul de consommation et autonomie" -> ajoute un lien vers post_id=11454
+   + post_id=5093 "Durée de vie bouteille gaz : consommation et entretien" -> ajoute un lien vers post_id=11454
+   + post_id=8562 "Durée de vie bouteille de gaz : combien de temps ça dure" -> ajoute un lien vers post_id=11454
+   + post_id=12834 "Entretien bouteille de gaz : protocole de maintenance" -> ajoute un lien vers post_id=11454
+CLUSTER 41/95 — gagnant : post_id=9555 "Bouteille de gaz : comment ça marche et guide d'usage" (position=26.0, clics=0, liens_entrants=5)
+   + post_id=11131 "Bouteille de gaz : comment ça marche et les risques" -> ajoute un lien vers post_id=9555
+   + post_id=9553 "Bouteille de gaz : comment ça marche et modes" -> ajoute un lien vers post_id=9555
+CLUSTER 42/95 — gagnant : post_id=14184 "Installation bouteille gaz : checklist complète avant mise" (position=24.997377049180322, clics=0, liens_entrants=2)
+   + post_id=5671 "Bouteille de gaz : guide complet d'utilisation sécurisée" -> ajoute un lien vers post_id=14184
+   + post_id=11129 "Comment fonctionne une bouteille de gaz : mécanisme" -> ajoute un lien vers post_id=14184
+   + post_id=8199 "Les étapes clés pour installer et mettre en service une" -> ajoute un lien vers post_id=14184
+   + post_id=9237 "Comment fonctionne une bouteille de gaz ?" -> ajoute un lien vers post_id=14184
+   + post_id=12383 "Bouteille de gaz : anatomie et composants internes expliqués" -> ajoute un lien vers post_id=14184
+   + post_id=12385 "Bouteille de gaz : schéma de fonctionnement et cycle de" -> ajoute un lien vers post_id=14184
+   + post_id=4489 "Comment fonctionne une bouteille de gaz : guide complet" -> ajoute un lien vers post_id=14184
+   + post_id=13009 "Mécanisme interne bouteille de gaz : pression, détente" -> ajoute un lien vers post_id=14184
+   + post_id=8560 "Bouteille de gaz : fonctionnement détaillé et maintenance" -> ajoute un lien vers post_id=14184
+   + post_id=13010 "Fonctionnement bouteille de gaz : guide pratique" -> ajoute un lien vers post_id=14184
+   + post_id=3661 "Bouteilles de gaz : fonctionnement et utilisation" -> ajoute un lien vers post_id=14184
+   + post_id=5760 "Installer une bouteille de gaz : étapes et sécurité" -> ajoute un lien vers post_id=14184
+   + post_id=8802 "Normes de sécurité bouteille de gaz : obligations légales" -> ajoute un lien vers post_id=14184
+   + post_id=10810 "Installer une bouteille de gaz en appartement : contraintes" -> ajoute un lien vers post_id=14184
+   + post_id=10812 "Installation bouteille de gaz : étapes et normes de sécurité" -> ajoute un lien vers post_id=14184
+   + post_id=10814 "Installation bouteille de gaz : étapes et normes de sécurité" -> ajoute un lien vers post_id=14184
+   + post_id=11357 "Installer une bouteille de gaz : guide pratique pour" -> ajoute un lien vers post_id=14184
+   + post_id=12672 "Installer une bouteille de gaz : checklist de sécurité" -> ajoute un lien vers post_id=14184
+   + post_id=12673 "Normes de sécurité bouteille de gaz : obligations légales" -> ajoute un lien vers post_id=14184
+   + post_id=5758 "Installer une bouteille de gaz : étapes et sécurité" -> ajoute un lien vers post_id=14184
+   + post_id=13389 "Installer une bouteille de gaz : erreurs courantes à éviter" -> ajoute un lien vers post_id=14184
+   + post_id=13796 "Installer une bouteille de gaz : étapes pas à pas" -> ajoute un lien vers post_id=14184
+   + post_id=11455 "Norme de stockage bouteille de gaz : obligations légales et" -> ajoute un lien vers post_id=14184
+   + post_id=11025 "Stockage bouteille de gaz : règles de sécurité" -> ajoute un lien vers post_id=14184
+   + post_id=11456 "Bouteille de gaz : checklist de sécurité avant stockage et" -> ajoute un lien vers post_id=14184
+   + post_id=6599 "Stocker une bouteille de gaz en toute sécurité" -> ajoute un lien vers post_id=14184
+   + post_id=4889 "Bouteille de gaz : types, capacités et utilisation" -> ajoute un lien vers post_id=14184
+   + post_id=8444 "Comment utiliser une bouteille de gaz en toute sécurité" -> ajoute un lien vers post_id=14184
+CLUSTER 43/95 — gagnant : post_id=11023 "Recharge bouteille de gaz : guide complet et tarifs" (position=17.146052631578954, clics=0, liens_entrants=3)
+   + post_id=8442 "Comment recharger une bouteille de gaz : guide pratique" -> ajoute un lien vers post_id=11023
+   + post_id=10604 "Comment recharger une bouteille de gaz : guide complet" -> ajoute un lien vers post_id=11023
+   + post_id=5266 "Recharge bouteille de gaz : où et comment faire" -> ajoute un lien vers post_id=11023
+   + post_id=6192 "Comment recharger une bouteille de gaz propane" -> ajoute un lien vers post_id=11023
+   + post_id=10602 "Recharger sa bouteille de gaz propane : alternatives à" -> ajoute un lien vers post_id=11023
+   + post_id=9239 "Comment recharger une bouteille de gaz en toute sécurité" -> ajoute un lien vers post_id=11023
+   + post_id=10606 "Comment recharger une bouteille de gaz en toute sécurité" -> ajoute un lien vers post_id=11023
+CLUSTER 44/95 — gagnant : post_id=11356 "Bouteille de gaz : évolution des prix 2026 et stratégies" (position=6.735454545454545, clics=1, liens_entrants=5)
+   + post_id=9347 "Prix bouteille de gaz : tarifs et frais cachés 2026" -> ajoute un lien vers post_id=11356
+   + post_id=9345 "Prix bouteille de gaz : tarifs 2026 et economies" -> ajoute un lien vers post_id=11356
+   + post_id=4123 "Prix bouteille gaz 2024 : tarifs et économies" -> ajoute un lien vers post_id=11356
+   + post_id=4693 "Prix bouteille gaz 2024 : tarifs propane butane" -> ajoute un lien vers post_id=11356
+   + post_id=5714 "Prix bouteille de gaz 2024 : tarifs et économies" -> ajoute un lien vers post_id=11356
+   + post_id=9790 "Prix bouteille de gaz 2026 : tarifs actuels et économies" -> ajoute un lien vers post_id=11356
+   + post_id=9792 "Prix bouteille de gaz 2026 : tarifs actuels et économies" -> ajoute un lien vers post_id=11356
+   + post_id=7650 "Prix bouteille gaz propane 2026 : tarifs et économies" -> ajoute un lien vers post_id=11356
+   + post_id=8695 "Prix bouteille de gaz : tarifs 2026 et bons plans" -> ajoute un lien vers post_id=11356
+CLUSTER 45/95 — gagnant : post_id=3663 "Aides combles perdus : avantages et inconvénients" (position=39.8771951219512, clics=0, liens_entrants=3)
+   + post_id=5184 "Aides combles perdus 2025 : tous les dispositifs" -> ajoute un lien vers post_id=3663
+   + post_id=7658 "Aides combles perdus : le guide complet 2026" -> ajoute un lien vers post_id=3663
+CLUSTER 46/95 — gagnant : post_id=6961 "Aides toiture 2026 : cumuler MaPrimeRénov' et prime énergie" (position=45.19205298013247, clics=0, liens_entrants=3)
+   + post_id=6543 "Aides toiture 2026 : quelles primes pour votre rénovation" -> ajoute un lien vers post_id=6961
+   + post_id=3776 "Aides rénovation toiture : démarches et conditions 2025" -> ajoute un lien vers post_id=6961
+CLUSTER 47/95 — gagnant : post_id=13497 "Pompe à chaleur air-air : calculer son ROI selon sa région" (position=23.64875, clics=0, liens_entrants=5)
+   + post_id=13496 "Pompe à chaleur air-air : guide comparatif avec air-eau" -> ajoute un lien vers post_id=13497
+   + post_id=13243 "Pompe à chaleur air-eau : installation, coûts et économies" -> ajoute un lien vers post_id=13497
+   + post_id=13242 "Pompe à chaleur air-air : prix, devis et ROI réel" -> ajoute un lien vers post_id=13497
+   + post_id=13244 "Pompe à chaleur air-air : aides financières 2026" -> ajoute un lien vers post_id=13497
+   + post_id=13498 "Pompe à chaleur air-air : coûts réels d'installation" -> ajoute un lien vers post_id=13497
+CLUSTER 48/95 — gagnant : post_id=4422 "Audit énergétique obligatoire : qui est concerné en 2024 ?" (position=61.13590909090909, clics=0, liens_entrants=2)
+   + post_id=7984 "Audit énergétique obligatoire : qui est concerné en 2026" -> ajoute un lien vers post_id=4422
+CLUSTER 49/95 — gagnant : post_id=7033 "Facture Électricité : hausse de 3.1% en août 2026" (position=41.916666666666664, clics=0, liens_entrants=0)
+   + post_id=7019 "Facture Électricité : hausse de 2.1% en août 2026" -> ajoute un lien vers post_id=7033
+   + post_id=7021 "Facture Électricité : hausse de 3.0% en août 2026" -> ajoute un lien vers post_id=7033
+   + post_id=7023 "Facture Électricité : hausse de 1.9% en août 2026" -> ajoute un lien vers post_id=7033
+   + post_id=7025 "Facture Électricité : hausse de 3.0% en août 2026" -> ajoute un lien vers post_id=7033
+   + post_id=7027 "Facture Électricité : hausse de 1.7% en août 2026" -> ajoute un lien vers post_id=7033
+   + post_id=7029 "Facture Électricité : hausse de 3.0% en août 2026" -> ajoute un lien vers post_id=7033
+   + post_id=7031 "Facture Électricité : hausse de 1.4% en août 2026" -> ajoute un lien vers post_id=7033
+   + post_id=7035 "Facture Électricité : hausse de 0.9% en août 2026" -> ajoute un lien vers post_id=7033
+   + post_id=7037 "Facture Électricité : hausse de 3.1% en août 2026" -> ajoute un lien vers post_id=7033
+   + post_id=5945 "Tarif réglementé électricité 2026 : prix et conditions" -> ajoute un lien vers post_id=7033
+CLUSTER 50/95 — gagnant : post_id=7846 "Compteur électrique : fonctionnement et lecture expliqués" (position=24.229375000000005, clics=0, liens_entrants=5)
+   + post_id=5146 "Compteur électrique communicant : comment fonctionne" -> ajoute un lien vers post_id=7846
+   + post_id=5724 "Compteur électrique communicant : fonctionnement et données" -> ajoute un lien vers post_id=7846
+   + post_id=7844 "Compteur électrique : comment fonctionne-t-il vraiment" -> ajoute un lien vers post_id=7846
+   + post_id=13677 "Comprendre la consommation électrique : décoder les données" -> ajoute un lien vers post_id=7846
+   + post_id=8213 "Compteur électrique intelligent : avantages et économies" -> ajoute un lien vers post_id=7846
+   + post_id=13812 "Dysfonctionnements compteur électrique : diagnostic" -> ajoute un lien vers post_id=7846
+   + post_id=4589 "Compteur électrique communicant Linky : fonctionnement réel" -> ajoute un lien vers post_id=7846
+   + post_id=7842 "Compteur électrique communicant Linky : mode d'emploi" -> ajoute un lien vers post_id=7846
+   + post_id=14199 "Compteur électrique : les secrets de sa mécanique interne" -> ajoute un lien vers post_id=7846
+   + post_id=14384 "Linky : données transmises, fréquence de relevé" -> ajoute un lien vers post_id=7846
+CLUSTER 51/95 — gagnant : post_id=14372 "Aides déménagement gaz pour propriétaires : conditions" (position=17.965, clics=0, liens_entrants=1)
+   + post_id=7729 "Changement fournisseur gaz déménagement : guide complet" -> ajoute un lien vers post_id=14372
+   + post_id=14058 "Changer de fournisseur gaz sans résilier : solutions" -> ajoute un lien vers post_id=14372
+   + post_id=8363 "Résilier son contrat gaz avant un déménagement : délais et" -> ajoute un lien vers post_id=14372
+   + post_id=13666 "Checklist gaz déménagement : erreurs à éviter et étapes" -> ajoute un lien vers post_id=14372
+   + post_id=6730 "Délai de mise en service gaz : combien de temps attendre" -> ajoute un lien vers post_id=14372
+   + post_id=13934 "Mise en service gaz pour les propriétaires : tarifs" -> ajoute un lien vers post_id=14372
+   + post_id=6603 "Déménagement et changement de gaz : guide complet" -> ajoute un lien vers post_id=14372
+   + post_id=7258 "Gaz coupé après déménagement : comment le rétablir" -> ajoute un lien vers post_id=14372
+   + post_id=6799 "Installer le gaz dans un nouveau logement : étapes" -> ajoute un lien vers post_id=14372
+   + post_id=7394 "Installer le gaz dans votre nouveau logement : délais" -> ajoute un lien vers post_id=14372
+   + post_id=8205 "Ouverture compteur gaz déménagement : erreurs à éviter et" -> ajoute un lien vers post_id=14372
+   + post_id=7195 "Raccordement gaz après déménagement : étapes et délais" -> ajoute un lien vers post_id=14372
+   + post_id=13800 "Résiliation gaz déménagement : modèles de lettres" -> ajoute un lien vers post_id=14372
+   + post_id=7332 "Transfert gaz lors d'un déménagement : guide complet" -> ajoute un lien vers post_id=14372
+CLUSTER 52/95 — gagnant : post_id=7992 "Radiateur électrique : installation et mise en service" (position=35.933234323432345, clics=0, liens_entrants=1)
+   + post_id=7988 "Installation chauffage électrique : étapes et coûts" -> ajoute un lien vers post_id=7992
+   + post_id=6002 "Installation chauffage électrique : normes, coûts et étapes" -> ajoute un lien vers post_id=7992
+   + post_id=14198 "Branchement radiateur électrique : norme électrique" -> ajoute un lien vers post_id=7992
+   + post_id=7990 "Radiateur électrique : installation DIY ou professionnel ?" -> ajoute un lien vers post_id=7992
+   + post_id=7996 "Radiateur électrique : installation DIY ou professionnel" -> ajoute un lien vers post_id=7992
+   + post_id=6006 "Installation radiateur électrique : étapes et coûts 2026" -> ajoute un lien vers post_id=7992
+   + post_id=7994 "Installation radiateur électrique : étapes et coûts" -> ajoute un lien vers post_id=7992
+   + post_id=8000 "Installation radiateur électrique : étapes et coûts" -> ajoute un lien vers post_id=7992
+   + post_id=7998 "Radiateur électrique : guide complet d'installation" -> ajoute un lien vers post_id=7992
+   + post_id=4701 "Installation radiateur électrique : étapes, normes et coûts " -> ajoute un lien vers post_id=7992
+   + post_id=6485 "Radiateur électrique : installation et branchement" -> ajoute un lien vers post_id=7992
+CLUSTER 53/95 — gagnant : post_id=13667 "Changer de fournisseur gaz : simulation d'économies" (position=28.211496062992133, clics=0, liens_entrants=6)
+   + post_id=5345 "Augmentation facture gaz : causes et solutions" -> ajoute un lien vers post_id=13667
+   + post_id=11027 "Facture gaz : comprendre chaque ligne pour détecter les" -> ajoute un lien vers post_id=13667
+   + post_id=12499 "Comparateur gaz en ligne : outil pour trouver l'offre la" -> ajoute un lien vers post_id=13667
+   + post_id=9665 "Négocier son contrat gaz : stratégies pour réduire sa" -> ajoute un lien vers post_id=13667
+   + post_id=8808 "Changer de fournisseur de gaz : démarches, économies" -> ajoute un lien vers post_id=13667
+   + post_id=13179 "Meilleur fournisseur gaz 2026 : guide de sélection" -> ajoute un lien vers post_id=13667
+   + post_id=3816 "Facture gaz : comprendre vos frais et réduire vos coûts" -> ajoute un lien vers post_id=13667
+   + post_id=6537 "Comprendre sa facture de gaz : détails ligne par ligne" -> ajoute un lien vers post_id=13667
+   + post_id=9349 "Tarification du gaz naturel : comment sont calculés vos" -> ajoute un lien vers post_id=13667
+   + post_id=13494 "Consommation gaz : réduire sa facture par des changements" -> ajoute un lien vers post_id=13667
+   + post_id=5778 "Consommation gaz : calcul m³ et impact facture" -> ajoute un lien vers post_id=13667
+   + post_id=4813 "Facture gaz trop élevée : causes et solutions" -> ajoute un lien vers post_id=13667
+   + post_id=6732 "Facture de gaz trop élevée : comparez les prix" -> ajoute un lien vers post_id=13667
+   + post_id=6411 "Facture gaz trop élevée : 7 solutions pour la réduire" -> ajoute un lien vers post_id=13667
+   + post_id=7834 "Lire sa facture gaz : décryptage ligne par ligne" -> ajoute un lien vers post_id=13667
+   + post_id=13801 "Facture gaz : template interactif pour vérifier ses calculs" -> ajoute un lien vers post_id=13667
+   + post_id=5675 "Lire sa facture gaz : décryptage complet des lignes" -> ajoute un lien vers post_id=13667
+   + post_id=12386 "Facture gaz : modèle détaillé d'une facture type avec" -> ajoute un lien vers post_id=13667
+   + post_id=4421 "Lire votre facture gaz : explications ligne par ligne" -> ajoute un lien vers post_id=13667
+   + post_id=4997 "Comment lire sa facture de gaz : guide complet" -> ajoute un lien vers post_id=13667
+   + post_id=11457 "Facture gaz : décrypter les unités de consommation (kWh vs" -> ajoute un lien vers post_id=13667
+   + post_id=13012 "Facture gaz : structure tarifaire expliquée ligne par ligne" -> ajoute un lien vers post_id=13667
+CLUSTER 54/95 — gagnant : post_id=13254 "Panneaux solaires monocristallins vs polycristallins : quel" (position=28.62777777777777, clics=0, liens_entrants=1)
+   + post_id=13943 "Panneaux solaires monocristallins vs polycristallins " -> ajoute un lien vers post_id=13254
+   + post_id=4857 "Panneaux solaires monocristallins vs polycristallins : leque" -> ajoute un lien vers post_id=13254
+   + post_id=12512 "Panneaux solaires monocristallins vs polycristallins : coût" -> ajoute un lien vers post_id=13254
+   + post_id=12513 "Panneaux solaires monocristallins vs polycristallins " -> ajoute un lien vers post_id=13254
+   + post_id=12849 "Panneaux solaires monocristallins vs polycristallins : quel" -> ajoute un lien vers post_id=13254
+   + post_id=14381 "Panneaux solaires monocristallins vs polycristallins " -> ajoute un lien vers post_id=13254
+CLUSTER 55/95 — gagnant : post_id=4859 "Coût installation compteur électrique : tarifs 2026" (position=42.45541884816753, clics=0, liens_entrants=0)
+   + post_id=5427 "Installation compteur électrique : étapes et coûts réels" -> ajoute un lien vers post_id=4859
+   + post_id=6288 "Installation compteur électrique : étapes et coûts" -> ajoute un lien vers post_id=4859
+   + post_id=6740 "Installation compteur électrique : étapes et coûts" -> ajoute un lien vers post_id=4859
+   + post_id=6742 "Installation compteur électrique : étapes et coûts" -> ajoute un lien vers post_id=4859
+   + post_id=6744 "Installation compteur électrique : étapes et coûts" -> ajoute un lien vers post_id=4859
+   + post_id=7278 "Installation compteur électrique : étapes et tarifs 2026" -> ajoute un lien vers post_id=4859
+   + post_id=3944 "Installer un compteur électrique : démarches et coûts 2026" -> ajoute un lien vers post_id=4859
+   + post_id=14070 "Installation compteur électrique : guide pratique" -> ajoute un lien vers post_id=4859
+   + post_id=6286 "Installer un compteur électrique : guide complet" -> ajoute un lien vers post_id=4859
+CLUSTER 56/95 — gagnant : post_id=14371 "Résiliation contrat gaz : checklist complète pour éviter" (position=29.061470588235302, clics=0, liens_entrants=6)
+   + post_id=4737 "Changement fournisseur gaz : démarches et économies 2024" -> ajoute un lien vers post_id=14371
+   + post_id=5496 "Changement fournisseur gaz : conditions et économies" -> ajoute un lien vers post_id=14371
+   + post_id=14057 "Changer de fournisseur gaz : guide complet des étapes" -> ajoute un lien vers post_id=14371
+   + post_id=3774 "Résilier son contrat gaz : démarches et délais 2024" -> ajoute un lien vers post_id=14371
+   + post_id=4531 "Résiliation contrat gaz : procédure, délais et frais 2024" -> ajoute un lien vers post_id=14371
+   + post_id=5304 "Résiliation contrat gaz : procédure et délais légaux" -> ajoute un lien vers post_id=14371
+   + post_id=6409 "Résiliation contrat gaz : délais et conditions" -> ajoute un lien vers post_id=14371
+   + post_id=13799 "Résiliation contrat gaz : modèles de lettres et recours" -> ajoute un lien vers post_id=14371
+   + post_id=6061 "Résiliation contrat gaz : délais et procédure" -> ajoute un lien vers post_id=14371
+   + post_id=7581 "Résiliation contrat gaz : délais, frais et démarches" -> ajoute un lien vers post_id=14371
+CLUSTER 57/95 — gagnant : post_id=14201 "Changer de fournisseur électricité : guide complet" (position=33.35849710982659, clics=0, liens_entrants=1)
+   + post_id=6611 "Changement fournisseur électricité : guide complet" -> ajoute un lien vers post_id=14201
+   + post_id=3820 "Changer de fournisseur électricité : démarches et délais" -> ajoute un lien vers post_id=14201
+   + post_id=6615 "Changer de fournisseur électricité lors d'un déménagement" -> ajoute un lien vers post_id=14201
+   + post_id=7136 "Changer de fournisseur électricité lors d'un déménagement" -> ajoute un lien vers post_id=14201
+   + post_id=7662 "Changer de fournisseur électricité lors d'un déménagement" -> ajoute un lien vers post_id=14201
+   + post_id=8215 "Changer de fournisseur électricité après un déménagement " -> ajoute un lien vers post_id=14201
+   + post_id=4497 "Électricité en déménagement : checklist complète" -> ajoute un lien vers post_id=14201
+   + post_id=7666 "Électricité lors d'un déménagement : guide complet" -> ajoute un lien vers post_id=14201
+   + post_id=13814 "Mise en service électricité : coûts, frais cachés et tarifs" -> ajoute un lien vers post_id=14201
+   + post_id=8291 "Mise en service électricité déménagement : erreurs à éviter" -> ajoute un lien vers post_id=14201
+CLUSTER 58/95 — gagnant : post_id=4773 "Chaudière gaz condensation vs classique : comparaison" (position=30.51216216216215, clics=0, liens_entrants=1)
+   + post_id=13663 "Chaudière gaz condensation : rendement et économies" -> ajoute un lien vers post_id=4773
+CLUSTER 59/95 — gagnant : post_id=8201 "Chaudière gaz : schéma de fonctionnement et optimisation" (position=29.95, clics=0, liens_entrants=6)
+   + post_id=5138 "Comment fonctionne une chaudière gaz : explications" -> ajoute un lien vers post_id=8201
+   + post_id=5587 "Comment fonctionne une chaudière gaz ? Guide complet" -> ajoute un lien vers post_id=8201
+   + post_id=6533 "Comment fonctionne une chaudière gaz : guide complet" -> ajoute un lien vers post_id=8201
+   + post_id=7468 "Comment fonctionne une chaudière gaz ? Guide complet" -> ajoute un lien vers post_id=8201
+   + post_id=14185 "Chaudière gaz : composants clés et cycle de combustion" -> ajoute un lien vers post_id=8201
+   + post_id=13932 "Chaudière gaz : problèmes courants, dépannage et solutions" -> ajoute un lien vers post_id=8201
+CLUSTER 60/95 — gagnant : post_id=8359 "Normes légales chaudière gaz 2026 : obligations et" (position=25.625, clics=0, liens_entrants=7)
+   + post_id=7725 "Installation chaudière gaz : étapes et coûts 2026" -> ajoute un lien vers post_id=8359
+   + post_id=13797 "Coût installation chaudière gaz : tarifs 2026 et devis" -> ajoute un lien vers post_id=8359
+   + post_id=4391 "Installation chaudière gaz : étapes, coûts et normes 2024" -> ajoute un lien vers post_id=8359
+   + post_id=4964 "Installation chaudière gaz : étapes, normes et coûts" -> ajoute un lien vers post_id=8359
+   + post_id=6057 "Installation chaudière gaz : étapes et normes 2026" -> ajoute un lien vers post_id=8359
+   + post_id=7191 "Installation chauffage gaz : étapes et coûts expliqués" -> ajoute un lien vers post_id=8359
+CLUSTER 61/95 — gagnant : post_id=5633 "Éco-PTZ travaux éligibles : liste complète 2025" (position=33.375, clics=0, liens_entrants=2)
+   + post_id=8365 "Éco-PTZ 2026 : simulateur de montant et tableau comparatif" -> ajoute un lien vers post_id=5633
+   + post_id=5996 "Éco-PTZ : comment fonctionne le prêt sans intérêt ?" -> ajoute un lien vers post_id=5633
+   + post_id=5270 "Éco-PTZ : comment ça marche et qui peut l'obtenir" -> ajoute un lien vers post_id=5633
+   + post_id=7061 "Eco-PTZ : comment ça marche et qui peut l'obtenir" -> ajoute un lien vers post_id=5633
+CLUSTER 62/95 — gagnant : post_id=13396 "Chauffe-eau thermodynamique vs électrique : consommation" (position=39.07513513513515, clics=0, liens_entrants=2)
+   + post_id=4695 "Chauffe-eau thermodynamique : comment ça marche ?" -> ajoute un lien vers post_id=13396
+   + post_id=6347 "Chauffe-eau thermodynamique : comment ça marche?" -> ajoute un lien vers post_id=13396
+   + post_id=8568 "Chauffe-eau thermodynamique : comment ça marche" -> ajoute un lien vers post_id=13396
+   + post_id=11137 "Chauffe-eau thermodynamique : comment ça marche" -> ajoute un lien vers post_id=13396
+   + post_id=12836 "Chauffe-eau thermodynamique : guide complet" -> ajoute un lien vers post_id=13396
+   + post_id=12500 "Chauffe-eau thermodynamique : guide visuel du cycle de" -> ajoute un lien vers post_id=13396
+   + post_id=12501 "Chauffe-eau thermodynamique : comprendre les défaillances" -> ajoute un lien vers post_id=13396
+   + post_id=8701 "Chauffe-eau thermodynamique vs chaudière gaz/fioul " -> ajoute un lien vers post_id=13396
+   + post_id=5231 "Chauffe-eau thermodynamique vs chauffe-eau électrique" -> ajoute un lien vers post_id=13396
+   + post_id=9559 "Chauffe-eau électrique : fonctionnement, consommation et" -> ajoute un lien vers post_id=13396
+   + post_id=8812 "Comment fonctionne un chauffe-eau thermodynamique" -> ajoute un lien vers post_id=13396
+   + post_id=9796 "Chauffe-eau thermodynamique : les erreurs courantes à" -> ajoute un lien vers post_id=13396
+   + post_id=11459 "Chauffe-eau thermodynamique : les erreurs courantes" -> ajoute un lien vers post_id=13396
+CLUSTER 63/95 — gagnant : post_id=13505 "Chauffe-eau thermodynamique : fonctionnement, coût réel" (position=40.922025316455695, clics=0, liens_entrants=1)
+   + post_id=5186 "Chauffe-eau solaire ou thermodynamique : quel système" -> ajoute un lien vers post_id=13505
+   + post_id=13941 "Chauffe-eau thermodynamique vs solaire : lequel choisir" -> ajoute un lien vers post_id=13505
+CLUSTER 64/95 — gagnant : post_id=14379 "Chauffe-eau solaire : guide complet d'installation" (position=45.66666666666667, clics=0, liens_entrants=3)
+   + post_id=12508 "Chauffe-eau solaire : guide complet d'installation DIY pour" -> ajoute un lien vers post_id=14379
+   + post_id=5388 "Installer un chauffe-eau solaire : étapes et coûts" -> ajoute un lien vers post_id=14379
+CLUSTER 65/95 — gagnant : post_id=7727 "Gaz naturel vs propane : quel fournisseur choisir ?" (position=8.30204081632653, clics=0, liens_entrants=4)
+   + post_id=3557 "Comparatif fournisseurs gaz 2024 : qualité vs prix" -> ajoute un lien vers post_id=7727
+   + post_id=7193 "Fournisseurs gaz moins chers : classement 2026" -> ajoute un lien vers post_id=7727
+   + post_id=6477 "Gaz naturel ou propane : lequel choisir selon votre région" -> ajoute un lien vers post_id=7727
+   + post_id=4851 "Gaz naturel vs propane : quel fournisseur choisir ?" -> ajoute un lien vers post_id=7727
+   + post_id=5994 "Gaz naturel vs propane : quel fournisseur choisir" -> ajoute un lien vers post_id=7727
+   + post_id=5419 "Gaz naturel vs propane : quel fournisseur choisir" -> ajoute un lien vers post_id=7727
+   + post_id=6276 "Gaz naturel vs propane : quel fournisseur choisir" -> ajoute un lien vers post_id=7727
+   + post_id=7057 "Gaz naturel vs propane : quel fournisseur choisir" -> ajoute un lien vers post_id=7727
+   + post_id=5048 "Meilleur fournisseur gaz 2024 : comparatif complet" -> ajoute un lien vers post_id=7727
+   + post_id=4450 "Meilleur fournisseur gaz 2024 : classement et comparaison" -> ajoute un lien vers post_id=7727
+   + post_id=5629 "Meilleurs fournisseurs gaz 2024 : comparatif tarifs" -> ajoute un lien vers post_id=7727
+CLUSTER 66/95 — gagnant : post_id=7205 "Heures creuses électricité : comment ça marche réellement" (position=17.770363636363633, clics=0, liens_entrants=1)
+   + post_id=3903 "Heures pleines creuses : comment ça marche vraiment" -> ajoute un lien vers post_id=7205
+   + post_id=6677 "Heures creuses électricité : économisez jusqu'à 40 %" -> ajoute un lien vers post_id=7205
+   + post_id=7737 "Heures creuses électricité : comment ça marche réellement" -> ajoute un lien vers post_id=7205
+   + post_id=8375 "Heures creuses électricité : les appareils à brancher en" -> ajoute un lien vers post_id=7205
+   + post_id=4821 "Heures pleines creuses : comment ça marche vraiment ?" -> ajoute un lien vers post_id=7205
+   + post_id=6208 "Heures pleines et creuses : comment ça marche" -> ajoute un lien vers post_id=7205
+   + post_id=6675 "Heures pleines et creuses : comment ça marche" -> ajoute un lien vers post_id=7205
+   + post_id=7203 "Heures pleines et creuses : comment ça marche" -> ajoute un lien vers post_id=7205
+   + post_id=6204 "Heures pleines creuses : comment ça marche et économiser" -> ajoute un lien vers post_id=7205
+CLUSTER 67/95 — gagnant : post_id=13942 "Kit solaire autonome vs raccordé au réseau : guide complet" (position=35.31666666666667, clics=0, liens_entrants=4)
+   + post_id=4423 "Kit solaire autonome : dimensionnement et rentabilité" -> ajoute un lien vers post_id=13942
+CLUSTER 68/95 — gagnant : post_id=14056 "Lire et interpréter son compteur gaz : guide pratique" (position=23.809732142857143, clics=0, liens_entrants=4)
+   + post_id=14186 "Compteur gaz communicant Linky : avantages et économies" -> ajoute un lien vers post_id=14056
+   + post_id=13664 "Compteur gaz : comment fonctionne la mesure" -> ajoute un lien vers post_id=14056
+   + post_id=14370 "Gazpar vs autres compteurs gaz : comparatif" -> ajoute un lien vers post_id=14056
+CLUSTER 69/95 — gagnant : post_id=12393 "Types de contrats électricité : fixe, variable, heures" (position=27.661979522184307, clics=0, liens_entrants=2)
+   + post_id=14071 "Grille de lecture des offres électricité : décoder" -> ajoute un lien vers post_id=12393
+   + post_id=11365 "Comparateur électricité : trouvez l'offre la moins chère" -> ajoute un lien vers post_id=12393
+   + post_id=8580 "Comparatif fournisseurs électricité 2026 : prix" -> ajoute un lien vers post_id=12393
+   + post_id=12852 "Comparer les offres électricité : tableau comparatif" -> ajoute un lien vers post_id=12393
+   + post_id=9363 "Électricité : décrypter les clauses cachées de votre" -> ajoute un lien vers post_id=12393
+   + post_id=12516 "Meilleure offre électricité : critères de sélection et" -> ajoute un lien vers post_id=12393
+   + post_id=7903 "Contrat électricité fixe ou variable : quel est le meilleur" -> ajoute un lien vers post_id=12393
+   + post_id=5462 "Contrat électricité fixe vs variable : lequel choisir" -> ajoute un lien vers post_id=12393
+   + post_id=7897 "Contrat électricité fixe ou variable : lequel choisir" -> ajoute un lien vers post_id=12393
+   + post_id=7901 "Contrat électricité fixe ou variable : quel est le meilleur" -> ajoute un lien vers post_id=12393
+   + post_id=13509 "Comparer les offres électricité : critères cachés et pièges" -> ajoute un lien vers post_id=12393
+   + post_id=8715 "Offres électricité fixe vs variable : quelle option choisir" -> ajoute un lien vers post_id=12393
+   + post_id=11041 "Tarif électricité fixe ou variable : simulateur de coût" -> ajoute un lien vers post_id=12393
+CLUSTER 70/95 — gagnant : post_id=7069 "Meilleur fournisseur électricité : comparatif 2026" (position=18.238, clics=0, liens_entrants=1)
+   + post_id=3387 "Comparateur d'électricité : trouvez l'offre la moins chère en 2 min" -> ajoute un lien vers post_id=7069
+   + post_id=7071 "Comparatif fournisseurs électricité 2026 : tarifs et offres" -> ajoute un lien vers post_id=7069
+   + post_id=8369 "Électricité pas chère : stratégies pour réduire sa facture" -> ajoute un lien vers post_id=7069
+   + post_id=6071 "Fournisseurs électricité moins chers : comparatif 2026" -> ajoute un lien vers post_id=7069
+   + post_id=5312 "Meilleur fournisseur électricité 2026 : guide complet" -> ajoute un lien vers post_id=7069
+   + post_id=4745 "Meilleur fournisseur électricité 2026 : comparatif tarifs ré" -> ajoute un lien vers post_id=7069
+   + post_id=6069 "Meilleur fournisseur électricité 2026 : guide comparatif" -> ajoute un lien vers post_id=7069
+CLUSTER 71/95 — gagnant : post_id=4458 "Électricité verte vs électricité classique : quel fournisseu" (position=42.75493670886074, clics=0, liens_entrants=2)
+   + post_id=6547 "Électricité verte : comparer les offres écologiques 2026" -> ajoute un lien vers post_id=4458
+   + post_id=6545 "Électricité verte : comparer les offres écologiques" -> ajoute un lien vers post_id=4458
+   + post_id=7593 "Électricité verte vs électricité standard : quel prix" -> ajoute un lien vers post_id=4458
+   + post_id=6549 "Fournisseurs électricité verts : comparatif et économies" -> ajoute un lien vers post_id=4458
+CLUSTER 72/95 — gagnant : post_id=4187 "Prime énergie vs MaPrimeRenov : lequel choisir ?" (position=32.89023255813956, clics=0, liens_entrants=1)
+   + post_id=7735 "Prime énergie vs MaPrimeRénov' : quelle aide choisir" -> ajoute un lien vers post_id=4187
+CLUSTER 73/95 — gagnant : post_id=7398 "Chauffe-eau thermodynamique vs gaz : quel est le meilleur" (position=32.47870967741935, clics=0, liens_entrants=57)
+   + post_id=11359 "Chauffe-eau thermodynamique vs gaz : consommation" -> ajoute un lien vers post_id=7398
+CLUSTER 74/95 — gagnant : post_id=13815 "Facture électricité anormalement élevée : diagnostic" (position=35.14637681159421, clics=0, liens_entrants=3)
+   + post_id=11047 "Facture électricité trop élevée : 7 leviers pour la réduire" -> ajoute un lien vers post_id=13815
+CLUSTER 75/95 — gagnant : post_id=14187 "Tarif gaz fixe ou variable : quel contrat économiser" (position=32.39948717948718, clics=0, liens_entrants=2)
+   + post_id=4926 "Contrat gaz fixe ou variable : lequel choisir en 2024" -> ajoute un lien vers post_id=14187
+   + post_id=5673 "Contrat gaz fixe vs variable : lequel choisir ?" -> ajoute un lien vers post_id=14187
+   + post_id=4143 "Offres gaz variable vs fixe : comment choisir en 2024" -> ajoute un lien vers post_id=14187
+CLUSTER 76/95 — gagnant : post_id=12514 "Coût installation système solaire combiné : devis et" (position=48.835287356321835, clics=0, liens_entrants=2)
+   + post_id=12850 "Système solaire combiné : simulateur de devis personnalisé" -> ajoute un lien vers post_id=12514
+CLUSTER 77/95 — gagnant : post_id=8814 "Chèque énergie : cumulable avec MaPrimeRénov', l'éco-PTZ et" (position=43.216018518518524, clics=0, liens_entrants=5)
+   + post_id=10728 "Chèque énergie et MaPrimeRénov' : les combiner" -> ajoute un lien vers post_id=8814
+CLUSTER 78/95 — gagnant : post_id=4025 "Coût installation chaudière gaz : tarifs 2025" (position=30.69818181818182, clics=0, liens_entrants=0)
+   + post_id=7128 "Coût installation chaudière gaz : tarifs 2026" -> ajoute un lien vers post_id=4025
+CLUSTER 79/95 — gagnant : post_id=13809 "Coût installation panneaux solaires 2026 : devis et tarifs" (position=36.52766990291261, clics=0, liens_entrants=3)
+   + post_id=3386 "Devis panneau solaire : guide complet des prix et aides 2025" -> ajoute un lien vers post_id=13809
+CLUSTER 80/95 — gagnant : post_id=4032 "Prix isolation maison : coûts et devis 2024" (position=44.77456097560973, clics=0, liens_entrants=3)
+   + post_id=4853 "Coût isolation thermique maison : tarifs 2024 et devis" -> ajoute un lien vers post_id=4032
+CLUSTER 81/95 — gagnant : post_id=5227 "Gaz en citerne vs gaz naturel : lequel est moins cher ?" (position=23.641785714285714, clics=0, liens_entrants=4)
+   + post_id=6059 "Gaz en citerne vs gaz de réseau : quel choix ?" -> ajoute un lien vers post_id=5227
+CLUSTER 82/95 — gagnant : post_id=14369 "Entretien chaudière gaz : fréquence, coûts et obligations" (position=34.49840579710144, clics=0, liens_entrants=5)
+   + post_id=3488 "Entretien chaudière gaz : fréquence, coûts et obligations légales" -> ajoute un lien vers post_id=14369
+   + post_id=7328 "Entretien chauffage gaz : guide complet et coûts" -> ajoute un lien vers post_id=14369
+CLUSTER 83/95 — gagnant : post_id=12506 "Groupe électrogène ou batterie solaire : coûts, autonomie" (position=25.2039534883721, clics=0, liens_entrants=0)
+   + post_id=4176 "Batterie solaire vs groupe électrogène : le match" -> ajoute un lien vers post_id=12506
+CLUSTER 84/95 — gagnant : post_id=4891 "Installation chaudière : étapes, normes et coûts 2024" (position=39.348000000000006, clics=0, liens_entrants=2)
+   + post_id=3817 "Installation chaudière : étapes et démarches expliquées" -> ajoute un lien vers post_id=4891
+CLUSTER 85/95 — gagnant : post_id=13804 "MaPrimeRénov' pour les travaux d'isolation : montants réels" (position=25.849019607843136, clics=0, liens_entrants=8)
+   + post_id=11361 "MaPrimeRénov' : l'aide rénovation plus efficace que le" -> ajoute un lien vers post_id=13804
+CLUSTER 86/95 — gagnant : post_id=13665 "Meilleur fournisseur gaz 2026 : classement et comparatif" (position=25.020875232774657, clics=2, liens_entrants=3)
+   + post_id=5939 "Comparatif contrats gaz 2024 : trouvez l'offre" -> ajoute un lien vers post_id=13665
+CLUSTER 87/95 — gagnant : post_id=13803 "Pompe à chaleur air-air vs air-eau : tableau de décision" (position=26.683333333333334, clics=0, liens_entrants=6)
+   + post_id=14191 "PAC air-air vs air-eau : tableau comparatif détaillé" -> ajoute un lien vers post_id=13803
+CLUSTER 88/95 — gagnant : post_id=7063 "Prime énergie : comment ça marche et comment l'obtenir" (position=50.2, clics=0, liens_entrants=5)
+   + post_id=3818 "Prime énergie 2025 : comment ça marche et qui peut en bénéficier" -> ajoute un lien vers post_id=7063
+CLUSTER 89/95 — gagnant : post_id=7065 "TVA réduite travaux rénovation : mode d'emploi complet" (position=46.56958333333333, clics=0, liens_entrants=5)
+   + post_id=5349 "TVA réduite pompe à chaleur : économies et conditions" -> ajoute un lien vers post_id=7065
+   + post_id=5679 "TVA réduite travaux rénovation : conditions et plafonds" -> ajoute un lien vers post_id=7065
+CLUSTER 90/95 — gagnant : post_id=7334 "Aides chaudière fioul : cumul MaPrimeRénov' et CEE" (position=2.0, clics=0, liens_entrants=3)
+   + post_id=6479 "Aides chaudière fioul : cumul MaPrimeRénov' et CEE" -> ajoute un lien vers post_id=7334
+CLUSTER 91/95 — gagnant : post_id=11035 "Chèque énergie vs MaPrimeRénov' : quelle aide choisir" (position=15.03, clics=0, liens_entrants=2)
+   + post_id=9565 "Chèque énergie vs MaPrimeRénov' : quelle aide choisir" -> ajoute un lien vers post_id=11035
+CLUSTER 92/95 — gagnant : post_id=6605 "Eco-PTZ vs MaPrimeRénov' : quel financement choisir" (position=6.0, clics=0, liens_entrants=1)
+   + post_id=4893 "Éco-PTZ vs MaPrimeRénov' : quel financement choisir ?" -> ajoute un lien vers post_id=6605
+   + post_id=7733 "Eco-PTZ vs MaPrimeRénov' : quel financement choisir" -> ajoute un lien vers post_id=6605
+   + post_id=7270 "Eco-PTZ vs MaPrimeRénov' : quel financement choisir" -> ajoute un lien vers post_id=6605
+CLUSTER 93/95 — gagnant : post_id=7480 "Prime énergie CEE : comment ça marche en 2026" (position=2.0, clics=0, liens_entrants=5)
+   + post_id=4777 "Prime énergie CEE : comment ça marche en 2025 ?" -> ajoute un lien vers post_id=7480
+CLUSTER 94/95 — gagnant : post_id=5142 "Prime énergie vs MaPrimeRénov' : laquelle choisir" (position=67.06250000000001, clics=0, liens_entrants=5)
+   + post_id=6803 "Prime énergie vs MaPrimeRénov' : laquelle choisir" -> ajoute un lien vers post_id=5142
+   + post_id=7272 "Prime énergie vs MaPrimeRénov' : laquelle choisir" -> ajoute un lien vers post_id=5142
+CLUSTER 95/95 — gagnant : post_id=6143 "Électricité et déménagement : checklist complète" (position=64.0, clics=0, liens_entrants=1)
+   + post_id=6141 "Électricité et déménagement : checklist complète" -> ajoute un lien vers post_id=6143
+
+==============================================================================
+Termine (dry-run) : 538 lien(s) a ajouter, 0 deja present(s) (ignore), 0 erreur(s).
+==============================================================================
