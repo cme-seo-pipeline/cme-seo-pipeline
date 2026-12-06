@@ -35,11 +35,15 @@ CONFIG = {
     "heure_publication": 8,
     "nb_articles_par_run": 9,  # 3 silos industrialises x 3 articles, 7j/7
     "fenetre_anti_doublon_jours": 90,
-    # Desactive temporairement le temps que la verification du compte
-    # developpeur Meta aboutisse (app bloquee cote Meta depuis debut aout).
-    # Allege aussi la duree du run, qui compte desormais reellement vu que
-    # /run-sync est plafonne a 30 min cote Cloud Scheduler.
-    "FACEBOOK_INSTAGRAM_ACTIF": False,
+    # Reactive le 06-07/12/2026 : nouvelle app "CME Auto-Publication"
+    # (compte developpeur personnel), nouveau Page Access Token
+    # (type=Page, scopes pages_show_list/pages_read_engagement/
+    # pages_manage_posts, Expiration=Never), teste de bout en bout en
+    # conditions reelles via tester_publication_facebook_0612.py (post
+    # cree puis supprime avec succes). Voir CLAUDE.md pour le detail
+    # complet de la migration et du nouveau mecanisme de selection
+    # (3 posts/jour max, hashtags deterministes).
+    "FACEBOOK_INSTAGRAM_ACTIF": True,
 }
 
 WP_CONFIG = {

@@ -8144,3 +8144,117 @@ Pas encore validé en conditions réelles — même dépendance que le reste du
 mécanisme de sélection Facebook du 06/12/2026 : n'entrera en vigueur
 qu'une fois `FACEBOOK_INSTAGRAM_ACTIF` repassé à `True`, après la mise en
 place du nouveau token Meta (voir section précédente).
+
+## Migration Facebook — token final obtenu et activé en prod (06-07/12/2026)
+
+Suite directe des 2 sections précédentes. Parcours complet de génération
+du nouveau Page Access Token via Graph API Explorer, avec plusieurs
+embûches réelles rencontrées et corrigées en direct avec l'opérateur :
+
+**1. Permissions app incomplètes au départ** — seules `pages_manage_posts`
+et `pages_show_list` étaient "Prête pour le test" dans le dashboard de
+l'app ; `pages_read_engagement` manquait (bouton "+ Ajouter au Contrôle
+app" encore affiché). Ajoutée manuellement par l'opérateur.
+
+**2. `/me/accounts` renvoyait `{"data": []}`** malgré un token utilisateur
+avec les 3 permissions cochées dans l'Explorer — **root cause réelle** :
+l'app "CME Auto-Publication" n'avait **jamais été connectée à la Page
+comme actif professionnel** dans Business Settings (étape distincte de
+l'autorisation OAuth classique, jamais faite lors de la création de l'app
+le 01/12/2026). Chemins essayés et écartés avant de trouver le bon :
+- Business Settings → Applications → CME Auto-Publication → "Connecter
+  les éléments" : ne propose QUE "Comptes publicitaires", aucune option
+  "Pages" — les apps ne se connectent pas aux Pages depuis ce sens-là.
+- Business Settings → Comptes → Pages → Comprendre Mon Énergie →
+  "Connecter les éléments" : ne propose QUE "Compte Instagram" — pas
+  d'option "Applications" non plus côté Page dans cette UI.
+- **Contournement qui a fonctionné** : requête directe
+  `GET /{page_id}?fields=access_token` avec le token utilisateur (au lieu
+  de `/me/accounts`) — a renvoyé un vrai `access_token` de Page valide,
+  confirmant que l'app avait en réalité bien accès (via l'autorisation
+  OAuth business elle-même, qui suffit) — `/me/accounts` semble avoir un
+  comportement capricieux/distinct pour les Pages détenues par un Business
+  Portfolio, sans rapport avec un vrai défaut d'accès.
+
+**3. Token obtenu via ce contournement : 2 défauts réels, pas juste un
+faux résultat** — vérifiés via le Débogueur de jetons d'accès Meta :
+- `Expiration` : ~1h (pas "Never") — normal, dérivé d'un token utilisateur
+  COURT (celui généré par défaut par "Generate Access Token" dans
+  l'Explorer, jamais échangé contre une version longue durée).
+- `Portées` : seulement `pages_show_list, pages_read_engagement,
+  public_profile` — **`pages_manage_posts` manquant**, malgré les 3
+  permissions cochées dans l'Explorer au moment de la génération. Root
+  cause confirmée : l'écran de consentement OAuth affiché à ce moment-là
+  ne montrait que 2 lignes ("Lire le contenu publié sur la Page" /
+  "Afficher une liste des Pages que vous gérez"), pas de 3e ligne pour la
+  gestion/publication de contenu — un cache/décalage de Facebook qui a
+  accordé un consentement partiel malgré la sélection complète côté app.
+
+**Corrigé en 2 temps** :
+1. **Permission manquante** : autorisation retirée entièrement côté
+   utilisateur (Paramètres Facebook → Intégrations professionnelles →
+   CME Auto-Publication → Supprimer), puis "Generate Access Token"
+   relancé depuis zéro dans l'Explorer — le nouvel écran de consentement
+   a bien affiché 3 lignes cette fois ("Créer et gérer du contenu sur
+   votre Page" en plus des 2 précédentes), confirmées par le Débogueur
+   sur le nouveau token utilisateur (3 portées + étendues granulaires
+   toutes liées au bon ID de Page).
+2. **Expiration** : ce token utilisateur (encore court, ~1h) étendu via
+   le bouton "Étendre le token d'accès" du Débogueur (~2 mois), puis
+   re-dérivation du token de Page via `GET /{page_id}?fields=access_token`
+   avec ce token utilisateur étendu — le token de Page obtenu cette fois
+   affiche bien **Expiration = Jamais** (un token de Page dérivé d'un
+   token utilisateur longue durée n'expire pas tant que les permissions
+   ne sont pas révoquées).
+
+**Vérification finale confirmée** : Type=Page, ID de la Page=1269942669531847
+(Comprendre Mon Énergie), Portées=les 3 scopes, Expiration=Jamais — les 3
+critères réunis.
+
+**Installé dans les 2 secrets** (Cloud Shell, jamais passé en clair dans
+cette session Claude Code) : `FACEBOOK_PAGE_ACCESS_TOKEN` mis à jour dans
+Secret Manager + GitHub Actions. **Piège trouvé en cours de route** :
+`FACEBOOK_PAGE_ID` n'existait **pas du tout** côté secrets GitHub Actions
+(`gh secret list | grep FACEBOOK` ne montrait que
+`FACEBOOK_PAGE_ACCESS_TOKEN`) — ajouté (`1269942669531847`) aux deux
+endroits (Secret Manager + GitHub Actions), probablement jamais câblé
+depuis la création du projet Facebook initial.
+
+**Trou de câblage trouvé et corrigé dans les workflows eux-mêmes** (commit
+`6fc572e`) : ni `maintenance-a-la-demande.yml` ni
+`publication-quotidienne.yml` ne passaient `FACEBOOK_PAGE_ID`/
+`FACEBOOK_PAGE_ACCESS_TOKEN` en variables d'environnement à l'étape
+d'exécution — même avec les 2 secrets GitHub correctement renseignés et
+`FACEBOOK_INSTAGRAM_ACTIF=True`, le run quotidien aurait continué à
+ignorer Facebook silencieusement (`FACEBOOK_CONFIG` lu via
+`os.environ.get(..., "")`, chaînes vides). Corrigé aux deux endroits.
+
+**Nouveau script de test de bout en bout**
+(`scripts-maintenance/tester_publication_facebook_0612.py`) : réutilise
+directement `publier_facebook()` de `pipeline.py` (jamais réimplémenté),
+publie un post clairement identifié comme test, confirme sa création via
+l'ID renvoyé, puis le supprime immédiatement (`DELETE /{post_id}`, même
+token) pour ne rien laisser de visible publiquement sur la Page au-delà
+de quelques secondes. Testé en local (mock `requests.post`/`requests.delete`,
+aucun appel réseau réel) avant le run réel.
+
+**Validé en conditions réelles le 06/12/2026 (23h05 UTC)**, via le pont
+GitHub Actions (run `47714020947`) : post de test créé avec succès
+(`id=1269942669531847_122121133995406032`) puis supprimé avec succès —
+confirmé par lecture directe du log committé, pas seulement le statut
+`success` du run. **Le nouveau token Facebook fonctionne réellement pour
+publier sur la Page.**
+
+**`CONFIG["FACEBOOK_INSTAGRAM_ACTIF"]` repassé à `True`** (`pipeline.py`) —
+le mécanisme de sélection quotidienne (3 posts max, 1 Pro Gaz + 1 Pro
+Électricité + 1 Solaire, légendes engageantes + hashtags déterministes,
+voir les 2 sections précédentes) est désormais actif. `python3 -m
+py_compile` OK (seul le `SyntaxWarning` préexistant non lié).
+
+**Pas encore validé en conditions réelles sur un run de production** — à
+confirmer au prochain run de `publication-quotidienne.yml` (cron
+`'13 5 * * 1-5'`, prochain jour ouvré) : au plus 3 posts Facebook publiés,
+toujours 1:1 Gaz/Électricité, légendes + hashtags conformes au nouveau
+mécanisme, aucune erreur de configuration manquante. **Chantier de
+migration Meta entièrement clos côté préparation** — reste la validation
+en conditions réelles de production, naturelle au prochain run.
