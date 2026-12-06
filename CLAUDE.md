@@ -8118,3 +8118,29 @@ Une fois ces préalables remplis, à confirmer au prochain run de
 `publication-quotidienne.yml` : exactement 0 à 3 posts Facebook (jamais
 plus), toujours au plus 1 Gaz + 1 Électricité (jamais 2 du même silo), et
 que chaque légende contient bien un lien cliquable vers l'article.
+
+## Hashtags de fin de post Facebook (06/12/2026)
+
+Demande opérateur, le soir même : ajouter des hashtags en fin de chaque
+publication Facebook. Décision de conception : **pas laissés au jugement
+du LLM** (`generer_legende_facebook_engageante()` demandait jusqu'ici
+"0 à 2 hashtags maximum" au LLM lui-même, sans garantie de présence ni de
+position) — remplacé par un ajout **déterministe**, en code, toujours en
+toute dernière ligne du post, sur les deux chemins (succès LLM ET repli en
+cas d'échec de l'appel Anthropic).
+
+Nouvelle table `HASHTAGS_PAR_SILO` (un hashtag par silo, juste après
+`SILO_EMOJIS`) + constante `HASHTAG_MARQUE = "#ComprendreMonEnergie"`
+(toujours présente). Le prompt LLM interdit désormais explicitement au
+modèle d'ajouter ses propres hashtags ("ils seront ajoutés
+automatiquement après ton texte") — évite un double hashtag ou un
+placement incohérent au milieu du texte. Un silo absent de la table ne
+reçoit que le hashtag de marque (pas de ligne vide ni d'espace en trop).
+
+Testé en local (3 cas : succès LLM, repli après échec LLM, silo hors
+table) — les 3 passent, hashtags toujours en toute dernière ligne.
+`python3 -m py_compile` OK (seul le `SyntaxWarning` préexistant non lié).
+Pas encore validé en conditions réelles — même dépendance que le reste du
+mécanisme de sélection Facebook du 06/12/2026 : n'entrera en vigueur
+qu'une fois `FACEBOOK_INSTAGRAM_ACTIF` repassé à `True`, après la mise en
+place du nouveau token Meta (voir section précédente).

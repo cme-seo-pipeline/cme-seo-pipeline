@@ -5227,6 +5227,19 @@ SILO_EMOJIS = {
     "3. Aide Énergétique": "💶",
 }
 
+# 06/12/2026 : hashtags de fin de post Facebook -- poses de maniere
+# deterministe (pas laisses au jugement du LLM) pour garantir leur presence
+# et leur position (toujours en toute fin de post) sur chaque publication.
+# Un hashtag par silo + un hashtag de marque constant.
+HASHTAGS_PAR_SILO = {
+    "1. Gaz": "#Gaz",
+    "5. Électricité": "#Electricite",
+    "4. Solaire": "#EnergieSolaire",
+    "2. Rénovation Énergétique": "#RenovationEnergetique",
+    "3. Aide Énergétique": "#AideEnergetique",
+}
+HASHTAG_MARQUE = "#ComprendreMonEnergie"
+
 
 # ============================================================
 # Publication Facebook — selection quotidienne limitee (06/12/2026)
@@ -5344,7 +5357,13 @@ def generer_legende_facebook_engageante(titre_article, silo_name, contenu_html, 
     cliquable avec l'image integree. Remplace, pour ce chemin de
     publication precis, la combinaison extraire_introduction_article() +
     generer_legende_facebook() -- ces deux fonctions restent inchangees et
-    disponibles si besoin ailleurs."""
+    disponibles si besoin ailleurs.
+
+    06/12/2026 : les hashtags ne sont plus laisses au jugement du LLM --
+    ils sont ajoutes de maniere deterministe en toute derniere ligne du
+    post (voir HASHTAGS_PAR_SILO/HASHTAG_MARQUE), pour garantir leur
+    presence et leur position sur CHAQUE publication, y compris sur le
+    chemin de repli si l'appel LLM echoue."""
     texte_brut = BeautifulSoup(contenu_html or "", "html.parser").get_text(separator=" ", strip=True)
     extrait = texte_brut[:1500]
     prompt = f"""Tu es un community manager specialise energie/renovation en France, tu geres la Page Facebook de Comprendre Mon Energie.
@@ -5359,7 +5378,7 @@ Ecris UN post Facebook engageant (3 a 5 phrases, 500 caracteres MAX au total) a 
 - Accroche les 2-3 premieres lignes sur un element concret de l'article (un chiffre, une situation, une question que se posent les gens)
 - Termine par une phrase d'appel a l'action claire qui donne envie de cliquer, en integrant ce lien exact a la fin : {url_article}
 - Ton direct, chaleureux, pas de jargon SEO, jamais "Decouvrez notre article"
-- 0 a 2 hashtags maximum
+- N'ajoute AUCUN hashtag toi-meme -- ils seront ajoutes automatiquement apres ton texte
 - Pas de guillemets autour du texte, pas de prefixe type "Post :"
 
 Reponds uniquement avec le texte du post, rien d'autre."""
@@ -5384,6 +5403,10 @@ Reponds uniquement avec le texte du post, rien d'autre."""
     emoji_silo = SILO_EMOJIS.get(silo_name, "")
     if emoji_silo:
         message = f"{emoji_silo} {message}"
+    hashtag_silo = HASHTAGS_PAR_SILO.get(silo_name, "")
+    hashtags = " ".join(h for h in [hashtag_silo, HASHTAG_MARQUE] if h)
+    if hashtags:
+        message = f"{message}\n\n{hashtags}"
     return message
 
 
