@@ -5228,6 +5228,196 @@ SILO_EMOJIS = {
 }
 
 
+# ============================================================
+# Publication Facebook — selection quotidienne limitee (06/12/2026)
+# ============================================================
+# Remplace publier_tous_facebook() (qui postait CHAQUE article du run,
+# jusqu'a 20+ posts/jour -- cause probable du blocage de l'ancienne app
+# developpeur par Meta). Decision operateur du 06/12/2026, suite a la
+# migration de la Page vers un compte personnel + creation d'une nouvelle
+# app : au plus 3 posts Facebook par jour -- 1 "Pro Gaz" + 1 "Pro
+# Electricite" (ratio 1:1 FIXE, jamais 2 du meme cote) + 1 "Solaire",
+# choisis parmi les articles reellement publies ce jour-la (silo/sous-silo
+# derives dynamiquement de QUOTAS_SOUS_SILO via le suffixe " Pro" et le nom
+# du silo -- jamais une liste figee de sous-silos a maintenir en double).
+#
+# publier_tous_instagram()/publier_instagram() restent definies mais ne
+# sont plus appelees (compte Instagram supprime par l'operateur le
+# 06/12/2026) -- meme convention "gardee mais plus appelee" que les autres
+# mecanismes de ce fichier (inserer_ctas_repartis(), etc.), au cas ou un
+# compte Instagram reviendrait un jour.
+
+def selectionner_publications_facebook(df_publications, config):
+    """Selectionne au plus 3 articles du run a publier sur Facebook (voir
+    section ci-dessus). Quand un groupe (Pro Gaz / Pro Electricite /
+    Solaire) a plusieurs candidats le meme jour, un jugement LLM choisit
+    celui estime le plus a fort impact (engagement/croissance de
+    communaute) -- rotation naturelle d'un jour a l'autre puisque le
+    sous-silo "gagnant" depend du contenu reellement publie ce jour-la,
+    pas d'un ordre fixe. Si un groupe n'a aucun candidat ce jour-la (son
+    tour n'est pas venu dans le roster quotidien), il est simplement
+    absent -- jamais remplace par un autre groupe : le ratio 1:1 Gaz/
+    Electricite prime sur le fait d'avoir toujours exactement 3 posts."""
+    if df_publications.empty:
+        return []
+
+    def est_pro(sous_silo):
+        return str(sous_silo).strip().lower().endswith(' pro')
+
+    pool_gaz_pro = df_publications[
+        (df_publications['Silo'] == '1. Gaz') & (df_publications['sous_silo'].apply(est_pro))
+    ]
+    pool_elec_pro = df_publications[
+        (df_publications['Silo'] == '5. Électricité') & (df_publications['sous_silo'].apply(est_pro))
+    ]
+    pool_solaire = df_publications[df_publications['Silo'] == '4. Solaire']
+
+    selection = []
+    for nom_groupe, pool in [("Pro Gaz", pool_gaz_pro), ("Pro Électricité", pool_elec_pro), ("Solaire", pool_solaire)]:
+        if pool.empty:
+            print(f"  ⏭️ {nom_groupe} : aucun article publie aujourd'hui, pas de post Facebook pour ce groupe")
+            continue
+        if len(pool) == 1:
+            choisi = pool.iloc[0]
+        else:
+            choisi = choisir_article_fort_impact_llm(pool, nom_groupe, config)
+        print(f"  ✅ {nom_groupe} : \"{str(choisi['Titre'])[:60]}\" retenu pour Facebook")
+        selection.append(choisi)
+    return selection
+
+
+def choisir_article_fort_impact_llm(pool, nom_groupe, config):
+    """Demande au LLM de juger, parmi plusieurs articles publies le meme
+    jour dans le meme groupe (Pro Gaz / Pro Electricite / Solaire), lequel
+    a le plus fort potentiel d'engagement Facebook (partages, mentions
+    J'aime, nouveaux abonnes) -- critere purement editorial pour l'instant
+    (phase 1, demande operateur du 06/12/2026). Une phase 2, pas encore
+    construite, croisera plus tard les vraies statistiques Meta (Insights)
+    avec les donnees du pipeline pour affiner ce choix sur des donnees
+    reelles plutot qu'un jugement LLM seul."""
+    lignes = pool.to_dict('records')
+    options = "\n".join(
+        f"{i+1}. {row['Titre']} (sous-silo : {row['sous_silo']}, mot-cle : {row.get('Mot_cle', '')})"
+        for i, row in enumerate(lignes)
+    )
+    prompt = f"""Tu es un community manager Facebook specialise energie en France.
+Voici {len(lignes)} articles publies aujourd'hui dans le groupe "{nom_groupe}" :
+
+{options}
+
+Lequel de ces {len(lignes)} articles a, selon toi, le plus fort potentiel pour generer de l'engagement sur Facebook (partages, mentions J'aime, nouveaux abonnes) -- pas forcement le plus technique, mais celui qui parlera le plus largement.
+
+Reponds UNIQUEMENT avec le numero (1 a {len(lignes)}), rien d'autre."""
+    try:
+        headers = {
+            "x-api-key": config['ANTHROPIC_API_KEY'],
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json"
+        }
+        body = {
+            "model": config['MODEL'],
+            "max_tokens": 10,
+            "messages": [{"role": "user", "content": prompt}]
+        }
+        r = requests.post("https://api.anthropic.com/v1/messages",
+                           headers=headers, json=body, timeout=30)
+        r.raise_for_status()
+        reponse = r.json()['content'][0]['text'].strip()
+        m = re.search(r'\d+', reponse)
+        if m:
+            idx = int(m.group()) - 1
+            if 0 <= idx < len(lignes):
+                return pool.iloc[idx]
+    except Exception as e:
+        print(f"  ⚠️ Choix LLM Facebook echoue ({e}) -- repli sur le premier article du groupe")
+    return pool.iloc[0]
+
+
+def generer_legende_facebook_engageante(titre_article, silo_name, contenu_html, url_article, config):
+    """Genere une legende Facebook a partir du VRAI contenu de l'article
+    (pas seulement le titre) -- un paragraphe engageant qui donne envie de
+    cliquer, avec le lien integre directement dans le texte au point de
+    plus forte intention (en fin de paragraphe, en guise d'appel a
+    l'action) -- en complement de l'apercu automatique que Facebook genere
+    deja via le parametre 'link' de l'API (image + titre, voir
+    publier_facebook()), qui rend de toute facon l'ensemble du post
+    cliquable avec l'image integree. Remplace, pour ce chemin de
+    publication precis, la combinaison extraire_introduction_article() +
+    generer_legende_facebook() -- ces deux fonctions restent inchangees et
+    disponibles si besoin ailleurs."""
+    texte_brut = BeautifulSoup(contenu_html or "", "html.parser").get_text(separator=" ", strip=True)
+    extrait = texte_brut[:1500]
+    prompt = f"""Tu es un community manager specialise energie/renovation en France, tu geres la Page Facebook de Comprendre Mon Energie.
+
+Voici le debut du contenu reel d'un article publie aujourd'hui :
+Titre : {titre_article}
+Theme : {silo_name}
+Extrait de l'article :
+\"\"\"{extrait}\"\"\"
+
+Ecris UN post Facebook engageant (3 a 5 phrases, 500 caracteres MAX au total) a partir de ce VRAI contenu (pas un resume generique) :
+- Accroche les 2-3 premieres lignes sur un element concret de l'article (un chiffre, une situation, une question que se posent les gens)
+- Termine par une phrase d'appel a l'action claire qui donne envie de cliquer, en integrant ce lien exact a la fin : {url_article}
+- Ton direct, chaleureux, pas de jargon SEO, jamais "Decouvrez notre article"
+- 0 a 2 hashtags maximum
+- Pas de guillemets autour du texte, pas de prefixe type "Post :"
+
+Reponds uniquement avec le texte du post, rien d'autre."""
+    headers = {
+        "x-api-key": config['ANTHROPIC_API_KEY'],
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json"
+    }
+    body = {
+        "model": config['MODEL'],
+        "max_tokens": 400,
+        "messages": [{"role": "user", "content": prompt}]
+    }
+    try:
+        r = requests.post("https://api.anthropic.com/v1/messages",
+                           headers=headers, json=body, timeout=30)
+        r.raise_for_status()
+        message = r.json()['content'][0]['text'].strip()
+    except Exception:
+        message = generer_legende_facebook(titre_article, silo_name, config)
+        message = f"{message}\n\n👉 {url_article}"
+    emoji_silo = SILO_EMOJIS.get(silo_name, "")
+    if emoji_silo:
+        message = f"{emoji_silo} {message}"
+    return message
+
+
+def publier_facebook_selection_quotidienne(df_publications, client_bq, config, facebook_config):
+    """Remplace integralement publier_tous_facebook() -- voir section
+    ci-dessus. Au plus 3 posts Facebook/jour (1 Pro Gaz + 1 Pro Electricite
+    + 1 Solaire), chacun avec une legende engageante generee depuis le
+    vrai contenu de l'article."""
+    print("📘 PUBLICATION FACEBOOK (selection quotidienne, 3 max)...")
+    if not facebook_config.get('access_token') or not facebook_config.get('page_id'):
+        print("  ⏭️ Facebook non configure, etape ignoree")
+        return
+    selection = selectionner_publications_facebook(df_publications, config)
+    if not selection:
+        print("  ⏭️ Aucun article eligible aujourd'hui (Pro Gaz / Pro Électricité / Solaire absents du run)")
+        return
+    for row in selection:
+        post_id = row['Post_ID']
+        silo_name = row['Silo']
+        titre_article = row['Titre']
+        url_article = row['URL_WP']
+        contenu_html = row.get('Contenu_HTML', '') if hasattr(row, 'get') else row['Contenu_HTML']
+        message = generer_legende_facebook_engageante(titre_article, silo_name, contenu_html, url_article, config)
+        succes, resultat = publier_facebook(titre_article, url_article, message, facebook_config)
+        if succes:
+            print(f"  ✅ {titre_article[:50]}... — post {resultat}")
+            logger_publication_facebook_bq(client_bq, post_id, silo_name, titre_article,
+                                            url_article, resultat, message, True)
+        else:
+            print(f"  ❌ {titre_article[:50]}... — {resultat}")
+            logger_publication_facebook_bq(client_bq, post_id, silo_name, titre_article,
+                                            url_article, None, message, False, erreur=resultat)
+
+
 def generer_cta_html(silo_name, post_id=None):
     """Genere le bloc CTA HTML a injecter en fin d'article selon le silo.
     post_id est conserve dans la signature pour compatibilite des appels
@@ -7037,11 +7227,16 @@ def run_pipeline(force=False):
     except Exception as e:
         print(f"  ⚠️ Erreur images a la une : {e} -- articles deja publies, on continue sans ces images")
     # ── PUBLICATION FACEBOOK ────────────────────────────────
+    # 06/12/2026 : remplace publier_tous_facebook() (qui postait CHAQUE
+    # article, jusqu'a 20+ fois/jour) par publier_facebook_selection_quotidienne()
+    # -- au plus 3 posts/jour (1 Pro Gaz + 1 Pro Electricite + 1 Solaire),
+    # voir sa docstring. publier_tous_instagram() n'est plus appelee
+    # (compte Instagram supprime par l'operateur), gardee definie au cas
+    # ou un compte reviendrait un jour.
     if CONFIG.get("FACEBOOK_INSTAGRAM_ACTIF", True):
-        publier_tous_facebook(df_publications, client_bq, CONFIG, FACEBOOK_CONFIG)
-        publier_tous_instagram(df_publications, client_bq, CONFIG, INSTAGRAM_CONFIG)
+        publier_facebook_selection_quotidienne(df_publications, client_bq, CONFIG, FACEBOOK_CONFIG)
     else:
-        print("⏭️  Facebook/Instagram desactives temporairement (FACEBOOK_INSTAGRAM_ACTIF=False)")
+        print("⏭️  Facebook desactive temporairement (FACEBOOK_INSTAGRAM_ACTIF=False) -- a reactiver une fois le nouveau token Meta en place et teste")
     notifier_nouveaux_articles(df_publications, CONFIG)
 
     print(f"\n{'='*60}")

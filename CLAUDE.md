@@ -7966,3 +7966,155 @@ confirmées créées (`CREATE_TRIGGER_OUTCOME_CREATED`, `permission_mode:
 **Pas encore validé en conditions réelles** — chaque tâche se déclenchera
 pour la première fois à la prochaine échéance de son workflow respectif
 (la plus proche : "Post-run audit-liens-hebdomadaire", lundi prochain).
+
+## Migration Page Facebook + nouvelle app développeur + publication Facebook réduite à 3/jour (06/12/2026)
+
+Demande opérateur, suite au blocage par Meta de l'app développeur qui
+alimentait `FACEBOOK_PAGE_ACCESS_TOKEN` (confirmé : seule l'app était
+bloquée, la Page elle-même restait saine) : migrer la gestion de la Page
+vers un compte personnel ancien (plus fiable/surveillé aux yeux de Meta,
+utile aussi pour de futures campagnes Meta Ads) et réduire drastiquement
+le volume de publication automatique — soupçonné d'être la cause réelle du
+blocage (jusqu'à 20+ posts/jour sur une Page encore jeune).
+
+### Migration Meta Business Suite (actions opérateur, hors code)
+
+Séquence suivie et confirmée par l'opérateur :
+1. **Ajout du compte personnel ancien** (`blal3154@gmail.com`, "Oussama
+   Blal") comme Admin à "Full access / Everything" du Business Portfolio
+   "Comprendre Mon Énergie" (Settings → Users → People → Invite people),
+   invitation acceptée.
+2. **Sécurisation des deux comptes conservés** (`Oussama Blal` et
+   `BLAL OUSSAMA (you)`, `contact@comprendre-mon-energie.fr`) : 2FA activée
+   sur les deux, sessions connectées vérifiées, mot de passe renforcé,
+   apps/sites tiers connectés passés en revue, clé d'accès (passkey) créée
+   sur l'appareil de confiance.
+3. **Nettoyage des accès People** : l'entrée "Subli Guap"
+   (`contact@comprendre-mon-energie.com`, Full access + Finance, jamais
+   active) et l'entrée ambiguë "Comprendre Mon nergie" (vue le 06/12, icône
+   différente d'un vrai profil — très probablement l'ancienne intégration
+   API, jamais confirmée via "Details") ont disparu de la liste People
+   avant la vérification suivante — ne restent que les 2 comptes ci-dessus,
+   tous deux "Full access/Everything". Aucune app n'apparaît dans Settings →
+   Accounts → Apps ("No apps added") : l'ancienne intégration API n'était
+   donc pas formellement rattachée au Business Portfolio (probablement un
+   token généré hors de cette gouvernance), rien à retirer à ce niveau.
+4. **Nouvelle app développeur créée** depuis le compte personnel ancien
+   (`blal3154@gmail.com`, developers.facebook.com) : nom
+   **"CME Auto-Publication"**, type **Business**, rattachée au Business
+   Portfolio "Comprendre Mon Énergie". Cas d'utilisation choisi avec soin
+   pour ne déclarer QUE les capacités réellement utilisées (éviter de
+   redemander un périmètre trop large, qui augmenterait le risque de revue/
+   restriction) : uniquement **"Tout gérer sur votre Page"** (API Pages —
+   publication + statistiques) — **PAS** "Gérer les messages et contenus
+   sur Instagram" (compte Instagram supprimé par l'opérateur le même jour,
+   voir plus bas), ni Marketing API (les campagnes Meta Ads se lancent
+   manuellement depuis Ads Manager, aucun besoin d'API/app pour ça).
+
+**Pas encore fait à ce stade** (à reprendre à la prochaine session avec
+l'opérateur) : configuration des permissions exactes dans l'app
+(`pages_show_list`, `pages_read_engagement`, `pages_manage_posts`),
+génération du token via Graph API Explorer, échange contre un token longue
+durée, récupération du Page Access Token via `/me/accounts`, puis mise à
+jour de `FACEBOOK_PAGE_ACCESS_TOKEN` **aux deux endroits** (Secret Manager
+`seo-data-hub-cme` ET GitHub Actions secrets — même règle que tout secret
+de ce projet). **`CONFIG["FACEBOOK_INSTAGRAM_ACTIF"]` reste à `False`**
+(déjà le cas avant cette session, mis par `scripts-maintenance/patch_desactiver_meta.py`
+au moment du blocage) — à ne repasser à `True` qu'une fois le nouveau
+token en place ET testé avec succès, jamais avant.
+
+**Instagram abandonné** : l'opérateur a supprimé son compte Instagram le
+même jour — Facebook reste l'unique canal. `publier_instagram()`/
+`publier_tous_instagram()`/`logger_publication_instagram_bq()` restent
+définies dans `pipeline/pipeline.py` mais ne sont plus appelées (même
+convention "gardée mais plus appelée" que `inserer_ctas_repartis()` et les
+autres mécanismes similaires de ce fichier) — au cas où un compte
+Instagram reviendrait un jour. `publier_instagram()` elle-même renvoie déjà
+proprement `"Configuration Instagram manquante"` tant que
+`INSTAGRAM_BUSINESS_ACCOUNT_ID` est vide, donc aucun risque de plantage
+résiduel si elle était ré-appelée par erreur un jour.
+
+### Nouveau mécanisme de publication Facebook — 3 posts/jour max (code)
+
+Root cause la plus probable du blocage précédent : `publier_tous_facebook()`
+postait **chaque article publié** par le run quotidien (jusqu'à 20+ fois/
+jour sur une Page encore jeune) — signature classique d'un comportement
+"spam/bot" aux yeux des systèmes anti-abus de Meta.
+
+**Remplacé intégralement** (décision opérateur explicite, "remplacement
+total") par `publier_facebook_selection_quotidienne()` (`pipeline/pipeline.py`,
+appelée depuis `run_pipeline()` à la place de l'ancien duo `publier_tous_facebook()`/
+`publier_tous_instagram()`) : **au plus 3 posts Facebook par jour**, choisis
+parmi les articles réellement publiés ce jour-là :
+- **1 article "Pro Gaz"** (un sous-silo du silo "1. Gaz" dont le nom se
+  termine par " Pro" — actuellement Contrat/Compteur/Fournisseur Gaz Pro,
+  dérivé dynamiquement par suffixe plutôt qu'une liste figée, pour rester
+  cohérent si le roster Pro évolue).
+- **1 article "Pro Électricité"** (même logique, silo "5. Électricité").
+- **1 article "Solaire"** (tout le silo "4. Solaire", pas seulement les
+  sous-silos Pro — il n'y en a pas côté Solaire).
+- **Ratio 1:1 Gaz/Électricité strictement fixe** (jamais 2 du même côté,
+  demande opérateur explicite : "l'essentiel c'est d'avoir gaz et élec sur
+  chaque session 1:1"). Si un groupe n'a aucun candidat ce jour-là (son
+  tour n'est pas venu dans `QUOTAS_SOUS_SILO`, qui ne publie qu'1 article/
+  jour/sous-silo), il est simplement absent — **jamais remplacé par un
+  autre groupe** : le ratio prime sur le fait d'avoir toujours exactement
+  3 posts.
+
+**Sélection "fort impact" — phase 1 (LLM), phase 2 (stats Meta) différée** :
+quand un groupe a plusieurs candidats le même jour (ex. 3 sous-silos Pro
+Gaz publient chacun 1 article/jour → jusqu'à 3 candidats simultanés pour
+le seul slot "Pro Gaz"), `choisir_article_fort_impact_llm()` demande à
+Haiku lequel a le plus fort potentiel d'engagement Facebook (partages,
+J'aime, nouveaux abonnés) — critère purement éditorial pour l'instant,
+réponse parsée en un seul chiffre, repli sur le premier candidat si le
+parsing échoue. **Phase 2, explicitement différée par l'opérateur**
+("après on va connecter les stats de Meta avec notre infrastructure data,
+afin de croiser les données et en tirer des leviers d'optimisation") :
+croiser les vraies statistiques Meta (Insights, déjà couvertes par le cas
+d'utilisation "Tout gérer sur votre Page" côté permissions) avec les
+données du pipeline pour remplacer/affiner ce jugement LLM par de la
+donnée réelle — **pas construit à ce stade**, à reprendre plus tard.
+
+**Légende reconstruite depuis le vrai contenu de l'article** — demande
+opérateur explicite (paragraphe réellement engageant, pas un résumé
+générique, lien intégré au point de plus forte intention, en plus de
+l'aperçu natif Facebook) : nouvelle fonction `generer_legende_facebook_engageante()`,
+qui extrait jusqu'à 1500 caractères du contenu réel (BeautifulSoup,
+texte brut) et demande à Haiku un post de 3-5 phrases accrochant sur un
+élément concret de l'article, terminé par le lien exact de l'article en
+guise d'appel à l'action. **Remplace, uniquement pour ce chemin de
+publication**, la combinaison `extraire_introduction_article()` (1er
+paragraphe brut, pas forcément engageant) + `generer_legende_facebook()`
+(légende générique courte) — les deux fonctions restent inchangées et
+disponibles si besoin ailleurs (repli automatique de
+`generer_legende_facebook_engageante()` sur `generer_legende_facebook()` +
+lien si l'appel LLM échoue).
+
+**"Image intégrée" + "post cliquable"** (dernier point de la demande
+opérateur) : déjà satisfait structurellement par le mécanisme existant,
+inchangé — `publier_facebook()` poste avec `message` + `link`, et Facebook
+génère automatiquement la carte d'aperçu cliquable (image + titre) depuis
+les balises Open Graph de la page WordPress (déjà basées sur la carte-titre
+de l'article, voir `generer_featured_images()`, appelée avant la
+publication Facebook dans `run_pipeline()`) — aucun changement nécessaire
+sur ce point, seulement sur le texte du message (ci-dessus).
+
+**Testé en local** (mock BigQuery/Google Auth + `requests.post`, aucun
+appel réseau réel — même limite déjà documentée ailleurs dans ce fichier) :
+(1) sélection correcte 1 Pro Gaz + 1 Pro Électricité + 1 Solaire avec choix
+LLM simulé parmi 2 candidats Gaz Pro ; (2) un groupe absent (Solaire)
+produit 2 sélections, jamais remplacé par un 3e groupe ; (3) DataFrame vide
+→ liste vide ; (4) la légende générée contient bien le lien + l'emoji du
+silo ; (5) un échec simulé de l'appel LLM retombe proprement sur l'ancienne
+légende + lien ajouté, sans jamais perdre le lien. `python3 -m py_compile
+pipeline/pipeline.py` OK (seul le `SyntaxWarning` préexistant non lié,
+ligne ~2515).
+
+**Pas encore validé en conditions réelles** — dépend de la fin de la
+migration Meta (token généré + secrets mis à jour + `FACEBOOK_INSTAGRAM_ACTIF`
+repassé à `True`), pas encore faite à ce stade (voir section précédente).
+Une fois ces préalables remplis, à confirmer au prochain run de
+`publication-quotidienne.yml` : exactement 0 à 3 posts Facebook (jamais
+plus), toujours au plus 1 Gaz + 1 Électricité (jamais 2 du même silo), et
+que chaque légende contient bien un lien cliquable vers l'article.
