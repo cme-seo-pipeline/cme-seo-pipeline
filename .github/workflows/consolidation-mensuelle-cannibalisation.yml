@@ -1,0 +1,76 @@
+name: CME - Consolidation mensuelle cannibalisation
+
+# Chaque mois : diagnostic complet (analyse_profonde_cannibalisation_sitewide.py)
+# puis consolidation ADDITIVE du maillage (consolider_maillage_clusters_cannibalisation.py
+# --apply) -- ajoute un lien vers la page gagnante de chaque cluster de
+# quasi-doublons, jamais de suppression/modification d'un lien existant,
+# idempotent (un article deja consolide n'est jamais retouche). Decision
+# operateur du 06/12/2026 : ecriture automatique par defaut (meme principe
+# que audit-mensuel.yml, qui corrige deja automatiquement sans validation
+# humaine). Resultat du diagnostic dans les logs du run (meme convention que
+# audit-cannibalisation-mensuel.yml) ; le log de la consolidation est
+# commite dans le repo (scripts-maintenance/logs/), car c'est une ECRITURE --
+# meme convention que les autres scripts d'ecriture de ce projet.
+
+on:
+  schedule:
+    - cron: '20 5 1 * *'     # 1er de chaque mois, 5h20 UTC
+  workflow_dispatch:
+    inputs:
+      appliquer:
+        description: "Ecrire reellement les liens (false = diagnostic seul, dry-run)"
+        required: false
+        type: boolean
+        default: true
+      jours:
+        description: "Fenetre GSC en jours (defaut : 365)"
+        required: false
+        type: string
+        default: "365"
+
+jobs:
+  consolider:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Configurer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Installer les dependances
+        run: pip install -r pipeline/requirements.txt beautifulsoup4
+
+      - name: Configurer les identifiants GCP
+        env:
+          GCP_KEY_JSON: ${{ secrets.GCP_SA_KEY_CME }}
+        run: |
+          echo "$GCP_KEY_JSON" > /tmp/gcp-key.json
+          echo "GOOGLE_APPLICATION_CREDENTIALS=/tmp/gcp-key.json" >> $GITHUB_ENV
+
+      - name: Diagnostic (lecture seule)
+        env:
+          WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+        run: >
+          python3 scripts-maintenance/analyse_profonde_cannibalisation_sitewide.py
+          --jours=${{ inputs.jours || '365' }}
+
+      - name: Consolidation du maillage (ajout de liens uniquement)
+        if: ${{ inputs.appliquer != false }}
+        env:
+          WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+        run: >
+          python3 scripts-maintenance/consolider_maillage_clusters_cannibalisation.py
+          --apply --jours=${{ inputs.jours || '365' }}
+
+      - name: Commiter le log de consolidation
+        if: ${{ inputs.appliquer != false }}
+        run: |
+          git config user.name "CME Bot"
+          git config user.email "bot@comprendre-mon-energie.fr"
+          git add scripts-maintenance/logs/ 2>/dev/null || true
+          git diff --staged --quiet || git commit -m "CI: log consolidation mensuelle cannibalisation"
+          git push || true
