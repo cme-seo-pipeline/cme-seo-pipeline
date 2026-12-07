@@ -3,7 +3,7 @@
  * Plugin Name: CME Comparateur Énergie
  * Plugin URI:  https://www.comprendre-mon-energie.fr
  * Description: Comparateur gaz & électricité — v3.0 vanilla JS, design complet, zéro conflit WordPress
- * Version:     3.4.5
+ * Version:     3.4.6
  * Author:      CME
  * License:     GPL-2.0+
  */
