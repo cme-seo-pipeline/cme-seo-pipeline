@@ -8554,3 +8554,48 @@ l'étape 5 (le lead de test envoyé pour valider de bout en bout aurait pu
 sembler réussir côté visiteur tout en ne laissant aucune trace réelle
 selon l'âge du cache de la page testée) ou rendu les futurs vrais leads
 inexploitables par article.
+
+## Déploiement comparateur-energie — le plugin était déjà installé et actif (07/12/2026)
+
+Au moment de dérouler l'étape 1 de la checklist (installer + activer le
+plugin standalone), capture d'écran opérateur de wp-admin → Extensions :
+**"CME Comparateur Énergie" (v3.4.5) y figure déjà, avec le statut
+Actif** — contrairement à "CME Simulateur Aides Rénovation" et "CME
+Simulateur Solaire" (les 2 autres anciens simulateurs), tous deux
+**désactivés**. Changement de constat, pas un problème : l'étape
+"activer" (celle identifiée comme le maillon manquant du blocage de 3
+semaines) est en réalité déjà faite — mais le code actuellement déployé
+est quasi certainement **périmé**, antérieur aux correctifs de
+novembre/décembre 2026 (restriction Gaz/Électricité du 07/12, retrait du
+nonce bloquant et correction d'attribution du même jour) — probablement
+la version installée lors du bref test live du 16/11/2026, jamais
+remise à jour depuis.
+
+**Conséquence sur la checklist de déploiement** : l'étape 1 n'est plus
+"installer + activer" mais **"remplacer les fichiers du plugin déjà actif,
+sans le désactiver"** — via cPanel File Manager (même logique que le
+remplacement des mu-plugins, appliquée ici à un dossier de plugin
+classique plutôt qu'à un fichier unique) :
+1. Naviguer dans cPanel File Manager jusqu'à
+   `public_html/wp-content/plugins/` et repérer le dossier du plugin
+   (probablement `comparateur-energie/`).
+2. Renommer ce dossier en `.bak` horodaté (ex.
+   `comparateur-energie_bak_20261207`) — jamais écraser sans sauvegarde,
+   convention habituelle de ce projet.
+3. Depuis un clone Git frais (`rm -rf ~/cme-fresh && git clone ... ~/cme-fresh`),
+   zipper `wordpress-plugins/comparateur-energie/` et l'uploader via
+   cPanel File Manager dans `wp-content/plugins/`, puis l'extraire sous
+   le nom exact `comparateur-energie/` (même nom que l'original
+   renommé — WordPress identifie un plugin actif par le chemin de son
+   fichier principal, pas par son contenu : remplacer les fichiers à
+   l'identique du même chemin ne désactive jamais le plugin, pas besoin
+   de repasser par Extensions → Activer).
+4. **Vérification** : la version affichée en wp-admin → Extensions doit
+   passer de **3.4.5 à 3.4.6** (bump fait exactement pour cette
+   vérification, commit `2a6d3ea`) — si la version ne change pas après
+   l'upload, le remplacement n'a pas pris (même famille de piège que le
+   clone Cloud Shell périmé déjà documenté le 02-03/11/2026 : toujours
+   vérifier qu'on travaille depuis un clone à jour avant d'uploader).
+
+Le reste de la checklist (étapes 2-5 : Apps Script, Cloud Run, mu-plugin,
+vérification de bout en bout) est inchangé.
