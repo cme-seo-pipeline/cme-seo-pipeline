@@ -8599,3 +8599,74 @@ classique plutôt qu'à un fichier unique) :
 
 Le reste de la checklist (étapes 2-5 : Apps Script, Cloud Run, mu-plugin,
 vérification de bout en bout) est inchangé.
+
+## Déploiement comparateur-energie — chantier clos, 5/5 étapes validées (07/12/2026, suite)
+
+**Piège rencontré à l'étape 2 (Apps Script), généralisable** : le premier
+collage du code `cme-comparateur-leads.gs` a été fait comme nouveau fichier
+("Sans titre.gs") dans un projet Apps Script **déjà existant**, visiblement
+celui qui regroupe plusieurs scripts de leads liés au même classeur Google
+Sheets (`_solaire.gs`, `_aides.gs`, `_Back_office.gs`,
+`Formulaire_article.gs` — ce dernier très probablement l'équivalent de
+`apps-scripts/cme-formulaire-article-leads.gs`, déjà en prod). Risque
+identifié avant tout déploiement réel : dans Apps Script, tous les fichiers
+d'un même projet partagent un seul espace global -- si un autre fichier du
+projet définit lui aussi une fonction `doGet`, un seul des `doGet` du
+projet gagne (au hasard de l'ordre de fichiers), ce qui pouvait soit faire
+tourner un mauvais script derrière l'URL `/exec` du comparateur, soit
+casser silencieusement un mécanisme de leads déjà en prod (`Formulaire_article.gs`
+en particulier). **Corrigé avant tout test réel** : le code a été retiré
+de ce projet partagé et redéployé dans un **projet Apps Script séparé et
+dédié**, nommé **"CME Leads Comparateur"** — même convention qu'un
+déploiement par script déjà établie pour tous les autres mécanismes de ce
+projet (`cme-formulaire-article-leads.gs`, etc.), qui élimine
+structurellement tout risque de collision de `doGet`, plutôt que de
+vérifier au cas par cas si les autres fichiers du projet partagé en
+définissent un. **Leçon à généraliser pour tout futur script Apps Script
+de ce projet** : toujours créer un nouveau projet dédié à chaque
+nouveau mécanisme de leads, jamais ajouter un fichier dans un projet
+Apps Script existant qui sert déjà un autre mécanisme, même si les deux
+écrivent dans le même classeur Google Sheets (ce qui, lui, ne pose aucun
+problème -- c'est le code partagé qui est risqué, pas la donnée partagée).
+
+**5 étapes de la checklist, toutes validées en conditions réelles le
+07/12/2026** :
+1. Plugin standalone `wordpress-plugins/comparateur-energie/` (fichiers
+   `comparateur-energie.php` + `assets/comparateur-energie.js`) remplacés
+   en cPanel dans le dossier déjà actif (`wp-content/plugins/`) -- version
+   confirmée passée de 3.4.5 à **3.4.6** en wp-admin → Extensions.
+2. Apps Script `cme-comparateur-leads.gs` déployé dans son propre projet
+   dédié ("CME Leads Comparateur", voir piège ci-dessus), URL `/exec`
+   testée (réponse `CME Leads Comparateur actif - ...` confirmée) puis
+   collée dans wp-admin → Réglages → CME Comparateur.
+3. Cloud Run `cme-tracking-api` redéployé depuis un clone Git frais
+   (`gcloud run deploy cme-tracking-api --source tracking-api/
+   --region=europe-west1 --project=seo-data-hub-cme`) -- révision
+   `cme-tracking-api-00014-jpb` à 100% du trafic, confirmée par un
+   `curl` réel sur `/api/tarif-edf` (réponse JSON valide avec
+   `prix_kwh_ttc`/`abo_mois_ttc`).
+4. Mu-plugin `cme-cta-progressifs.php` (portant la restriction
+   `SILOS_COMPARATEUR_ENERGIE`, voir section "Relance du chantier
+   comparateur-energie" plus haut) redéployé en cPanel dans
+   `wp-content/mu-plugins/` (`.bak` horodaté, upload, purge des 2 caches
+   LiteSpeed).
+5. **Test de bout en bout confirmé fonctionnel par l'opérateur** sur un
+   vrai article Gaz/Électricité -- widget comparateur bien affiché au 1er
+   emplacement à la place de l'ancien mini-formulaire.
+
+**Portée confirmée, pas une extension générale** : seuls les articles des
+silos Gaz et Électricité (grand public ET Pro) affichent le widget
+comparateur -- Aide Énergétique/Solaire/Rénovation Énergétique gardent
+l'ancien mini-formulaire à 2 écrans, comme prévu par
+`SILOS_COMPARATEUR_ENERGIE = ['gaz', 'electricite']`.
+
+**Aucune dépendance au pipeline de publication quotidien** -- ce mécanisme
+est entièrement côté client (injection JS au chargement de la page,
+`wp_footer` + `is_singular('post')`, même principe que le mini-formulaire
+qu'il remplace), pas généré à la publication d'un article. Il s'applique
+donc, sans aucune action supplémentaire : (a) immédiatement à tous les
+articles Gaz/Électricité déjà publiés (973+ articles concernés), et (b) à
+tout nouvel article Gaz/Électricité publié par les prochains runs de
+`publication-quotidienne.yml` -- la détection se fait par préfixe d'URL à
+chaque chargement de page, jamais par une liste de `post_id` figée à un
+instant donné. **Chantier entièrement clos.**
