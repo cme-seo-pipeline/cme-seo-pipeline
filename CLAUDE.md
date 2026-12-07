@@ -8427,3 +8427,130 @@ articles Gaz/Électricité — pas testable depuis ce sandbox (pas d'accès
 navigateur/site live), à vérifier par l'opérateur avec un outil type
 PageSpeed Insights/Lighthouse sur un article Gaz ou Électricité réel une
 fois déployé.
+
+## QA 360° du comparateur-energie avant 1er déploiement réel — 2 trous trouvés et corrigés (07/12/2026)
+
+Demande opérateur explicite, directement après le resserrement de périmètre
+ci-dessus : *"diagnostic QA 360° je ne veux pas de surprise comme la
+dernière fois avant qu'on déploie quoi que ce soit"* — la "dernière fois"
+étant le blocage silencieux de 3 semaines (plugin jamais activé, 0 lead,
+masqué par le filet de sécurité `comparateurDisponible()`). Lecture
+exhaustive de toute la chaîne (`cme-cta-progressifs.php`,
+`comparateur-energie.php`, `comparateur-energie.js`, `tracking-api/server.py`,
+`cme-comparateur-leads.gs`) avant toute nouvelle modification — **2 trous
+réels trouvés**, tous deux du genre silencieux (aucune erreur visible,
+aucun plantage), exactement le risque à éviter.
+
+### 1. Nonce WordPress incompatible avec un cache de 7 jours — pertes de leads silencieuses
+
+`cme_cmp_handle_lead()` (le handler AJAX du comparateur) est le **seul**
+des 4 mécanismes de leads du site à passer par `wp_ajax`/`wp_ajax_nopriv` +
+`check_ajax_referer('cme_cmp_lead_nonce', ...)` — les 3 autres
+(contact-expert-inline, appel-expert-inline, appel-header-formulaire)
+passent tous par la route REST publique `/wp-json/cme/v1/log-lead`
+(`permission_callback => '__return_true'`, `cme-tracking-conversion.php`),
+délibérément **sans nonce**.
+
+Root cause : un nonce WordPress est généré au moment du RENDU de la page,
+donc figé dans le HTML au moment où LiteSpeed le met en cache — confirmé le
+27/11/2026 à `max-age=604800` (7 jours). Un nonce n'est valide qu'environ
+24h (cycle de "tick" WordPress). Résultat : sur toute visite d'une page
+en cache depuis plus d'un jour (l'écrasante majorité des visites réelles
+vu le cache à 7 jours), `check_ajax_referer()` échoue et
+`wp_send_json_error(['msg'=>'Nonce invalide'])` est renvoyé — **mais le
+JS affiche "Demande envoyée !" de manière optimiste, AVANT la réponse du
+serveur** (`showLeadSuccess()` appelée immédiatement dans `submitLead()`,
+sans attendre le fetch). Le visiteur ne voit donc jamais l'échec, et
+**rien n'atteint l'email, Google Sheets, ni BigQuery `leads_convertis`** —
+perte de lead totalement invisible des deux côtés (visiteur et
+opérateur), jamais documentée nulle part dans ce fichier avant ce
+diagnostic (`grep nonce` sur tout CLAUDE.md : aucune occurrence liée à ce
+problème précis).
+
+**Corrigé** (`comparateur-energie.php`, commit `87ffbc1`) : le garde-fou
+`check_ajax_referer()` est retiré — alignement sur les 3 autres mécanismes
+du site, qui sont déjà anonymes par construction
+(`wp_ajax_nopriv_*`/`permission_callback: __return_true`) et n'ont jamais
+eu de nonce ; le nonce ne protégeait que contre un flood CSRF depuis un
+site tiers, un risque déjà accepté ailleurs sur ce même site. Le nonce
+reste généré/localisé (`CME_CMP_BOOT.nonce`) et envoyé par le JS —
+inoffensif, pas retiré côté JS pour éviter une churn inutile.
+
+### 2. Aucune attribution réelle à l'article — `source_post_id` toujours vide, `source_page` codé en dur
+
+`comparateur-energie.js` lisait `src_post` **uniquement** via
+`?src_post=...` dans l'URL — un paramètre retiré de **tout le site** le
+22/10/2026 (migration des CTA vers une destination unique sans paramètre
+de tracking). Depuis que le widget est inséré dans des articles
+(`cme-cta-progressifs.php`, 1er emplacement, Gaz/Électricité uniquement),
+ce paramètre n'apparaît plus jamais dans l'URL — `source_post_id` serait
+donc **toujours vide** pour chaque lead comparateur, contrairement aux 3
+autres mécanismes de leads qui lisent déjà `window.CME_POST_ID` (exposé
+sur chaque article par `cme-cta-progressifs.php` depuis le 22/10/2026,
+jamais réutilisé par le comparateur). Côté PHP, `source_page` était en
+plus **codé en dur** à la chaîne littérale `'comparateur-energie-
+electricite-gaz'`, identique quel que soit l'article réel.
+
+Conséquence si non corrigé : chaque lead comparateur serait arrivé dans
+`leads_convertis` sans aucun moyen de savoir de quel article Gaz ou
+Électricité il provient — cassant l'attribution par sous-silo dont
+dépendent le mécanisme `RENFORCEMENT_MAILLAGE_CONVERSION` (03/12/2026) et
+toute l'analyse "autorité vs conversion" (02/12/2026).
+
+**Corrigé** (`comparateur-energie.js` + `comparateur-energie.php`, même
+commit `87ffbc1`) : le JS envoie désormais `window.CME_POST_ID` en
+priorité (repli sur l'ancien paramètre URL pour le cas, rare, du vrai
+shortcode `[comparateur_energie]` sur une page qui ne le définirait pas)
+comme `src_post`, et l'URL réelle de la page (`window.location.pathname`)
+comme `source_page` — le PHP relaie ces deux valeurs telles quelles vers
+Cloud Run, avec repli sur l'ancienne valeur fixe uniquement si le JS n'a
+rien envoyé. Au passage, `code_postal` (déjà collecté, `$cp`) ajouté au
+niveau racine du payload Cloud Run — jusqu'ici seulement présent dans le
+sous-objet `details` (JSON), donc la colonne dédiée `leads_convertis.code_postal`
+restait toujours vide pour cet outil alors que la donnée existait déjà.
+
+**Testé** : `php -l` + `node --check` OK. Test isolé JS (4 cas : CME_POST_ID
+présent, absent avec repli sur `?src_post=`, aucun des deux, CME_POST_ID
+absent explicite) et test isolé PHP (3 cas : valeurs réelles, valeurs
+vides avec repli, clés absentes) de la logique de dérivation/repli —
+tous passent.
+
+### Vérifié et confirmé sain (pas de régression, pas de nouveau risque)
+
+- **CORS** sur `/api/tarif-edf`/`/api/tarif-gaz-repere` (`tracking-api/server.py`) :
+  `_cors()` bien appelé sur chaque chemin de réponse, origine correcte —
+  et ces deux appels JS ont de toute façon un repli silencieux
+  (`.catch(function(){})`) sur le prix par défaut, donc même en cas de
+  souci, aucun risque fonctionnel (juste un prix affiché potentiellement
+  moins frais).
+- **`/api/log-lead`** (`tracking-api/server.py`) : le champ `details` est
+  stocké en JSON brut (`json.dumps(...)`), donc tous les champs
+  spécifiques au comparateur (énergie, fournisseur, offre, logement,
+  surface...) sont préservés sans perte, même ceux qui n'ont pas de
+  colonne dédiée.
+- **`cme-comparateur-leads.gs`** : tous les champs lus avec repli `|| ''`,
+  aucun risque de plantage sur un champ manquant.
+- **`sslverify => false`** (appels sortants vers Apps Script/Cloud Run) :
+  convention déjà établie sur tout le projet (`cme-tracking-conversion.php`,
+  les 2 anciens simulateurs) — pas un risque nouveau introduit ici.
+- **Double-insertion/ré-exécution de `demarrer()`** : écarté — `demarrer()`
+  n'est appelée qu'une seule fois par `DOMContentLoaded`, qui ne se
+  re-déclenche jamais sur une restauration bfcache ; `estCta()` ne
+  reconnaît pas le div du comparateur (pas de `linear-gradient` dans son
+  style) mais ça n'a aucune conséquence puisque la boucle ne tourne
+  jamais deux fois sur le même DOM.
+- **Assets CSS/JS** (`assets/comparateur-energie.css`/`.js`) : bien
+  présents sur disque, taille cohérente (~11 Ko / ~42 Ko).
+- `python3 -m py_compile`/`php -l` sur l'ensemble des fichiers touchés par
+  ce chantier (mu-plugin + plugin standalone) : OK.
+
+**Toujours en attente côté opérateur** : les 5 étapes de la checklist de
+déploiement documentée dans la section précédente (installation+activation
+du plugin standalone, déploiement Apps Script, redéploiement Cloud Run,
+déploiement du mu-plugin, vérification de bout en bout) — aucune n'a
+encore été faite. Ce chantier de QA ne change rien à cette checklist, il
+corrige deux bugs qui, sans ça, auraient fait échouer silencieusement
+l'étape 5 (le lead de test envoyé pour valider de bout en bout aurait pu
+sembler réussir côté visiteur tout en ne laissant aucune trace réelle
+selon l'âge du cache de la page testée) ou rendu les futurs vrais leads
+inexploitables par article.
