@@ -194,18 +194,37 @@ if(!function_exists('cme_cmp_enqueue_assets')):
 function cme_cmp_enqueue_assets(){
   global $post;
   // Charge sur les pages qui contiennent reellement le shortcode, ET depuis
-  // le 16/11/2026 sur CHAQUE article (is_singular('post')) meme sans
+  // le 16/11/2026 sur les articles cibles (is_singular('post')) meme sans
   // shortcode dans le contenu stocke -- demande operateur : remplacer le 1er
   // mini-formulaire periodique "contact-expert-inline" par ce comparateur,
-  // insere cote CLIENT par wordpress-mu-plugins/cme-cta-progressifs.php, sur
-  // tous les articles anciens et nouveaux (meme principe de couverture
-  // retroactive "gratuite" deja etabli pour contact-expert-inline -- aucune
-  // reecriture du contenu stocke de chaque article). En dehors des articles
-  // et des pages a shortcode reel, rien n est charge -- toujours pas de poids
-  // inutile sur le reste du site.
+  // insere cote CLIENT par wordpress-mu-plugins/cme-cta-progressifs.php
+  // (meme principe de couverture retroactive "gratuite" deja etabli pour
+  // contact-expert-inline -- aucune reecriture du contenu stocke de chaque
+  // article).
+  //
+  // PERIMETRE RESSERRE (07/12/2026) -- a l'origine "CHAQUE article, tous
+  // silos" (texte d'origine, voir CLAUDE.md pour l'historique) : decision
+  // operateur de limiter le comparateur a Gaz + Electricite uniquement
+  // (voir SILOS_COMPARATEUR_ENERGIE dans cme-cta-progressifs.php, MEME
+  // perimetre ici -- a garder synchronise si l'un des deux change un jour).
+  // Avant ce correctif, cette fonction chargeait le CSS/JS du comparateur
+  // (poids reel, ~90 lignes CSS + ~900 lignes JS, voir "Allegement
+  // structurel" du 16/11) sur TOUS les articles (Aide Energetique/Solaire/
+  // Renovation Energetique inclus) alors que le widget n'y est de toute
+  // facon jamais insere cote client depuis ce correctif -- poids pur perdu
+  // sur ~70-75% des articles du site, exactement le risque de vitesse de
+  // chargement que l'operateur voulait eviter. Desormais scope au meme
+  // silo que l'insertion client : en dehors des articles Gaz/Electricite
+  // et des pages a shortcode reel, rien n'est charge.
   $a_le_shortcode = ($post instanceof WP_Post) && has_shortcode($post->post_content, 'comparateur_energie');
-  $est_un_article = is_singular('post');
-  if (!$a_le_shortcode && !$est_un_article) return;
+  $est_un_article_cible = false;
+  if (is_singular('post') && ($post instanceof WP_Post)) {
+    $chemin = wp_parse_url(get_permalink($post->ID), PHP_URL_PATH);
+    $segments = $chemin ? array_values(array_filter(explode('/', $chemin))) : array();
+    $prefixe = isset($segments[0]) ? $segments[0] : '';
+    $est_un_article_cible = in_array($prefixe, array('gaz', 'electricite'), true);
+  }
+  if (!$a_le_shortcode && !$est_un_article_cible) return;
   $assets_dir = plugin_dir_path(__FILE__).'assets/';
   $assets_url = plugins_url('assets/', __FILE__);
   $css_file = $assets_dir.'comparateur-energie.css';
