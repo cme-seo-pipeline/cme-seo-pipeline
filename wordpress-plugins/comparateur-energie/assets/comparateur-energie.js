@@ -603,11 +603,22 @@ function submitLead(){
   var sub=g('lm-sub');
   if(sub){sub.disabled=true;sub.textContent='Envoi en cours...';}
 
+  // QA 360 du 07/12/2026 (avant 1er deploiement reel) : attribution reelle
+  // a l'article. src_post ne lisait jusqu'ici QUE ?src_post=... dans
+  // l'URL -- un parametre retire de tout le site le 22/10/2026, donc
+  // toujours vide pour une insertion dans un article. window.CME_POST_ID
+  // est deja expose sur CHAQUE article par cme-cta-progressifs.php (meme
+  // source que les 3 autres mecanismes de leads du site) -- priorite a
+  // cette valeur, repli sur l'ancien parametre URL pour le cas (rare) du
+  // vrai shortcode sur une page qui ne le definirait pas. source_page
+  // (nouveau) : l'URL reelle de la page, pour remplacer le libelle fixe
+  // cote PHP qui ne distinguait jamais quel article etait a l'origine.
   var data=Object.assign({
     prenom:prn.trim(),telephone:tel.trim(),
     logement:S.logement,surface:S.surface,personnes:S.personnes,chauffage:S.chauffage,
     codepostal:S.codepostal,pdl:S.pdl,pce:S.pce,
-    src_post:new URLSearchParams(window.location.search).get('src_post')||''
+    src_post:(window.CME_POST_ID?String(window.CME_POST_ID):'')||new URLSearchParams(window.location.search).get('src_post')||'',
+    source_page:window.location.pathname||''
   },LEAD_CTX);
 
   // Confirmation immediate, sans attendre le serveur -- plus d'ouverture

@@ -50,9 +50,25 @@ function cme_cmp_settings_page(){
 
 if(!function_exists('cme_cmp_handle_lead')):
 function cme_cmp_handle_lead(){
-  if(!check_ajax_referer('cme_cmp_lead_nonce','nonce',false)){
-    wp_send_json_error(array('msg'=>'Nonce invalide'));return;
-  }
+  // QA 360 du 07/12/2026 (avant 1er deploiement reel) : l'ancien garde-fou
+  // check_ajax_referer() bloquait silencieusement TOUTE soumission sur une
+  // page servie depuis le cache LiteSpeed (max-age=604800, 7 jours, voir
+  // CLAUDE.md "Cache") des que son nonce (bake dans le HTML au moment du
+  // rendu, donc fige par le cache) depassait sa duree de vie reelle
+  // (~24h, cycle de "tick" WordPress) -- le JS affiche "Demande envoyee !"
+  // de maniere optimiste AVANT la reponse serveur (voir submitLead()),
+  // donc le visiteur ne voyait jamais l'echec, et RIEN n'atteignait
+  // email/Sheets/BigQuery. Retire : exactement comme les 3 AUTRES
+  // mecanismes de leads du site (contact-expert-inline, appel-expert-inline,
+  // appel-header-formulaire), qui passent par une route REST publique SANS
+  // nonce (`permission_callback: __return_true`, cme-tracking-conversion.php)
+  // precisement pour cette raison. wp_ajax_nopriv_* est deja un point d'entree
+  // anonyme par construction : le nonce n'empechait qu'un flood CSRF
+  // depuis un site tiers, un risque deja accepte sur les 3 autres
+  // mecanismes de ce meme site. Le nonce reste genere/localise
+  // (CME_CMP_BOOT.nonce) et envoye par le JS -- inoffensif, pas retire
+  // cote JS pour eviter une churn inutile sur un code qui marche par
+  // ailleurs.
   $raw  = wp_unslash(isset($_POST['payload'])?$_POST['payload']:'');
   $data = json_decode($raw,true);
   if(!$data){wp_send_json_error(array('msg'=>'Payload invalide'));return;}
@@ -82,6 +98,23 @@ function cme_cmp_handle_lead(){
   $pdl       = sanitize_text_field($data['pdl']??'');
   $pce       = sanitize_text_field($data['pce']??'');
   $dest   = 'contact@comprendre-mon-energie.fr';
+
+  // QA 360 du 07/12/2026 (avant 1er deploiement reel) : attribution reelle
+  // du lead a l'article d'origine. Jusqu'ici, 'source_post_id' lisait
+  // $data['src_post'] depuis ?src_post=... dans l'URL -- un parametre
+  // retire de TOUT le site le 22/10/2026 (migration CTA vers une
+  // destination unique, voir CLAUDE.md) : toujours vide en pratique pour
+  // une insertion dans un article (cme-cta-progressifs.php). Et
+  // 'source_page' etait code en dur plus bas ('comparateur-energie-
+  // electricite-gaz'), identique quel que soit l'article reel. Corrige :
+  // le JS (comparateur-energie.js, submitLead()) envoie desormais
+  // window.CME_POST_ID (deja expose sur CHAQUE article par
+  // cme-cta-progressifs.php, meme source que les 3 autres mecanismes de
+  // leads) comme src_post, et l'URL reelle de la page comme source_page --
+  // avec repli sur l'ancienne valeur fixe uniquement si le JS n'envoie
+  // rien (ex. widget via le vrai shortcode sur une page hors article).
+  $source_post_id = sanitize_text_field($data['src_post'] ?? '');
+  $source_page    = sanitize_text_field($data['source_page'] ?? '');
 
   // Bug trouve le 16/11/2026 (test isole de cme_cmp_handle_lead(), task #28) :
   // des guillemets simples n'interpretent jamais les echappements \xHH en PHP
@@ -137,14 +170,18 @@ function cme_cmp_handle_lead(){
     'headers' => array('Content-Type' => 'application/json'),
     'body' => json_encode(array(
       'tool' => 'comparateur-energie', 'prenom' => $prenom, 'nom' => $nom, 'email' => $email,
-      'telephone' => $tel, 'montant_estime' => $prix, 'economie_estimee' => $eco,
+      'telephone' => $tel, 'code_postal' => $cp, 'montant_estime' => $prix, 'economie_estimee' => $eco,
       'details' => array(
         'energie'=>$energie,'fournisseur'=>$fourn,'offre'=>$offre,'kwh'=>$kwh,'option_tarifaire'=>$opt,'lien_offre'=>$lien,
         'logement'=>$logement,'surface'=>$surface,'personnes'=>$personnes,'chauffage'=>$chauffage,
         'codepostal'=>$cp,'pdl'=>$pdl,'pce'=>$pce
       ),
-      'source_page' => 'comparateur-energie-electricite-gaz',
-      'source_post_id' => sanitize_text_field($data['src_post'] ?? '')
+      // source_page/source_post_id : valeurs reelles envoyees par le JS
+      // (voir plus haut) -- repli sur l'ancien libelle fixe seulement si
+      // le JS n'a rien envoye (ex. shortcode reel sur une page hors
+      // article, cas ou CME_POST_ID/l'URL d'article n'a pas de sens).
+      'source_page' => $source_page ?: 'comparateur-energie-electricite-gaz',
+      'source_post_id' => $source_post_id
     ))
   ));
 
