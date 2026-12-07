@@ -8258,3 +8258,121 @@ toujours 1:1 Gaz/Électricité, légendes + hashtags conformes au nouveau
 mécanisme, aucune erreur de configuration manquante. **Chantier de
 migration Meta entièrement clos côté préparation** — reste la validation
 en conditions réelles de production, naturelle au prochain run.
+
+## Relance du chantier comparateur-energie — root cause du blocage silencieux + périmètre resserré Gaz/Électricité (07/12/2026)
+
+Suite à une question opérateur sur la stratégie Meta Ads/SEO pour atteindre
+5-10 leads/jour (tous canaux confondus), un diagnostic chiffré a été fait
+avant toute réponse — nouvelle mesure réelle (pas une projection),
+`leads_convertis`, 30 derniers jours au 07/12/2026 :
+
+- **0,67 lead/jour en moyenne (≈20/mois)**, tendance légèrement en baisse
+  (7 jours précédents : 8 ; 7 derniers jours : 5).
+- Seuls 2 outils produisent des leads actuellement : `contact-expert-inline`
+  (19) et `appel-header-formulaire` (1). **Zéro lead** de
+  `contact-expert-formulaire`, `appel-expert-inline`, et surtout
+  **`comparateur-energie` : 0 lead sur 30 jours** — confirmant que le
+  chantier du 16/11/2026 (voir `objectif-100-leads-mois.md`, doc projet)
+  est resté bloqué en silence depuis 3 semaines.
+
+**Root cause du blocage, confirmée par lecture directe du code (pas
+supposée)** : le mu-plugin `cme-cta-progressifs.php` contient bien, depuis
+le 16/11/2026, toute la logique d'insertion du widget comparateur au 1er
+emplacement du mini-formulaire (`comparateurDisponible()`/
+`creerComparateur()`/`initialiserComparateur()`) — et ce code a très
+probablement été redéployé en prod plusieurs fois depuis pour d'autres
+raisons (reskin du 01/12, fix `<ul>` du 03/12, retour 4 champs du 03/12,
+reformulation empathique du 03/12), puisque c'est le même fichier à chaque
+fois. Mais un **filet de sécurité volontaire** (`comparateurDisponible()`
+vérifie que `window.CME_CMP_BOOT`/`window.cmeCmpInit` existent, sinon
+retombe silencieusement sur l'ancien mini-formulaire, sans erreur visible)
+masque totalement le problème si le **plugin WordPress standalone**
+`wordpress-plugins/comparateur-energie/` (un vrai plugin, PAS un mu-plugin
+— nécessite une installation + activation via wp-admin → Extensions, pas
+un simple upload `/mu-plugins/`) n'a jamais été réellement installé/activé
+en prod — exactement la situation ici, confirmée par les 0 leads mesurés.
+Un commentaire du 16/11/2026 dans le code ("Constate en prod par
+l'opérateur juste après déploiement : silo Gaz → comparatif gaz
+uniquement...") indique qu'un test live BREF a bien eu lieu ce jour-là
+(assez pour détecter et corriger le bug de verrouillage `data-eg`), mais le
+chantier n'a ensuite jamais été repoussé en production à grande échelle —
+resté "en attente" sans que personne ne s'en aperçoive, faute (a) d'une
+décision explicite de périmètre de déploiement (l'opérateur avait
+explicitement demandé de trancher "tous les articles d'un coup ?
+progressif par silo ?" avant de relancer, jamais tranché depuis) et (b)
+d'une vérification de bout en bout qui aurait révélé l'absence totale de
+leads.
+
+**Décision opérateur pour la relance (07/12/2026)** : ne pas rouvrir "tous
+les silos" comme la première fois — limiter explicitement le périmètre à
+**Gaz + Électricité (grand public ET Pro)**, pour (a) éviter de répéter le
+même type de blocage par indécision de périmètre, et (b) parce que c'est
+cohérent sur le fond : le comparateur ne compare que des offres
+fournisseur gaz/électricité, ça n'a pas de sens sur Aide
+Énergétique/Solaire/Rénovation Énergétique.
+
+**Implémenté** (`wordpress-mu-plugins/cme-cta-progressifs.php`, commit
+`a78dcd6`) : nouvelle constante `SILOS_COMPARATEUR_ENERGIE = ['gaz',
+'electricite']`, juste après `PRO_SOUS_SILOS` — filtrer par `prefixe`
+(1er segment d'URL) suffit à couvrir Gaz/Électricité grand public ET Pro
+en même temps, sans liste séparée, puisque les 6 sous-silos Pro actifs
+vivent sous les mêmes préfixes `gaz`/`electricite` (décision
+architecturale du 01/12/2026, "Sous-silos pro B2B" — concentrer
+l'autorité SEO plutôt que la disperser, qui paie ici un second dividende
+inattendu : la réutilisation de code). `premierSlot` exige désormais en
+plus `SILOS_COMPARATEUR_ENERGIE.indexOf(prefixe) !== -1` — tout autre
+silo retombe sur l'ancien mini-formulaire, exactement comme le filet de
+sécurité existant pour un bootstrap indisponible (même mécanisme, même
+comportement gracieux).
+
+Testé : `php -l` OK, extraction + `node --check` du bloc JS OK, test de
+logique isolé (7 cas : gaz/électricité éligibles au 1er emplacement,
+poses>0 non éligible, bootstrap indisponible non éligible, aide
+énergétique/solaire/rénovation énergétique jamais éligibles) — tous
+passent.
+
+### Checklist de déploiement, pensée spécifiquement pour ne pas répéter le même blocage silencieux
+
+Contrairement à un simple fichier mu-plugin (toujours le même rituel
+`cloudshell download` + `.bak` + upload + purge cache), ce chantier touche
+**3 systèmes distincts**, et c'est précisément leur empilement qui a permis
+au blocage de passer inaperçu pendant 3 semaines — chaque étape doit être
+vérifiée explicitement, pas supposée :
+
+1. **Plugin WordPress `comparateur-energie` (différent des mu-plugins !)** :
+   installer le dossier `wordpress-plugins/comparateur-energie/` (PHP +
+   `assets/`) via wp-admin → Extensions → Ajouter → Téléverger, PUIS
+   **l'activer explicitement** dans la liste des extensions — une étape
+   d'activation qui n'existe pas pour les mu-plugins (toujours actifs dès
+   l'upload), facile à oublier si on applique le réflexe habituel de ce
+   projet.
+2. **Apps Script `cme-comparateur-leads.gs`** (`apps-scripts/`, déjà présent
+   dans le repo) : déployer comme Web App sur script.google.com si pas déjà
+   fait, copier l'URL `/exec` générée dans wp-admin → Réglages → CME
+   Comparateur → champ "URL Apps Script" (option `cme_cmp_gas_url`,
+   `comparateur-energie.php`) — cette page de réglages affiche explicitement
+   "URL manquante" en rouge si cette étape n'est pas faite, premier signal
+   visible à vérifier.
+3. **Cloud Run `tracking-api/server.py`** : redéployer pour activer les 2
+   endpoints déjà codés dans le repo (`/api/tarif-edf`, `/api/tarif-gaz-repere`,
+   lignes 191/236) — sans ça, les prix affichés par le comparateur restent
+   figés aux valeurs codées en dur plutôt que mis à jour automatiquement.
+4. **`cme-cta-progressifs.php`** (mu-plugin) : redéployer avec le
+   correctif de périmètre ci-dessus (`cloudshell download`, `.bak`
+   horodaté, upload, purge des 2 caches LiteSpeed — rituel habituel).
+5. **Vérification de bout en bout, l'étape qui a manqué la première fois** :
+   une fois les 4 étapes ci-dessus faites, ouvrir un vrai article Gaz OU
+   Électricité en navigation privée, confirmer au DevTools que
+   `window.CME_CMP_BOOT` et `window.cmeCmpInit` sont bien définis, que le
+   1er emplacement affiche réellement le widget comparateur (pas l'ancien
+   mini-formulaire), soumettre UN lead de test de bout en bout et confirmer
+   qu'il apparaît dans `leads_convertis` avec `tool='comparateur-energie'`
+   (puis le nettoyer, même procédure que les autres leads de test de ce
+   projet) — ne jamais déclarer "déployé" sur la seule base d'une absence
+   d'erreur visible, exactement le piège qui a permis au blocage précédent
+   de durer 3 semaines sans que personne ne s'en rende compte.
+
+**Pas encore fait côté opérateur** : les 5 étapes ci-dessus restent à
+dérouler dans l'ordre — ce sandbox n'a pas d'accès wp-admin/
+script.google.com/Cloud Run authentifié pour les exécuter directement (même
+limite que d'habitude pour ce type d'action).
