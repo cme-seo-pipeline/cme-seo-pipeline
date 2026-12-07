@@ -8376,3 +8376,54 @@ vérifiée explicitement, pas supposée :
 dérouler dans l'ordre — ce sandbox n'a pas d'accès wp-admin/
 script.google.com/Cloud Run authentifié pour les exécuter directement (même
 limite que d'habitude pour ce type d'action).
+
+### Correctif complémentaire — le chargement CSS/JS n'était PAS scopé par silo, contrairement à l'insertion (07/12/2026, suite)
+
+Question opérateur, en rappel direct d'un engagement déjà pris ("on s'est
+mis d'accord qui ne doit pas impacter la vitesse de chargement/SEO") : le
+correctif ci-dessus (`SILOS_COMPARATEUR_ENERGIE` dans
+`cme-cta-progressifs.php`) ne restreint que l'INSERTION côté client du
+widget — il ne touche pas `cme_cmp_enqueue_assets()`
+(`wordpress-plugins/comparateur-energie/comparateur-energie.php`), qui
+chargeait le CSS/JS du comparateur (~90 lignes CSS + ~900 lignes JS,
+externalisées depuis le 16/11 mais quand même un vrai poids réseau) sur
+**TOUS** les articles (`is_singular('post')`, hérité du périmètre d'origine
+"tous les silos") — y compris Aide Énergétique/Solaire/Rénovation
+Énergétique, où le widget ne sera de toute façon jamais inséré depuis le
+correctif précédent. Sans ce second correctif, ~70-75% des articles du
+site auraient chargé un poids CSS/JS pour un widget qui ne s'affiche
+jamais chez eux — exactement le risque de vitesse de chargement que
+l'opérateur voulait éviter, pas corrigé par le premier commit.
+
+**Corrigé** (`comparateur-energie.php`, commit `a4975eb`) :
+`cme_cmp_enqueue_assets()` dérive désormais le même filtre de préfixe
+d'URL (`gaz`/`electricite`) que `cme-cta-progressifs.php`, à partir du
+permalien du post (`wp_parse_url(get_permalink($post->ID), PHP_URL_PATH)`,
+1er segment de chemin) — en dehors des articles Gaz/Électricité et des
+pages portant réellement le shortcode `[comparateur_energie]` (cas
+théorique, inchangé), rien n'est chargé. Les deux fichiers ne partagent
+pas de constante commune (mu-plugin vs plugin standalone, indépendants par
+convention de ce projet) — **à garder synchronisés manuellement** si le
+périmètre `SILOS_COMPARATEUR_ENERGIE` change un jour (actuellement
+dupliqué à l'identique dans les deux fichiers).
+
+Testé : `php -l` OK sur le fichier modifié + test de logique isolé (5 URLs
+réelles du site, dérivation de préfixe) — gaz/électricité (y compris Pro)
+détectés `true`, aide-énergétique/solaire/page légale détectés `false`,
+tous les cas passent.
+
+**Bilan performance de ce chantier, pour répondre directement à
+l'engagement de l'opérateur** : avec ce correctif, le poids CSS/JS du
+comparateur ne se charge QUE sur les articles Gaz/Électricité (grand
+public + Pro) — une réduction de surface par rapport au périmètre
+"tous les silos" envisagé le 16/11, pas une extension. Sur CES articles
+précis, le poids réseau du comparateur est inchangé par rapport à ce qui
+était déjà prévu/testé le 16/11 (fichiers externes avec cache-busting par
+`filemtime`, chargement conditionnel — pas de nouvel asset ajouté
+aujourd'hui). Reste à vérifier en conditions réelles une fois déployé
+(étape 5 de la checklist ci-dessus) que le gain mesuré lors du chantier
+cache serveur du 27/11/2026 n'est pas érodé par ce nouveau poids sur les
+articles Gaz/Électricité — pas testable depuis ce sandbox (pas d'accès
+navigateur/site live), à vérifier par l'opérateur avec un outil type
+PageSpeed Insights/Lighthouse sur un article Gaz ou Électricité réel une
+fois déployé.
