@@ -202,16 +202,16 @@
  * script est soit le wrapper du theme (hors de .entry-content, jamais un
  * candidat), soit cet artefact d'import -- aucun troisieme cas connu.
  *
- * COMPARATEUR ENERGIE AU 1ER EMPLACEMENT (16/11/2026) -- demande operateur
- * explicite : remplacer UNIQUEMENT la 1ere occurrence du mini-formulaire
- * "contact-expert-inline" par le widget comparateur-energie (plugin
- * wordpress-plugins/comparateur-energie/), sur TOUS les silos, anciens et
- * nouveaux articles -- les occurrences suivantes (2e, 3e...) restent
- * creer(n,'contact') inchange ; le bloc "avant d'appeler" (variante 'appel')
- * et le popup du bouton telephone du header (cme-tracking-conversion.php)
- * ne sont pas concernes. Implementation cote client, meme principe de
- * couverture retroactive "gratuite" que le reste de ce fichier -- aucune
- * reecriture du contenu stocke de chaque article. Voir
+ * COMPARATEUR ENERGIE AU 1ER EMPLACEMENT (16/11/2026, perimetre resserre le
+ * 07/12/2026) -- demande operateur explicite : remplacer UNIQUEMENT la 1ere
+ * occurrence du mini-formulaire "contact-expert-inline" par le widget
+ * comparateur-energie (plugin wordpress-plugins/comparateur-energie/),
+ * anciens et nouveaux articles -- les occurrences suivantes (2e, 3e...)
+ * restent creer(n,'contact') inchange ; le bloc "avant d'appeler" (variante
+ * 'appel') et le popup du bouton telephone du header
+ * (cme-tracking-conversion.php) ne sont pas concernes. Implementation cote
+ * client, meme principe de couverture retroactive "gratuite" que le reste de
+ * ce fichier -- aucune reecriture du contenu stocke de chaque article. Voir
  * comparateurDisponible()/creerComparateur()/initialiserComparateur() plus
  * bas, et le point d'entree expose window.cmeCmpInit par
  * comparateur-energie.js, qui doit lui-meme etre charge sur chaque article
@@ -219,9 +219,23 @@
  * tourne desormais aussi sur is_singular('post'), pas seulement sur les
  * pages portant le shortcode reel). Filet de securite volontaire : si le
  * bootstrap (window.CME_CMP_BOOT/cmeCmpInit) est indisponible pour une
- * raison quelconque, ce 1er emplacement retombe simplement sur l'ancien
- * mini-formulaire -- jamais de placeholder "Chargement..." bloque a
- * l'ecran, jamais de capture de lead perdue a cette position.
+ * raison quelconque, OU si le silo de l'article n'est pas dans
+ * SILOS_COMPARATEUR_ENERGIE (voir plus bas, perimetre du 07/12/2026), ce 1er
+ * emplacement retombe simplement sur l'ancien mini-formulaire -- jamais de
+ * placeholder "Chargement..." bloque a l'ecran, jamais de capture de lead
+ * perdue a cette position.
+ *
+ * PERIMETRE RESSERRE (07/12/2026) -- a l'origine deploye "sur TOUS les
+ * silos" (texte ci-dessus, inchange pour l'historique) : la mesure du
+ * 07/12/2026 (requete BigQuery directe sur leads_convertis, 30 jours) a
+ * confirme 0 lead `comparateur-energie` sur toute la periode -- le chantier
+ * etait reste bloque en silence depuis le 16/11 (plugin standalone jamais
+ * reellement installe/active en prod, malgre ce code mu-plugin deja pret et
+ * redeploye plusieurs fois depuis pour d'autres raisons). Decision
+ * operateur pour la relance : limiter explicitement a Gaz + Electricite
+ * (grand public ET Pro, memes prefixes d'URL -- voir SILOS_COMPARATEUR_ENERGIE
+ * plus bas), plutot que de re-ouvrir a "tous les silos" sans discernement
+ * comme la premiere fois.
  *
  * CORRECTIF (16/11/2026, meme jour) -- data-eg toujours 'dual' : une
  * premiere version de creerComparateur() faisait varier data-eg selon le
@@ -661,6 +675,26 @@ add_action('wp_footer', function () {
     'electricite/compteur-electricite-pro', 'electricite/fournisseur-electricite-pro',
     'electricite/multi-sites-electricite'
   ];
+
+  // Perimetre du comparateur energie (07/12/2026, decision operateur
+  // explicite) : relance du chantier du 16/11/2026, qui etait reste "en
+  // attente" -- 0 lead `comparateur-energie` mesure sur les 30 jours
+  // precedents (confirme le 07/12 par requete BigQuery directe), signe que
+  // le plugin standalone n'avait jamais ete reellement installe/active en
+  // prod malgre le code cote mu-plugin deja pret et deploye depuis. Pour
+  // eviter de repeter le meme blocage (chantier qui stagne sans que
+  // personne ne s'en apercoive, faute de decision explicite de perimetre ET
+  // de verification de bout en bout), le perimetre est desormais fige en
+  // code plutot que laisse a "tous les silos" par defaut : UNIQUEMENT Gaz
+  // et Electricite (grand public ET Pro -- les sous-silos Pro vivent sous
+  // le meme prefixe `gaz`/`electricite` que le grand public, voir
+  // PRO_SOUS_SILOS ci-dessus et la decision architecturale du 01/12/2026,
+  // donc aucune liste separee n'est necessaire ici : filtrer par `prefixe`
+  // suffit a couvrir les deux). Coherent aussi sur le fond : le comparateur
+  // ne compare que des offres fournisseur gaz/electricite, il n'a pas de
+  // sens sur Aide Energetique/Solaire/Renovation Energetique (aucun
+  // "fournisseur" a comparer sur ces silos).
+  var SILOS_COMPARATEUR_ENERGIE = ['gaz', 'electricite'];
 
   // Personnalisation par SOUS-SILO (12/11/2026, demande operateur : messages
   // plus "frappants", avec une promesse de prise en charge specifique au
@@ -1447,7 +1481,8 @@ add_action('wp_footer', function () {
         // enfantsEffectifs() plus haut) -- insertBefore exige le PARENT REEL
         // de l'element de reference, jamais `zone` directement (qui echouerait
         // silencieusement/leverait si suivantEl n'est pas son enfant direct).
-        var premierSlot = (poses === 0) && comparateurDisponible();
+        var premierSlot = (poses === 0) && comparateurDisponible() &&
+          (SILOS_COMPARATEUR_ENERGIE.indexOf(prefixe) !== -1);
         var elementAInserer = premierSlot ? creerComparateur(prefixe) : creer(poses + 1, 'contact');
         suivantEl.parentNode.insertBefore(elementAInserer, suivantEl);
         if (premierSlot) { initialiserComparateur(elementAInserer.id); comparateurPose = true; }
