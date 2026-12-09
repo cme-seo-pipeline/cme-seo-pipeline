@@ -4,7 +4,7 @@
 .cme-comp .g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .cme-comp .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .cme-comp label{font-size:13px;color:#6b7280;display:block;margin-bottom:6px;font-weight:500}
-.cme-comp input[type=text],.cme-comp select{border:1px solid #e5e7eb;border-radius:8px;padding:0 12px;height:44px;font-size:16px;background:#f9fafb;color:#111827;width:100%;-webkit-appearance:none;appearance:none;outline:none;font-family:inherit}
+.cme-comp input[type=text],.cme-comp input[type=tel],.cme-comp input[type=email],.cme-comp select{border:1px solid #e5e7eb;border-radius:8px;padding:0 12px;height:44px;font-size:16px;background:#f9fafb;color:#111827;width:100%;-webkit-appearance:none;appearance:none;outline:none;font-family:inherit}
 .cme-comp input[type=number]{border:1px solid #e5e7eb;border-radius:8px;padding:0 8px 0 12px;height:52px;font-size:16px;background:#f9fafb;color:#111827;width:100%;outline:none;font-family:inherit;-moz-appearance:textfield}
 .cme-comp input[type=number]::-webkit-inner-spin-button{-webkit-appearance:inner-spin-button;opacity:1;width:36px;height:52px;cursor:pointer;background:#e5e7eb;border-left:1px solid #d1d5db;border-radius:0 8px 8px 0}
 .cme-comp input[type=number]::-webkit-outer-spin-button{-webkit-appearance:inner-spin-button;opacity:1}
