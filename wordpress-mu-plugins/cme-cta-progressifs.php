@@ -1090,6 +1090,28 @@ add_action('wp_footer', function () {
     } catch (e) {}
   }
 
+  // Remonte la vue sur le HAUT du widget a chaque changement d'etape reel
+  // (09/12/2026, demande operateur explicite -- "l'image saute vers le bas",
+  // meme probleme deja identifie et corrige le 16/11/2026 sur
+  // comparateur-energie.js, voir son propre commentaire a l'appel de
+  // root.scrollIntoView()). Cause commune aux 3 mecanismes de ce fichier
+  // (mini-formulaire "contact" periodique, simulateur solaire, simulateur
+  // aides) : basculer `display:none`/`''` entre deux ecrans de hauteur
+  // differente, SANS repositionner la vue, laisse le visiteur avec un
+  // scroll fige qui ne correspond plus au nouveau contenu -- percu comme un
+  // "saut" du contenu voisin (image, paragraphe suivant) plutot que comme
+  // une transition propre. Fonction PARTAGEE (definie une seule fois,
+  // utilisee par les 3 mecanismes) plutot que 3 implementations
+  // independantes -- "correction collective" demandee explicitement.
+  function remonterVueWidget(el) {
+    if (!el || !el.scrollIntoView) { return; }
+    try {
+      window.requestAnimationFrame(function () {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    } catch (e) {}
+  }
+
   function demarrer() {
     try {
       if (MODE === 'off') { return; }
@@ -1240,6 +1262,8 @@ add_action('wp_footer', function () {
               if (caseRgpd && !caseRgpd.checked) { premiereErreur = 'Merci d’accepter la politique de confidentialité pour continuer.'; }
             }
             if (premiereErreur) { afficherErreurAppel(premiereErreur); return; }
+            // (note : la variante 'appel' n'a qu'un seul ecran, aucun saut de
+            // contenu possible ici -- remonterVueWidget() non necessaire.)
             afficherErreurAppel('');
             envoyerLead(valeurs, n, prefixe, variante, estSousSiloPro);
             journaliserInteraction({ type_evenement: 'form_etape', position_contenu: n, etape: 'termine', silo: prefixe, cible: variante });
@@ -1405,6 +1429,11 @@ add_action('wp_footer', function () {
               journaliserInteraction({ type_evenement: 'form_etape', position_contenu: n, etape: 'termine', silo: prefixe, cible: variante });
               DERNIER_ETAT = null;   // termine : plus rien a detecter comme abandon pour cette instance
               afficherMerciContact();
+              // "saut" (09/12/2026, voir remonterVueWidget()) : le message
+              // "Merci" est bien plus court que le formulaire qu'il remplace --
+              // sans repositionnement, ce qui suit dans l'article semblerait
+              // bondir vers le haut a l'ecran.
+              remonterVueWidget(d);
               return;
             }
             pagesEl[pageActuelle].style.display = 'none';
@@ -1413,8 +1442,16 @@ add_action('wp_footer', function () {
             majProgression();
             journaliserInteraction({ type_evenement: 'form_etape', position_contenu: n, etape: String(pageActuelle), silo: prefixe, cible: variante });
             if (DERNIER_ETAT) { DERNIER_ETAT.etape = String(pageActuelle); }
+            // "saut" (09/12/2026, demande operateur, voir remonterVueWidget()) :
+            // remonte D'ABORD la vue sur le widget (hauteur de l'ecran suivant
+            // potentiellement differente), PUIS focus le 1er champ avec
+            // `preventScroll:true` pour ne pas declencher un 2e repositionnement
+            // natif du navigateur en plus du notre (conflit de scroll).
+            remonterVueWidget(d);
             var premierInput = pagesEl[pageActuelle].querySelector('.cme-mf-input');
-            if (premierInput) { premierInput.focus(); }
+            if (premierInput) {
+              try { premierInput.focus({ preventScroll: true }); } catch (e) { premierInput.focus(); }
+            }
           }
           pagesEl.forEach(function (p) {
             p.querySelector('.cme-mf-suiv').addEventListener('click', allerPageSuivante);
@@ -1786,6 +1823,7 @@ add_action('wp_footer', function () {
           var pages = corpsWrap.querySelectorAll('.cme-sol-page');
           for (var k = 0; k < pages.length; k++) { pages[k].style.display = (parseInt(pages[k].getAttribute('data-page'), 10) === idx) ? '' : 'none'; }
           majProgression(idx);
+          remonterVueWidget(d);   // "saut" (09/12/2026, demande operateur) -- voir remonterVueWidget()
         }
         corpsWrap.addEventListener('click', function (evt) {
           var btnChoix = evt.target.closest ? evt.target.closest('.cme-sol-choix') : null;
@@ -2128,6 +2166,7 @@ add_action('wp_footer', function () {
           var pages = corpsWrap.querySelectorAll('.cme-aide-page');
           for (var k = 0; k < pages.length; k++) { pages[k].style.display = (parseInt(pages[k].getAttribute('data-page'), 10) === idx) ? '' : 'none'; }
           majProgression(idx);
+          remonterVueWidget(d);   // "saut" (09/12/2026, demande operateur) -- voir remonterVueWidget()
         }
         corpsWrap.addEventListener('click', function (evt) {
           var btnChoix = evt.target.closest ? evt.target.closest('.cme-aide-choix') : null;

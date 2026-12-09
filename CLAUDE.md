@@ -9291,3 +9291,89 @@ jusqu'à l'estimation, confirmer la ligne dans `leads_convertis`
 (`tool='simulateur-aide-lead'`) et la complétion de la même ligne dans
 l'onglet Sheets, puis nettoyer le lead de test (même procédure que les
 autres leads de test de ce projet).
+
+**Déployé le 09/12/2026** (4 étapes, cPanel + Apps Script) — confirmé
+fonctionnel par l'opérateur : Chèque énergie et MaPrimeRénov' embarquent
+bien le nouveau simulateur aides. Deux problèmes réels trouvés par
+l'opérateur lors du test de bout en bout, documentés et traités
+ci-dessous.
+
+## "Saut" visuel au changement d'écran — correctif collectif (09/12/2026, suite)
+
+Signalé par l'opérateur pendant le test réel ("quand on clique sur
+suivant l'image saute vers le bas"), avec la précision explicite que ce
+même défaut avait déjà été vécu sur l'ancienne version du comparateur —
+demande de **correction collective** (vérifier et corriger partout où le
+même mécanisme existe, pas seulement sur l'écran qui l'a révélé).
+
+**Root cause, confirmée dans le code** : basculer `display:none`/`''`
+entre deux écrans de hauteur différente, sans repositionner la vue,
+laisse le visiteur avec un scroll figé qui ne correspond plus au nouveau
+contenu — perçu comme un "saut" du contenu voisin (image, paragraphe
+suivant de l'article) plutôt qu'une transition propre. `comparateur-energie.js`
+avait déjà ce correctif depuis le 16/11/2026
+(`root.scrollIntoView({behavior:'smooth',block:'start'})` à chaque
+changement d'étape réel, voir son propre commentaire) — mais les 2
+nouveaux simulateurs (solaire, aide) et le mini-formulaire "contact"
+périodique de `cme-cta-progressifs.php` n'avaient jamais reçu ce même
+traitement.
+
+**Corrigé** (`cme-cta-progressifs.php`) : nouvelle fonction partagée
+`remonterVueWidget(el)` (définie une seule fois, au niveau racine du
+fichier, juste avant `demarrer()` — accessible par toutes les fonctions
+imbriquées via la chaîne de portée JS habituelle), même mécanisme que
+`comparateur-energie.js` (`requestAnimationFrame` + `scrollIntoView({behavior:'smooth',block:'start'})`).
+Appelée à chaque transition réelle :
+- `allerPage(idx)` du simulateur solaire ET du simulateur aides (couvre
+  les 3 directions : avant, "← Modifier", "Nouvelle simulation").
+- `allerPageSuivante()` du mini-formulaire "contact" périodique, à la
+  fois sur le passage à l'écran suivant ET sur le passage à l'écran
+  "Merci" final (celui-ci remplace un formulaire complet par un message
+  bien plus court — saut potentiellement le plus marqué des trois).
+- La variante "appel" (un seul écran, pas de transition possible) n'est
+  pas concernée.
+- `premierInput.focus()` (qui déclenche lui-même un scroll natif du
+  navigateur, pouvant entrer en conflit avec le nôtre) remplacé par
+  `premierInput.focus({preventScroll:true})` dans le mini-formulaire
+  "contact" — avec repli `try/catch` sur l'ancien `.focus()` simple pour
+  les navigateurs qui ignoreraient l'option.
+
+**Validé** : `php -l` OK, extraction du bloc JS (`<<<'JS' ... JS;`,
+lignes 601-2415 à ce commit) et `node --check` OK.
+
+## Leads dupliqués + complétion Sheets manquante à l'étape 2 (09/12/2026, suite) — diagnostic en cours
+
+Même test réel, deux lignes quasi-identiques par tentative dans l'onglet
+"Leads Formulaire Article" (ex. deux lignes Chèque énergie à 36s
+d'intervalle, même téléphone de test ; deux lignes Solaire à 12s
+d'intervalle ; deux lignes MaPrimeRénov' à 8s d'intervalle), et pour
+chacune : les colonnes spécifiques de l'étape 2 (type de travaux,
+montant d'aide estimé, etc. pour l'aide ; facture, puissance, etc. pour
+le solaire) restent vides.
+
+**Lu le code en entier (`cme-cta-progressifs.php`, `cme-tracking-conversion.php`,
+`cme-formulaire-article-leads.gs`) avant de conclure quoi que ce soit** —
+aucun bug de duplication trouvé dans le code actuel : le widget n'est
+inséré qu'une seule fois (`widgetEnTetePose`, un seul appel), les gardes
+`S.leadEnvoye`/`S.majEnvoyee` bloquent correctement un second envoi
+*au sein d'une même instance*, et le bouton "Nouvelle simulation"
+régénère volontairement un nouveau `S.leadId` (comportement voulu, pas un
+bug) — deux lignes distinctes avec le même téléphone sont donc cohérentes
+avec **deux tests manuels distincts** (nouvelle simulation, ou rechargement
+de page après le "saut" ci-dessus, qui a pu donner l'impression que le
+premier clic n'avait pas fonctionné) plutôt qu'un doublon généré par le
+code lui-même — hypothèse la plus probable, pas encore confirmée.
+
+Le relais PHP (`cme_relayer_log_lead()`) et l'Apps Script
+(`doGet()`/`mettreAJourLigneAide()`/`mettreAJourLigneSolaire()`) sont
+internement cohérents et correctement synchronisés avec `HEADERS` — rien
+trouvé côté code qui expliquerait une complétion manquante. **Hypothèse la
+plus probable, à confirmer par l'opérateur** : le déploiement Apps Script
+de ce soir a pu créer un **nouveau déploiement** (nouvelle URL `/exec`)
+plutôt qu'éditer la version existante en place (Déployer → Gérer les
+déploiements → crayon → Nouvelle version) — dans ce cas, l'URL
+réellement appelée par `CME_APPS_SCRIPT_LEADS_INLINE_URL` continuerait de
+servir l'ANCIEN code (celui qui ne connaissait que la mise à jour solaire,
+sans routage par `tool`), ce qui expliquerait une complétion manquante
+spécifiquement pour l'aide. **Pas encore tranché** — à vérifier avec
+l'opérateur avant tout nouveau correctif de code.
