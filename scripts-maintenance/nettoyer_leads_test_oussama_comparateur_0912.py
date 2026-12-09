@@ -48,7 +48,7 @@ def main():
     print("📥 Recherche des lignes de test (prenom contient 'oussama', "
           "tool='comparateur-energie', aujourd'hui)...\n")
     df = client.query(f"""
-        SELECT timestamp, tool, prenom, telephone, codepostal,
+        SELECT timestamp, tool, prenom, telephone, code_postal,
                JSON_EXTRACT_SCALAR(details, '$.energie') AS energie,
                JSON_EXTRACT_SCALAR(details, '$.fournisseur') AS fournisseur,
                source_page, source_post_id
@@ -61,7 +61,7 @@ def main():
     print("=" * 120)
     for _, row in df.iterrows():
         print(f"  {row['timestamp']}  prenom={row['prenom']!r}  tel={row['telephone']!r}  "
-              f"cp={row['codepostal']!r}  energie={row['energie']!r}  fournisseur={row['fournisseur']!r}  "
+              f"cp={row['code_postal']!r}  energie={row['energie']!r}  fournisseur={row['fournisseur']!r}  "
               f"source_page={row['source_page']!r}  post_id={row['source_post_id']!r}")
     print("=" * 120)
 
