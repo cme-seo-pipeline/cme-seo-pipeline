@@ -206,7 +206,12 @@ function cme_relayer_log_lead(WP_REST_Request $request) {
         // "CTA" deja generique (reprend `tool` tel quel, voir
         // apps-scripts/cme-formulaire-article-leads.gs), aucun redeploiement
         // Apps Script necessaire pour cet ajout.
-        if (in_array($outil, ['contact-expert-inline', 'appel-expert-inline', 'appel-header-formulaire', 'contact-expert-formulaire', 'simulateur-solaire-lead'], true)) {
+        // 'simulateur-aide-lead' ajoute le 09/12/2026 en soiree (nouveau
+        // simulateur d'aides energetiques, silos Aide Energetique +
+        // Renovation Energetique, voir cme-cta-progressifs.php) -- meme
+        // onglet, meme mecanisme create/update par lead_id que
+        // simulateur-solaire-lead.
+        if (in_array($outil, ['contact-expert-inline', 'appel-expert-inline', 'appel-header-formulaire', 'contact-expert-formulaire', 'simulateur-solaire-lead', 'simulateur-aide-lead'], true)) {
             wp_remote_get(
                 CME_APPS_SCRIPT_LEADS_INLINE_URL . '?payload=' . rawurlencode($payload),
                 ['timeout' => 20, 'blocking' => true, 'sslverify' => false]

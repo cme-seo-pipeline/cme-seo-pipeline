@@ -742,27 +742,27 @@ add_action('wp_footer', function () {
   // concerne par ce verrouillage -- il garde son propre defaut 'dual'
   // (energie choisie par le visiteur), inchange : cette fonction ne
   // s'applique qu'a l'insertion automatique cote client geree ici.
+  // Chèque énergie/MaPrimeRénov' (09/12/2026, "electricite pour les deux")
+  // RETIRES d'ici le meme jour, en soiree : l'operateur a demande que ces 2
+  // sous-silos recoivent desormais le nouveau simulateur AIDE dedie (voir
+  // aideWidgetDisponible()/creerSimulateurAide() plus bas), pas le
+  // comparateur electricite -- "unifier l'architecture : 3 silos chacun son
+  // simulateur dedie, meme pour cheque-energie et maprimerenov". Le
+  // 2e parametre `sousSilo` n'est donc plus utilise, garde par securite
+  // pour ne pas casser les appels existants qui le passent encore.
   function energieWidgetPour(prefixeSilo, sousSilo) {
     if (prefixeSilo === 'gaz') { return 'gaz'; }
     if (prefixeSilo === 'electricite') { return 'elec'; }
-    // Chèque énergie (01/12/2026 pour la creation du concept de sous-silo
-    // hors perimetre -- cette affectation precise est nouvelle le
-    // 09/12/2026) : seul sous-silo hors Gaz/Electricite a recevoir le
-    // widget, en version ELECTRICITE uniquement (demande operateur
-    // explicite) -- un beneficiaire du cheque energie reste un
-    // consommateur d'electricite avant tout, comparer son contrat elec
-    // reste pertinent sur cet article alors que comparer du gaz ne le
-    // serait pas forcement.
-    if (prefixeSilo === 'aide-energetique' && sousSilo === 'cheque-energie') { return 'elec'; }
-    // MaPrimeRénov' (09/12/2026, demande operateur explicite, meme jour que
-    // le correctif de capture du lead etape 1) : 2e sous-silo hors perimetre
-    // Gaz/Electricite a recevoir le widget, en version ELECTRICITE comme
-    // Cheque energie -- decision explicite de l'operateur ("electricite pour
-    // les deux : cheque et maprimerenov"), malgre un angle editorial qui
-    // couvre aussi bien le remplacement d'une chaudiere gaz qu'une pompe a
-    // chaleur electrique -- pas de regle metier deduite, un choix assume.
-    if (prefixeSilo === 'aide-energetique' && sousSilo === 'maprimerenov') { return 'elec'; }
     return null;
+  }
+
+  // Simulateur d'aides energetiques (09/12/2026) : tout le silo Aide
+  // Energetique (y compris Cheque energie/MaPrimeRenov', ex-comparateur
+  // electricite ci-dessus) ET tout le silo Renovation Energetique -- meme
+  // widget, memes dimensions, demande operateur explicite ("meme mecanisme
+  // meme dimension"). Voir creerSimulateurAide() plus bas.
+  function aideWidgetDisponible(prefixeSilo) {
+    return prefixeSilo === 'aide-energetique' || prefixeSilo === 'renovation-energetique';
   }
 
   // Personnalisation par SOUS-SILO (12/11/2026, demande operateur : messages
@@ -1927,6 +1927,385 @@ add_action('wp_footer', function () {
         return d;
       }
 
+      // ── Simulateur d'aides energetiques (09/12/2026) ──────────────────
+      // Prototype visuel valide par l'operateur
+      // (https://claude.ai/artifact/JNB5BtL6ppaqv84yuzkPTj) : MEME mecanisme
+      // que creerSimulateurSolaire() ci-dessus (lead capture en fin d'etape
+      // 1, completion de la MEME ligne Sheets en fin d'etape 2, aucune
+      // dependance externe), applique a tout le silo Aide Energetique (y
+      // compris les sous-silos Cheque energie/MaPrimeRenov', qui recevaient
+      // jusqu'ici le comparateur electricite -- voir energieWidgetPour() et
+      // CLAUDE.md, section "unifier l'architecture") ET tout le silo
+      // Renovation Energetique (meme widget, memes dimensions, demande
+      // operateur explicite). Seule la couleur/icone du bandeau CTA varie
+      // selon le silo reel de l'article (COULEUR_PAR_PREFIXE, deja distinct
+      // pour les deux depuis le reskin du 01/12/2026 -- violet Aide
+      // Energetique, teal Renovation Energetique) -- le reste du widget est
+      // rigoureusement identique quel que soit le silo.
+      var ICONES_AIDE = {
+        maison: ICONES_SOLAIRE.maison, immeuble: ICONES_SOLAIRE.immeuble,
+        pin: ICONES_SOLAIRE.pin, personne: ICONES_SOLAIRE.personne,
+        telephone: ICONES_SOLAIRE.telephone, euro: ICONES_SOLAIRE.euro,
+        horloge: ICONES_SOLAIRE.horloge, coche: ICONES_SOLAIRE.coche,
+        cadenas: ICONES_SOLAIRE.cadenas,
+        cle: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 1-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 1 5.4-5.4l-2.3 2.3-2-2z"></path></svg>',
+        outil: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 1-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 1 5.4-5.4l-2.3 2.3-2-2z"></path></svg>',
+        calendrier: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>',
+        portefeuille: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="12" rx="2"></rect><path d="M3 10h18M7 14h3"></path></svg>',
+        pourcentage: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5 5 19"></path><circle cx="7.5" cy="7.5" r="2.5"></circle><circle cx="16.5" cy="16.5" r="2.5"></circle></svg>'
+      };
+
+      // Ratios/baremes moyens indicatifs France 2026, PAS un devis -- taux
+      // inspires des paliers REELS MaPrimeRenov' par tranche de revenu
+      // (tres modeste/modeste/intermediaire/superieur, les 4 memes
+      // categories officielles que la page 1), couts moyens par type de
+      // travaux. Volontairement simplifie (ignore le statut d'occupation et
+      // le detail exact du geste) -- disclaimer explicite affiche a l'ecran,
+      // meme principe que calculerEstimationSolaire().
+      var AIDE_TAUX_PAR_REVENU = { tres_modeste: 0.70, modeste: 0.50, intermediaire: 0.30, superieur: 0.15 };
+      var AIDE_COUT_PAR_TRAVAUX = { isolation: 7000, pompe_a_chaleur: 12000, chauffe_eau_thermo: 4500, renovation_globale: 28000, autre: 8000 };
+      var AIDE_DELAI_VERSEMENT_MOIS = 2;
+
+      function calculerEstimationAide(revenu, travaux) {
+        var taux = AIDE_TAUX_PAR_REVENU[revenu] || AIDE_TAUX_PAR_REVENU.intermediaire;
+        var cout = AIDE_COUT_PAR_TRAVAUX[travaux] || AIDE_COUT_PAR_TRAVAUX.autre;
+        var montantAide = Math.round(cout * taux);
+        return {
+          montant_aide_eur: montantAide,
+          taux_prise_en_charge_pct: Math.round(taux * 100),
+          reste_a_charge_eur: cout - montantAide,
+          delai_versement_mois: AIDE_DELAI_VERSEMENT_MOIS
+        };
+      }
+
+      function creerCtaSimulateurAide(prefixeSilo) {
+        var cfg = COULEUR_PAR_PREFIXE[prefixeSilo] || COULEUR_PAR_PREFIXE['aide-energetique'];
+        var texte = texteSousSilo || 'Vérifiez votre éligibilité aux aides énergétiques en 2 minutes';
+        var d = document.createElement('div');
+        d.style.cssText = 'display:flex;align-items:center;gap:10px;margin:26px 0 14px;padding:14px 18px;border-radius:14px;background:' + cfg.accent + '14;border:1px solid ' + cfg.accent + '33;font-size:15px;font-weight:600;color:#111827;';
+        var ic = document.createElement('span');
+        ic.style.cssText = 'display:inline-flex;flex-shrink:0;color:' + cfg.accent + ';';
+        ic.innerHTML = cfg.icone;
+        var txt = document.createElement('span');
+        txt.textContent = texte;
+        d.appendChild(ic);
+        d.appendChild(txt);
+        return d;
+      }
+
+      // Meme mecanisme que envoyerLeadSolaire() : 'create' (fin etape 1) puis
+      // 'update' (fin etape 2, meme lead_id) -- voir cme-tracking-conversion.php
+      // (saute l'appel Cloud Run pour 'update') et
+      // apps-scripts/cme-formulaire-article-leads.gs (mettreAJourLigneAide()).
+      function envoyerLeadAide(valeurs, estimation, action, leadId) {
+        try {
+          estimation = estimation || {};
+          var payload = {
+            tool: 'simulateur-aide-lead',
+            action: action || 'create',
+            lead_id: leadId || '',
+            prenom: valeurs.prenom || '',
+            telephone: valeurs.telephone || '',
+            code_postal: valeurs.code_postal || '',
+            details: JSON.stringify({
+              silo: 'aide-energetique',
+              occupation: valeurs.occupation, logement: valeurs.logement, revenu: valeurs.revenu,
+              travaux: valeurs.travaux, personnes: valeurs.personnes, delai_travaux: valeurs.delai_travaux,
+              montant_aide_eur: estimation.montant_aide_eur, taux_prise_en_charge_pct: estimation.taux_prise_en_charge_pct,
+              reste_a_charge_eur: estimation.reste_a_charge_eur, delai_versement_mois: estimation.delai_versement_mois
+            }),
+            source_post_id: String(window.CME_POST_ID || ''),
+            source_page: window.location.href
+          };
+          var body = JSON.stringify(payload);
+          if (navigator.sendBeacon) {
+            navigator.sendBeacon(API_LEAD, new Blob([body], { type: 'application/json' }));
+          } else if (window.fetch) {
+            fetch(API_LEAD, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function () {});
+          }
+          window.dataLayer = window.dataLayer || [];
+          window.dataLayer.push({ event: 'generate_lead_aide_inline' });
+        } catch (e) {}
+      }
+
+      function creerSimulateurAide() {
+        injecterStyles();
+        var uid = 'cmeaide' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        var d = document.createElement('div');
+        d.id = uid;
+        d.style.cssText = 'margin:0 0 28px;border-radius:16px;overflow:hidden;box-shadow:0 4px 18px rgba(15,23,42,.12);clear:both;';
+
+        function genererLeadIdAide() { return 'aide' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+        var S = { occupation: '', logement: '', revenu: '', travaux: '', delai_travaux: '', leadEnvoye: false, majEnvoyee: false, leadId: genererLeadIdAide() };
+
+        function champChoix(champ, label, iconeLabel, options) {
+          var boutons = options.map(function (opt) {
+            return '<button type="button" class="cme-mf-choix-btn cme-aide-choix" data-champ="' + champ + '" data-valeur="' + opt.valeur + '" style="flex:1 1 130px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border:1.5px solid #e5e7eb;border-radius:10px;background:#fff;font-size:12px;font-weight:600;color:#374151;cursor:pointer;transition:border-color .15s,background .15s,color .15s;text-align:center;">' +
+              (opt.icone ? '<span style="display:inline-flex;">' + opt.icone + '</span>' : '') + opt.texte +
+            '</button>';
+          }).join('');
+          return '<div class="cme-mf-champ" style="margin-bottom:12px;">' +
+            '<label style="display:block;font-weight:600;font-size:12px;color:#374151;margin-bottom:6px;"><span style="display:inline-flex;vertical-align:middle;margin-right:6px;color:' + FORMULAIRE_ACCENT + ';">' + iconeLabel + '</span>' + label + '</label>' +
+            '<div class="cme-aide-choix-groupe" data-groupe="' + champ + '" style="display:flex;flex-wrap:wrap;gap:8px;">' + boutons + '</div>' +
+          '</div>';
+        }
+        function champTexte(champ, label, iconeLabel, type, placeholder, inputmode) {
+          return '<div class="cme-mf-champ" style="margin-bottom:12px;">' +
+            '<label style="display:block;font-weight:600;font-size:12px;color:#374151;margin-bottom:6px;"><span style="display:inline-flex;vertical-align:middle;margin-right:6px;color:' + FORMULAIRE_ACCENT + ';">' + iconeLabel + '</span>' + label + '</label>' +
+            '<input type="' + type + '" class="cme-mf-input" data-champ="' + champ + '" placeholder="' + placeholder + '"' + (inputmode ? ' inputmode="' + inputmode + '"' : '') + ' style="width:100%;box-sizing:border-box;padding:12px 13px;border:1.5px solid #e5e7eb;border-radius:10px;background:#fff;color:#111827;font-size:16px;outline:none;transition:border-color .15s,box-shadow .15s;">' +
+          '</div>';
+        }
+
+        var rgpdHtml =
+          '<label class="cme-mf-rgpd" style="display:flex;align-items:flex-start;gap:8px;margin:2px 0 14px;font-size:12px;color:#6b7280;line-height:1.5;cursor:pointer;">' +
+            '<input type="checkbox" class="cme-mf-rgpd-case" style="margin-top:2px;flex-shrink:0;">' +
+            '<span>J’accepte d’être recontacté(e) par un conseiller et le traitement de mes données, conformément à notre <a href="' + URL_CADRE_LEGAL + '" target="_blank" rel="noopener" style="color:' + FORMULAIRE_FOND2 + ';text-decoration:underline;">politique de confidentialité</a>.</span>' +
+          '</label>';
+
+        var corpsWrap = document.createElement('div');
+        corpsWrap.style.cssText = 'background:#fff;padding:18px 20px 20px;';
+        corpsWrap.innerHTML =
+          '<div class="cme-mf-progression" style="display:flex;gap:6px;margin-bottom:14px;">' +
+            '<span class="cme-aide-point" data-idx="0" style="height:5px;flex:1;border-radius:3px;background:' + FORMULAIRE_ACCENT + ';transition:background .2s;"></span>' +
+            '<span class="cme-aide-point" data-idx="1" style="height:5px;flex:1;border-radius:3px;background:#dbeafe;transition:background .2s;"></span>' +
+            '<span class="cme-aide-point" data-idx="2" style="height:5px;flex:1;border-radius:3px;background:#dbeafe;transition:background .2s;"></span>' +
+          '</div>' +
+          '<div class="cme-aide-page" data-page="0">' +
+            champChoix('occupation', 'Vous êtes', ICONES_AIDE.maison, [
+              { valeur: 'proprietaire_occupant', texte: 'Propriétaire occupant', icone: ICONES_AIDE.maison },
+              { valeur: 'proprietaire_bailleur', texte: 'Propriétaire bailleur', icone: ICONES_AIDE.immeuble },
+              { valeur: 'locataire', texte: 'Locataire', icone: ICONES_AIDE.cle }
+            ]) +
+            champChoix('logement', 'Votre logement est un(e)', ICONES_AIDE.maison, [
+              { valeur: 'maison', texte: 'Maison', icone: ICONES_AIDE.maison },
+              { valeur: 'appartement', texte: 'Appartement', icone: ICONES_AIDE.immeuble }
+            ]) +
+            champChoix('revenu', 'Revenus du foyer (catégorie officielle)', ICONES_AIDE.portefeuille, [
+              { valeur: 'tres_modeste', texte: 'Très modeste' },
+              { valeur: 'modeste', texte: 'Modeste' },
+              { valeur: 'intermediaire', texte: 'Intermédiaire' },
+              { valeur: 'superieur', texte: 'Supérieur' }
+            ]) +
+            champTexte('code_postal', 'Code postal', ICONES_AIDE.pin, 'text', 'Ex : 75001', 'numeric') +
+            champTexte('prenom', 'Comment devons-nous vous appeler ?', ICONES_AIDE.personne, 'text', 'Votre prénom') +
+            champTexte('telephone', 'Sur quel numéro vous rappeler ?', ICONES_AIDE.telephone, 'tel', 'Votre téléphone', 'tel') +
+            rgpdHtml +
+            '<div class="cme-aide-erreur" data-page="0" style="color:#dc2626;font-size:13px;margin-bottom:10px;display:none;"></div>' +
+            '<button type="button" class="cme-mf-suiv cme-aide-suivant" data-page="0" style="width:100%;background:' + FORMULAIRE_ACCENT + ';color:#1f2937;font-weight:700;font-size:16px;padding:13px 24px;border:none;border-radius:9px;cursor:pointer;">Continuer →</button>' +
+          '</div>' +
+          '<div class="cme-aide-page" data-page="1" style="display:none;">' +
+            champChoix('travaux', 'Type de travaux envisagés', ICONES_AIDE.outil, [
+              { valeur: 'isolation', texte: 'Isolation' },
+              { valeur: 'pompe_a_chaleur', texte: 'Pompe à chaleur' },
+              { valeur: 'chauffe_eau_thermo', texte: 'Chauffe-eau thermodynamique' },
+              { valeur: 'renovation_globale', texte: 'Rénovation globale' },
+              { valeur: 'autre', texte: 'Autre' }
+            ]) +
+            champTexte('personnes', 'Nombre de personnes dans le foyer', ICONES_AIDE.personne, 'number', 'Ex : 4', 'numeric') +
+            champChoix('delai_travaux', 'Quand envisagez-vous les travaux ?', ICONES_AIDE.calendrier, [
+              { valeur: '3_mois', texte: 'Dans les 3 mois' },
+              { valeur: '6_mois', texte: 'Dans les 6 mois' },
+              { valeur: 'plus_tard', texte: 'Plus tard' }
+            ]) +
+            '<div class="cme-aide-erreur" data-page="1" style="color:#dc2626;font-size:13px;margin-bottom:10px;display:none;"></div>' +
+            '<div style="display:flex;gap:10px;">' +
+              '<button type="button" class="cme-aide-retour" data-vers="0" style="flex:0 0 auto;background:#fff;color:#374151;font-weight:600;font-size:14px;padding:13px 16px;border:1.5px solid #e5e7eb;border-radius:9px;cursor:pointer;">← Modifier</button>' +
+              '<button type="button" class="cme-mf-suiv cme-aide-suivant" data-page="1" style="flex:1;background:' + FORMULAIRE_ACCENT + ';color:#1f2937;font-weight:700;font-size:16px;padding:13px 24px;border:none;border-radius:9px;cursor:pointer;">Voir mon estimation →</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="cme-aide-page" data-page="2" style="display:none;"></div>';
+
+        function majProgression(idx) {
+          var points = corpsWrap.querySelectorAll('.cme-aide-point');
+          for (var k = 0; k < points.length; k++) { points[k].style.background = k <= idx ? FORMULAIRE_ACCENT : '#dbeafe'; }
+        }
+        function afficherErreur(page, msg) {
+          var el = corpsWrap.querySelector('.cme-aide-erreur[data-page="' + page + '"]');
+          if (!el) { return; }
+          if (msg) { el.textContent = msg; el.style.display = 'block'; } else { el.style.display = 'none'; }
+        }
+        function allerPage(idx) {
+          var pages = corpsWrap.querySelectorAll('.cme-aide-page');
+          for (var k = 0; k < pages.length; k++) { pages[k].style.display = (parseInt(pages[k].getAttribute('data-page'), 10) === idx) ? '' : 'none'; }
+          majProgression(idx);
+        }
+        corpsWrap.addEventListener('click', function (evt) {
+          var btnChoix = evt.target.closest ? evt.target.closest('.cme-aide-choix') : null;
+          if (btnChoix) {
+            var groupe = btnChoix.getAttribute('data-champ');
+            var valeur = btnChoix.getAttribute('data-valeur');
+            S[groupe] = valeur;
+            var freres = btnChoix.parentNode.querySelectorAll('.cme-aide-choix');
+            for (var k = 0; k < freres.length; k++) {
+              var actif = freres[k] === btnChoix;
+              freres[k].style.borderColor = actif ? FORMULAIRE_ACCENT : '#e5e7eb';
+              freres[k].style.background = actif ? 'rgba(245,158,11,.15)' : '#fff';
+              freres[k].style.color = actif ? '#92400e' : '#374151';
+            }
+            return;
+          }
+          var btnRetour = evt.target.closest ? evt.target.closest('.cme-aide-retour') : null;
+          if (btnRetour) { allerPage(parseInt(btnRetour.getAttribute('data-vers'), 10)); return; }
+          var btnNouvelle = evt.target.closest ? evt.target.closest('.cme-aide-nouvelle') : null;
+          if (btnNouvelle) {
+            S.leadEnvoye = false;
+            S.majEnvoyee = false;
+            S.leadId = genererLeadIdAide();
+            var inputs = corpsWrap.querySelectorAll('.cme-mf-input');
+            for (var m = 0; m < inputs.length; m++) { inputs[m].value = ''; }
+            var rgpdCase = corpsWrap.querySelector('.cme-mf-rgpd-case');
+            if (rgpdCase) { rgpdCase.checked = false; }
+            var choixActifs = corpsWrap.querySelectorAll('.cme-aide-choix');
+            for (var p = 0; p < choixActifs.length; p++) {
+              choixActifs[p].style.borderColor = '#e5e7eb'; choixActifs[p].style.background = '#fff'; choixActifs[p].style.color = '#374151';
+            }
+            S.occupation = ''; S.logement = ''; S.revenu = ''; S.travaux = ''; S.delai_travaux = '';
+            allerPage(0);
+            return;
+          }
+          var btnSuivant = evt.target.closest ? evt.target.closest('.cme-aide-suivant') : null;
+          if (btnSuivant) {
+            var pageNum = parseInt(btnSuivant.getAttribute('data-page'), 10);
+            if (pageNum === 0) { validerEtPasserPage1(); }
+            else if (pageNum === 1) { validerEtAfficherEstimation(); }
+          }
+        });
+        corpsWrap.addEventListener('keydown', function (evt) {
+          if (evt.key !== 'Enter') { return; }
+          evt.preventDefault();
+          var pageVisible = corpsWrap.querySelector('.cme-aide-page:not([style*="display: none"])');
+          var btn = pageVisible ? pageVisible.querySelector('.cme-aide-suivant') : null;
+          if (btn) { btn.click(); }
+        });
+
+        var valeurs = {};
+        function lireChamp(champ) {
+          var input = corpsWrap.querySelector('.cme-mf-input[data-champ="' + champ + '"]');
+          return input ? input.value.trim() : '';
+        }
+        function validerEtPasserPage1() {
+          valeurs.code_postal = lireChamp('code_postal');
+          valeurs.prenom = lireChamp('prenom');
+          valeurs.telephone = lireChamp('telephone');
+          valeurs.occupation = S.occupation;
+          valeurs.logement = S.logement;
+          valeurs.revenu = S.revenu;
+          var erreur = '';
+          if (!S.occupation) { erreur = 'Merci de préciser votre statut d’occupation.'; }
+          else if (!S.logement) { erreur = 'Merci de préciser votre type de logement.'; }
+          else if (!S.revenu) { erreur = 'Merci de préciser votre tranche de revenus.'; }
+          else if (valeurs.code_postal.replace(/\D/g, '').length !== 5) { erreur = 'Code postal invalide.'; }
+          else if (valeurs.prenom.length < 2) { erreur = 'Entrez vos nom et prénom.'; }
+          else if (valeurs.telephone.replace(/\D/g, '').length < 8) { erreur = 'Numéro invalide.'; }
+          else {
+            var rgpdCase = corpsWrap.querySelector('.cme-aide-page[data-page="0"] .cme-mf-rgpd-case');
+            if (!rgpdCase || !rgpdCase.checked) { erreur = 'Merci d’accepter la politique de confidentialité pour continuer.'; }
+          }
+          if (erreur) { afficherErreur(0, erreur); return; }
+          afficherErreur(0, '');
+          // Capture du lead des la fin de l'etape 1 (profil+coordonnees+RGPD),
+          // meme principe que le comparateur gaz/electricite et le simulateur
+          // solaire, corriges le meme jour.
+          if (!S.leadEnvoye) { S.leadEnvoye = true; envoyerLeadAide(valeurs, null, 'create', S.leadId); }
+          allerPage(1);
+        }
+        function validerEtAfficherEstimation() {
+          valeurs.travaux = S.travaux;
+          valeurs.personnes = lireChamp('personnes');
+          valeurs.delai_travaux = S.delai_travaux;
+          var erreur = '';
+          if (!S.travaux) { erreur = 'Merci de préciser le type de travaux envisagés.'; }
+          else if (!(parseFloat(valeurs.personnes) >= 1)) { erreur = 'Nombre de personnes invalide.'; }
+          else if (!S.delai_travaux) { erreur = 'Merci de préciser l’horizon des travaux.'; }
+          if (erreur) { afficherErreur(1, erreur); return; }
+          afficherErreur(1, '');
+          var estimation = calculerEstimationAide(valeurs.revenu, valeurs.travaux);
+          // Completion de la MEME ligne Sheets (pas une 2e ligne) -- voir
+          // envoyerLeadAide()/mettreAJourLigneAide(). Aucun appel Cloud Run
+          // pour ce cas (limitation "streaming buffer" BigQuery, voir
+          // cme-tracking-conversion.php) : BigQuery garde la ligne de l'etape 1.
+          if (!S.majEnvoyee) { S.majEnvoyee = true; envoyerLeadAide(valeurs, estimation, 'update', S.leadId); }
+          afficherEstimation(estimation);
+          allerPage(2);
+        }
+        function tuile(icone, valeur, libelle) {
+          return '<div style="background:#f9fafb;border:1px solid #f1f5f9;border-radius:12px;padding:14px;text-align:center;">' +
+            '<div style="display:inline-flex;color:' + FORMULAIRE_ACCENT + ';margin-bottom:6px;">' + icone + '</div>' +
+            '<div style="font-weight:800;font-size:19px;color:#111827;">' + valeur + '</div>' +
+            '<div style="font-size:11px;color:#6b7280;margin-top:2px;">' + libelle + '</div>' +
+          '</div>';
+        }
+        function afficherEstimation(estimation) {
+          var pageEl = corpsWrap.querySelector('.cme-aide-page[data-page="2"]');
+          pageEl.innerHTML =
+            '<div style="text-align:center;padding:4px 0 16px;">' +
+              '<div style="display:inline-flex;">' + ICONES_AIDE.coche + '</div>' +
+              '<div style="font-weight:700;font-size:15px;color:#111827;margin-top:8px;">Votre estimation est prête</div>' +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">' +
+              tuile(ICONES_AIDE.euro, estimation.montant_aide_eur.toLocaleString('fr-FR') + ' €', 'Montant d’aide estimé') +
+              tuile(ICONES_AIDE.pourcentage, estimation.taux_prise_en_charge_pct + ' %', 'Taux de prise en charge') +
+              tuile(ICONES_AIDE.portefeuille, estimation.reste_a_charge_eur.toLocaleString('fr-FR') + ' €', 'Reste à charge estimé') +
+              tuile(ICONES_AIDE.horloge, estimation.delai_versement_mois + ' mois', 'Délai de versement estimé') +
+            '</div>' +
+            '<div style="font-size:11px;color:#9ca3af;line-height:1.5;margin-bottom:14px;">Estimation indicative basée sur les barèmes nationaux (MaPrimeRénov’, CEE). Un conseiller affine ce montant selon votre dossier complet.</div>' +
+            '<div style="display:flex;gap:10px;">' +
+              '<button type="button" class="cme-aide-retour" data-vers="1" style="flex:0 0 auto;background:#fff;color:#374151;font-weight:600;font-size:14px;padding:13px 16px;border:1.5px solid #e5e7eb;border-radius:9px;cursor:pointer;">← Modifier</button>' +
+              '<button type="button" class="cme-aide-nouvelle" style="flex:1;background:#fff;color:' + FORMULAIRE_FOND2 + ';font-weight:700;font-size:14px;padding:13px 16px;border:1.5px solid ' + FORMULAIRE_FOND2 + ';border-radius:9px;cursor:pointer;">Nouvelle simulation</button>' +
+            '</div>';
+        }
+
+        d.innerHTML =
+          '<div style="background:linear-gradient(135deg,' + FORMULAIRE_FOND1 + ',' + FORMULAIRE_FOND2 + ');padding:18px 20px 16px;">' +
+            '<div style="color:#fff;font-weight:800;font-size:17px;line-height:1.3;margin-bottom:6px;">Votre simulation d’aides personnalisée</div>' +
+            '<div style="color:rgba(255,255,255,.7);font-size:12px;display:flex;align-items:center;gap:5px;"><span style="display:inline-flex;">' + ICONES_AIDE.cadenas + '</span> Vos données restent confidentielles · un conseiller vous recontacte sous 24h</div>' +
+          '</div>';
+        d.appendChild(corpsWrap);
+        return d;
+      }
+
+      // ── Widget dedie EN TETE D'ARTICLE (09/12/2026, demande operateur
+      // explicite : "monter nos simulateurs de chaque silo, juste en-dessous
+      // du titre H1") -- remplace l'ancien mecanisme qui substituait le
+      // widget au 1er EMPLACEMENT PERIODIQUE (position variable, apres
+      // ~230-400 mots selon la longueur des paragraphes, voir l'historique
+      // de ce fichier). Desormais insere en tout debut de `.entry-content`
+      // (le H1 vit hors de cette zone, dans le theme, juste au-dessus) --
+      // DECOUPLE du comptage de mots : la campagne periodique de
+      // mini-formulaires "contact" ci-dessous n'est plus raccourcie d'une
+      // occurrence par ce widget, les deux mecanismes sont independants.
+      var widgetEnTetePose = null;
+      (function () {
+        var energieWidget = energieWidgetPour(prefixe);
+        var estComparateur = comparateurDisponible() && (energieWidget !== null);
+        var estSolaire = (prefixe === 'solaire');
+        var estAide = aideWidgetDisponible(prefixe);
+        if (!estComparateur && !estSolaire && !estAide) { return; }
+        var fragment = document.createDocumentFragment();
+        var compEl = null;
+        if (estSolaire) {
+          fragment.appendChild(creerCtaSimulateurSolaire());
+          fragment.appendChild(creerSimulateurSolaire());
+          widgetEnTetePose = 'solaire';
+        } else if (estAide) {
+          fragment.appendChild(creerCtaSimulateurAide(prefixe));
+          fragment.appendChild(creerSimulateurAide());
+          widgetEnTetePose = 'aide';
+        } else {
+          // 09/12/2026 : deux elements inseres (CTA + widget), au lieu d'un
+          // seul -- voir creerCtaComparateur() plus haut.
+          fragment.appendChild(creerCtaComparateur(energieWidget));
+          compEl = creerComparateur(energieWidget);
+          fragment.appendChild(compEl);
+          widgetEnTetePose = 'comparateur-' + energieWidget;
+        }
+        // initialiserComparateur() a besoin que compEl soit deja attache au
+        // document (son propre code interroge document.getElementById) --
+        // insere le fragment D'ABORD, initialise ENSUITE.
+        zone.insertBefore(fragment, zone.firstChild);
+        if (compEl) { initialiserComparateur(compEl.id); }
+      })();
+
       var enfants = enfantsEffectifs(zone);   // "deplie" les blocs Colonnes -- voir docblock, correctif du 04/11/2026
       var i;
       // apres[i] : mots restant apres l'element i avant le prochain formulaire existant (ou la fin)
@@ -1944,7 +2323,6 @@ add_action('wp_footer', function () {
       // prochainSeuilContact() dans les REGLAGES plus haut.
       var totalMotsVus = 0;
       var poses = 0;
-      var comparateurPose = false;   // true si le 1er emplacement a bien recu le comparateur (pas le mini-formulaire)
       for (i = 0; i < enfants.length; i++) {
         var el = enfants[i];
         if (estCta(el)) { continue; }
@@ -1959,34 +2337,11 @@ add_action('wp_footer', function () {
         // enfantsEffectifs() plus haut) -- insertBefore exige le PARENT REEL
         // de l'element de reference, jamais `zone` directement (qui echouerait
         // silencieusement/leverait si suivantEl n'est pas son enfant direct).
-        var energieWidget = energieWidgetPour(prefixe, segments[1]);
-        var premierSlot = (poses === 0) && comparateurDisponible() && (energieWidget !== null);
-        // Simulateur solaire (09/12/2026) : meme emplacement/principe que le
-        // comparateur gaz/electricite ci-dessus, mais sur tout le silo Solaire
-        // (pas de notion d'energie a verrouiller ici) -- voir docblock de
-        // creerSimulateurSolaire() plus haut. Entierement auto-suffisant (pas
-        // de comparateurDisponible() a verifier, aucune dependance externe).
-        var solairePremierSlot = (poses === 0) && (prefixe === 'solaire');
-        if (solairePremierSlot) {
-          var ctaSolEl = creerCtaSimulateurSolaire();
-          suivantEl.parentNode.insertBefore(ctaSolEl, suivantEl);
-          var solEl = creerSimulateurSolaire();
-          suivantEl.parentNode.insertBefore(solEl, suivantEl);
-          comparateurPose = true;
-        } else if (premierSlot) {
-          // 09/12/2026 : deux elements inseres a cette position desormais
-          // (CTA + widget), au lieu d'un seul -- voir creerCtaComparateur()
-          // plus haut.
-          var ctaEl = creerCtaComparateur(energieWidget);
-          suivantEl.parentNode.insertBefore(ctaEl, suivantEl);
-          var compEl = creerComparateur(energieWidget);
-          suivantEl.parentNode.insertBefore(compEl, suivantEl);
-          initialiserComparateur(compEl.id);
-          comparateurPose = true;
-        } else {
-          var elementAInserer = creer(poses + 1, 'contact');
-          suivantEl.parentNode.insertBefore(elementAInserer, suivantEl);
-        }
+        // Note (09/12/2026) : le widget dedie (comparateur/solaire/aide) n'est
+        // plus pose ici, voir plus haut -- cette boucle ne gere plus QUE les
+        // mini-formulaires "contact" periodiques.
+        var elementAInserer = creer(poses + 1, 'contact');
+        suivantEl.parentNode.insertBefore(elementAInserer, suivantEl);
         poses++;
       }
 
@@ -2005,7 +2360,7 @@ add_action('wp_footer', function () {
       }
 
       if (MODE === 'apercu' && window.console) {
-        window.console.log('cme-cta60 : ' + poses + ' formulaire(s) contact pose(s) (dont 1er = comparateur : ' + comparateurPose + '), ' + posesAppel + ' formulaire(s) appel pose(s), silo ' + prefixe);
+        window.console.log('cme-cta60 : widget de tete = ' + (widgetEnTetePose || 'aucun') + ', ' + poses + ' formulaire(s) contact pose(s), ' + posesAppel + ' formulaire(s) appel pose(s), silo ' + prefixe);
       }
     } catch (e) {
       if (window.console) { window.console.error('cme-cta60 : erreur ignoree', e); }

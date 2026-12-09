@@ -3,7 +3,7 @@
  * Plugin Name: CME Comparateur Énergie
  * Plugin URI:  https://www.comprendre-mon-energie.fr
  * Description: Comparateur gaz & électricité — v3.0 vanilla JS, design complet, zéro conflit WordPress
- * Version:     3.4.8
+ * Version:     3.4.9
  * Author:      CME
  * License:     GPL-2.0+
  */
@@ -260,16 +260,16 @@ function cme_cmp_enqueue_assets(){
     $chemin = wp_parse_url(get_permalink($post->ID), PHP_URL_PATH);
     $segments = $chemin ? array_values(array_filter(explode('/', $chemin))) : array();
     $prefixe = isset($segments[0]) ? $segments[0] : '';
-    $sous_silo = isset($segments[1]) ? $segments[1] : '';
-    // ETENDU le 09/12/2026 (demande operateur, voir cme-cta-progressifs.php
-    // energieWidgetPour() -- a garder synchronise manuellement avec cette
-    // fonction-la, meme perimetre, deux implementations PHP/JS distinctes) :
-    // les sous-silos "Chèque énergie" ET "MaPrimeRénov'" (silo Aide
-    // Energetique, prefixe 'aide-energetique', ce dernier ajoute plus tard
-    // le meme jour) recoivent desormais aussi le widget -- seuls sous-silos
-    // hors Gaz/Electricite a en beneficier.
-    $est_un_article_cible = in_array($prefixe, array('gaz', 'electricite'), true)
-      || ($prefixe === 'aide-energetique' && in_array($sous_silo, array('cheque-energie', 'maprimerenov'), true));
+    // RETRECI le 09/12/2026 en soiree (demande operateur, "unifier
+    // l'architecture") : "Chèque énergie"/"MaPrimeRénov'" (silo Aide
+    // Energetique), ajoutes le meme jour plus tot, sont RETIRES d'ici --
+    // ils recoivent desormais le nouveau simulateur d'aides dedie (voir
+    // cme-cta-progressifs.php, aideWidgetDisponible()/creerSimulateurAide()),
+    // pas ce comparateur electricite. Perimetre a nouveau Gaz/Electricite
+    // seulement -- a garder synchronise manuellement avec
+    // energieWidgetPour() cote cme-cta-progressifs.php (deux
+    // implementations PHP/JS distinctes, aucune constante partagee).
+    $est_un_article_cible = in_array($prefixe, array('gaz', 'electricite'), true);
   }
   if (!$a_le_shortcode && !$est_un_article_cible) return;
   $assets_dir = plugin_dir_path(__FILE__).'assets/';

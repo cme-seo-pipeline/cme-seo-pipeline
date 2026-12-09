@@ -9057,14 +9057,237 @@ extraction du bloc JS de `cme-cta-progressifs.php` et `node --check`
 6 scénarios dont des cas limites) — tous dans les bornes attendues,
 aucune erreur numérique.
 
-**Pas encore déployé** — même rituel que pour tout autre modification de
-ces deux mu-plugins : `cloudshell download` depuis un clone frais,
-`.bak` horodaté, upload dans `/wp-content/mu-plugins/`, purge des 2
-caches LiteSpeed, vérification avec `?t=$RANDOM` sur un article Solaire
-réel (les 3 écrans doivent s'enchaîner, le widget comparateur/mini-
-formulaire standard ne doit apparaître sur AUCUN article Solaire). Test
-de bout en bout à faire une fois déployé : remplir les 3 écrans jusqu'à
-l'estimation, confirmer la ligne dans `leads_convertis`
-(`tool='simulateur-solaire-lead'`) et dans l'onglet Sheets, puis nettoyer
-le lead de test (même procédure que les autres leads de test de ce
-projet).
+**Déployé et validé en conditions réelles le 09/12/2026** — les 3 écrans
+s'enchaînent correctement sur un article Solaire réel, rendu conforme au
+prototype. Deux bugs trouvés par l'opérateur sur ce test réel, corrigés
+le jour même :
+1. **Espacement** : le bandeau CTA ("Panneaux solaires : obtenez votre
+   devis gratuit...") touchait directement la carte du simulateur, sans
+   marge — `creerCtaSimulateurSolaire()` reprenait la marge basse
+   NÉGATIVE de `creerCtaComparateur()` (`-10px`, bandeau collé au
+   widget, correct pour ce dernier mais pas pour le solaire). Corrigé en
+   marge positive (`14px`) pour ce bandeau précis uniquement —
+   `creerCtaComparateur()`, déjà en prod sans plainte, non touché.
+2. **Lead capturé uniquement en BigQuery, jamais dans Sheets, et reçu
+   trop tard** : le lead n'était envoyé qu'à la fin de l'étape 2
+   (`validerEtAfficherEstimation()`), pas à la fin de l'étape 1 comme
+   demandé — contredisait l'intention même du chantier (ne pas perdre un
+   visiteur qui abandonne avant la consommation). **Corrigé** : l'envoi
+   est désormais déclenché dans `validerEtPasserPage1()`, juste après la
+   validation du profil/RGPD (`envoyerLeadSolaire(valeurs, null)`) ;
+   l'étape 2 ne calcule plus que l'estimation affichée à l'écran, sans
+   second envoi réseau (évite un doublon de ligne `leads_convertis`).
+   **Root cause distincte du côté Sheets** : `cme-tracking-conversion.php`
+   contenait déjà l'ajout de `'simulateur-solaire-lead'` à la liste
+   blanche du relais Google Sheets (commit du même jour que le widget),
+   mais **n'avait jamais été redéployé en cPanel** — le fichier live
+   servait encore l'ancienne liste blanche sans cet outil, d'où l'absence
+   totale dans Sheets malgré le code déjà committé. Les deux fichiers
+   (`cme-cta-progressifs.php` + `cme-tracking-conversion.php`) ont été
+   redéployés ensemble.
+
+## Simulateur solaire — complétion de la même ligne Sheets à l'étape 2 (09/12/2026, suite)
+
+Une fois le correctif ci-dessus déployé, l'opérateur a signalé un
+manque : la ligne Sheets restait incomplète (seules les données de
+l'étape 1 — profil/coordonnées), les données de l'étape 2 (consommation/
+estimation) n'y arrivaient jamais. **Décision opérateur, tranchée par
+question explicite** (coût d'une mauvaise architecture trop élevé pour
+deviner, même discipline que les autres chantiers de ce projet) : **une
+seule ligne Sheets par simulation, complétée en place** — pas une 2ᵉ
+ligne distincte (option plus simple techniquement, écartée explicitement
+par l'opérateur : "une seule ligne, en fait on a déjà la feuille sheets
+déjà existante avec son projet appsscript").
+
+**Contrainte technique identifiée et communiquée avant d'implémenter** :
+une vraie mise à jour DML (`UPDATE`) de la ligne BigQuery déjà insérée
+quelques secondes/minutes plus tôt se heurterait à la limitation
+**"streaming buffer"** de BigQuery — `UPDATE`/`DELETE` refusés sur une
+ligne récemment insérée par flux (`insert_rows_json`), fenêtre de
+~90 minutes. Le délai réel entre étape 1 et étape 2 d'un même visiteur
+(quelques secondes à quelques minutes) tombe systématiquement dans
+cette fenêtre — une mise à jour BigQuery immédiate échouerait donc
+presque à chaque fois. **Décision retenue** : BigQuery garde uniquement
+la ligne de l'étape 1 (profil) pour cet outil ; Google Sheets, qui n'a
+aucune limitation de ce type, reçoit la vraie mise à jour en place.
+
+**Mécanisme implémenté** (`wordpress-mu-plugins/cme-cta-progressifs.php`,
+`wordpress-mu-plugins/cme-tracking-conversion.php`,
+`apps-scripts/cme-formulaire-article-leads.gs`) :
+- Un `lead_id` technique (ex. `sol1a2b3c...`) est généré une fois par
+  instance de widget (`S.leadId`), jamais affiché au visiteur,
+  régénéré uniquement sur "Nouvelle simulation".
+- `envoyerLeadSolaire(valeurs, estimation, action, leadId)` envoie
+  désormais `action: 'create'` (fin étape 1, comme avant) puis
+  `action: 'update'` (fin étape 2, même `lead_id`) — deux appels
+  réseau, mais une seule ligne Sheets au final.
+- `cme_relayer_log_lead()` (`cme-tracking-conversion.php`) saute
+  l'appel Cloud Run quand `action === 'update'` (voir la contrainte
+  ci-dessus) — le relais Sheets, lui, reçoit les deux appels sans
+  distinction (son whitelist `in_array($outil, [...])` ne change pas).
+- `cme-formulaire-article-leads.gs` : 8 nouvelles colonnes en toute fin
+  de ligne (7 champs solaire vides à l'étape 1, remplis à l'étape 2, +
+  1 colonne technique "ID technique (solaire)", écrite dès l'étape 1,
+  qui sert de clé de recherche). `doGet()` route vers
+  `ecrireSheet(d)` (création) ou `mettreAJourLigneSolaire(d)` (mise à
+  jour, recherche la ligne par `lead_id` dans les 500 dernières lignes,
+  complète les 7 colonnes en place) selon `d.action`.
+
+**Validé en conditions réelles** avant de passer au chantier suivant.
+
+## Déploiement unifié : repositionnement de tous les widgets + nouveau simulateur d'aides énergétiques (09/12/2026, soirée)
+
+Suite directe, même soirée. Demande opérateur en deux volets, posée
+explicitement **avant tout déploiement** du correctif précédent ("avant
+de faire quoi que ce soit... on déploie le tout une bonne fois") :
+
+1. **Nouveau simulateur, 3ᵉ silo dédié** : *"on doit monter nos
+   simulateurs de chaque silo, juste en-dessous du titre H1 et pour
+   celui d'aide on le déploie pour renovation-energetique, aussi même
+   mécanisme même dimension. Donc chèque-energie + maprimerenov doivent
+   reprendre leur simulateur aide celui qu'on vient validé"* — objectif
+   explicite : *"unifier l'architecture : 3 silos chacun son simulateur
+   dédié, même pour chèque-energie et maprimerenov ils vont contenir
+   leur simulateur."*
+2. **Repositionnement** : tous les widgets dédiés (comparateur
+   gaz/électricité, solaire, et le nouvel aides) doivent remonter **en
+   tête d'article, juste sous le H1** — et non plus au 1er emplacement
+   PÉRIODIQUE (position variable, après ~230-400 mots selon la longueur
+   des paragraphes, héritée du mini-formulaire "contact").
+
+### Prototype validé avant tout code (même discipline que le solaire)
+
+Canvas Design (3 artboards, même structure que le solaire : Mon
+profil/Mon projet/Estimation), publié à
+`https://claude.ai/artifact/JNB5BtL6ppaqv84yuzkPTj`, **approuvé tel quel
+par l'opérateur** le 09/12/2026 ("excellent travail").
+
+**Champs retenus** (profil adapté au domaine des aides, pas repris du
+solaire) :
+- Mon profil : statut d'occupation (propriétaire occupant/bailleur,
+  locataire), type de logement, tranche de revenus (4 catégories
+  OFFICIELLES MaPrimeRénov' : très modeste/modeste/intermédiaire/
+  supérieur — pas un montant précis, plus fiable à déclarer et moins
+  intrusif), code postal, coordonnées (prénom/téléphone), RGPD.
+- Mon projet : type de travaux envisagés (isolation/pompe à
+  chaleur/chauffe-eau thermodynamique/rénovation globale/autre),
+  nombre de personnes du foyer, horizon des travaux (3 mois/6 mois/plus
+  tard — signal de qualification du lead pour l'opérateur).
+- Estimation : 4 tuiles (montant d'aide estimé, taux de prise en charge,
+  reste à charge, délai de versement), disclaimer explicite, **aucune
+  courbe, aucun PDF**.
+
+### Implémentation
+
+**Repositionnement — découplage des deux mécanismes**
+(`wordpress-mu-plugins/cme-cta-progressifs.php`, fonction `demarrer()`) :
+avant ce chantier, le widget dédié (comparateur/solaire) **remplaçait**
+le 1er emplacement périodique de la boucle de comptage de mots
+(`poses === 0`) — sa position dépendait donc de la longueur des
+paragraphes précédents. Désormais, un bloc exécuté **avant** la boucle
+insère le widget dédié (CTA + widget) directement en tête de
+`.entry-content` (`zone.insertBefore(fragment, zone.firstChild)`) — le
+H1 vivant hors de cette zone (dans le thème, juste au-dessus), ceci
+place visuellement le widget juste sous le H1, quelle que soit la
+longueur du contenu qui suit. La boucle périodique de mini-formulaires
+"contact" continue de tourner exactement comme avant, mais **n'est plus
+raccourcie d'une occurrence** par le widget dédié — les deux mécanismes
+sont désormais totalement indépendants (un article Gaz/Électricité/
+Solaire/Aide a donc, en pratique, un élément de plus au total qu'avant
+ce chantier : le widget en tête, en plus de toute la campagne
+périodique inchangée).
+
+**Nouveau simulateur `creerSimulateurAide()`/`creerCtaSimulateurAide()`** —
+architecture rigoureusement identique à `creerSimulateurSolaire()`
+(auto-suffisant, aucun plugin/script externe, capture du lead en fin
+d'étape 1 via `envoyerLeadAide()`, complétion de la même ligne Sheets en
+fin d'étape 2 via `action: 'update'`, mêmes garde-fous anti-double-envoi) :
+- `aideWidgetDisponible(prefixe)` : `true` pour `'aide-energetique'`
+  **et** `'renovation-energetique'` — même widget, mêmes dimensions,
+  demande explicite de l'opérateur ("même mécanisme même dimension").
+- Bandeau CTA : couleur/icône dynamiques via `COULEUR_PAR_PREFIXE[prefixe]`
+  (violet/bouclier pour Aide Énergétique, teal/maison pour Rénovation
+  Énergétique — déjà distincts depuis le reskin du 01/12/2026), pas de
+  nouvelle table de couleurs.
+- `calculerEstimationAide(revenu, travaux)` : ratios indicatifs 2026,
+  **pas un devis** — taux de prise en charge par tranche de revenu
+  inspirés des paliers RÉELS MaPrimeRénov' (très modeste 70%, modeste
+  50%, intermédiaire 30%, supérieur 15% — simplifié, ignore le statut
+  d'occupation et le détail exact du geste), coût moyen indicatif par
+  type de travaux (isolation 7000€, pompe à chaleur 12000€, chauffe-eau
+  thermo 4500€, rénovation globale 28000€, autre 8000€). Testé en
+  isolation (4 combinaisons + 1 cas limite revenu/travaux inconnus) :
+  toutes les sommes/taux dans des bornes cohérentes.
+
+**`energieWidgetPour()` resserré** (`cme-cta-progressifs.php`) : les
+2 cas spéciaux ajoutés le matin même (Chèque énergie/MaPrimeRénov' →
+comparateur électricité) sont **retirés** — ces 2 sous-silos reçoivent
+désormais le nouveau simulateur aide comme tout le reste du silo Aide
+Énergétique, via `aideWidgetDisponible()`. `energieWidgetPour()` ne
+couvre plus que Gaz/Électricité.
+
+**`comparateur-energie.php`** (`cme_cmp_enqueue_assets()`, le gate qui
+décide si le CSS/JS du comparateur se chargent sur une page) : même
+retrait synchronisé — ne couvre plus que Gaz/Électricité (le chargement
+CSS/JS du comparateur ne doit évidemment plus avoir lieu sur les
+articles Chèque énergie/MaPrimeRénov', qui n'affichent plus ce widget).
+Version plugin `3.4.8` → `3.4.9` (marqueur de vérification post-déploiement).
+
+**`cme-tracking-conversion.php`** : `'simulateur-aide-lead'` ajouté à la
+liste blanche du relais Google Sheets, même mécanisme create/update par
+`lead_id` que `simulateur-solaire-lead`.
+
+**`apps-scripts/cme-formulaire-article-leads.gs`** :
+- Colonne technique renommée `"ID technique (solaire)"` →
+  `"ID technique (simulateur)"` (PARTAGÉE par solaire et aide — les
+  `lead_id` des deux outils sont préfixés différemment, `sol*`/`aide*`,
+  donc jamais de collision possible malgré la colonne commune ;
+  renommage sans aucun risque de migration puisque le chantier
+  solaire-Sheets n'a jamais été déployé en conditions réelles avant ce
+  renommage).
+- 7 nouvelles colonnes aide (type de travaux/personnes/horizon,
+  montant d'aide/taux/reste à charge/délai de versement estimés),
+  même convention que les 7 colonnes solaire.
+- Fonction `trouverLigneParLeadId(sheet, leadId, limite)` **factorisée**
+  (recherche par `lead_id` dans les N dernières lignes) — réutilisée par
+  `mettreAJourLigneSolaire()` ET la nouvelle `mettreAJourLigneAide()`,
+  plutôt que dupliquée.
+- `doGet()` route désormais `action==='update'` vers
+  `mettreAJourLigneAide()` ou `mettreAJourLigneSolaire()` selon `d.tool`.
+
+**Validation** : `php -l` sur les 2 fichiers PHP (OK), extraction du
+bloc JS de `cme-cta-progressifs.php` et `node --check` (OK), `node
+--check` sur le `.gs` modifié (OK), test isolé du moteur de calcul
+(`calculerEstimationAide()`, 4 cas + 1 edge case) et de
+`aideWidgetDisponible()` (5 cas), test isolé des index de colonnes
+Sheets (vérifie que les 27 colonnes au total s'alignent exactement,
+aucun décalage silencieux entre `HEADERS` et les tableaux de valeurs
+écrits par `ecrireSheet()`/`mettreAJourLigneSolaire()`/
+`mettreAJourLigneAide()`).
+
+**Pas encore déployé** — 4 fichiers sur 2 emplacements distincts :
+1. `wordpress-mu-plugins/cme-cta-progressifs.php` → cPanel (clone frais,
+   `.bak` horodaté, upload, purge des 2 caches LiteSpeed).
+2. `wordpress-mu-plugins/cme-tracking-conversion.php` → cPanel, même lot.
+3. `wordpress-plugins/comparateur-energie/comparateur-energie.php` →
+   cPanel, dans le dossier du plugin déjà actif (même procédure que le
+   07/12/2026 : renommer le dossier en `.bak`, uploader le nouveau sous
+   le même nom — jamais désactiver/réactiver). Vérifier le passage de
+   version 3.4.8 → **3.4.9** en wp-admin → Extensions.
+4. `apps-scripts/cme-formulaire-article-leads.gs` → script.google.com,
+   dans le projet Apps Script déjà dédié ("CME Leads Formulaire
+   Article" — PAS le projet partagé "CME Leads Comparateur", piège déjà
+   documenté le 07/12/2026), redéploiement de la version existante
+   (URL `/exec` inchangée).
+
+**Test de bout en bout à faire une fois déployé, sur chacun des 5 types
+d'articles concernés** (Gaz, Électricité, Solaire, Aide Énergétique
+— y compris un article Chèque énergie/MaPrimeRénov' pour confirmer le
+nouveau routage —, Rénovation Énergétique) : le widget dédié apparaît
+bien juste sous le H1 (plus au milieu du corps de texte), la campagne
+périodique de mini-formulaires "contact" continue de fonctionner plus
+bas dans l'article, et pour Aide/Rénovation : remplir les 3 écrans
+jusqu'à l'estimation, confirmer la ligne dans `leads_convertis`
+(`tool='simulateur-aide-lead'`) et la complétion de la même ligne dans
+l'onglet Sheets, puis nettoyer le lead de test (même procédure que les
+autres leads de test de ce projet).

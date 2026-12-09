@@ -94,23 +94,37 @@ var HEADERS = [
   // Ajoute le 09/12/2026 (simulateur solaire, voir docblock) -- les 7
   // premieres restent vides a l'ecriture initiale (etape 1), remplies
   // uniquement par mettreAJourLigneSolaire() a l'etape 2. La derniere
-  // ("ID technique (solaire)") est ecrite des l'etape 1 et ne change
-  // jamais ensuite -- c'est la cle de recherche de la mise a jour.
+  // ("ID technique (simulateur)") est ecrite des l'etape 1 et ne change
+  // jamais ensuite -- c'est la cle de recherche de la mise a jour,
+  // PARTAGEE par le solaire ET l'aide ci-dessous (renommee depuis "ID
+  // technique (solaire)" le 09/12/2026 en soiree -- pas encore deployee en
+  // prod a ce moment-la, renommage sans risque/sans migration).
   'Facture mensuelle (solaire)', 'Personnes foyer (solaire)', 'Chauffage (solaire)',
   'Puissance estimee (kWc)', 'Production estimee (kWh/an)',
   'Economie estimee (EUR/an)', 'Retour investissement (ans)',
-  'ID technique (solaire)'
+  // Ajoute le 09/12/2026 en soiree (simulateur d'aides energetiques, voir
+  // docblock) -- meme principe : vides a l'ecriture initiale, remplies par
+  // mettreAJourLigneAide() a l'etape 2.
+  'Type de travaux (aide)', 'Personnes foyer (aide)', 'Horizon travaux (aide)',
+  'Montant aide estime (EUR)', 'Taux prise en charge estime (%)',
+  'Reste a charge estime (EUR)', 'Delai versement estime (mois)',
+  'ID technique (simulateur)'
 ];
 
 function doGet(e) {
   if (e && e.parameter && e.parameter.payload) {
     try {
       var d = JSON.parse(decodeURIComponent(e.parameter.payload));
-      // 09/12/2026 : 'action'==='update' (uniquement envoye par le
-      // simulateur solaire a la fin de l'etape 2, voir docblock) complete
-      // la ligne deja ecrite a l'etape 1 au lieu d'en ajouter une nouvelle.
+      // 09/12/2026 : 'action'==='update' (envoye par les simulateurs
+      // solaire ET aide a la fin de leur etape 2, voir docblock) complete
+      // la ligne deja ecrite a l'etape 1 au lieu d'en ajouter une nouvelle
+      // -- route vers la bonne fonction de mise a jour selon `d.tool`.
       if (d.action === 'update' && d.lead_id) {
-        mettreAJourLigneSolaire(d);
+        if (d.tool === 'simulateur-aide-lead') {
+          mettreAJourLigneAide(d);
+        } else {
+          mettreAJourLigneSolaire(d);
+        }
       } else {
         ecrireSheet(d);
       }
@@ -179,48 +193,73 @@ function ecrireSheet(d) {
     d.tool || '',
     d.type_logement || '', d.statut_occupation || '',
     d.creneau_rappel || '',
-    // 7 colonnes solaire : vides a l'ecriture initiale, remplies plus
-    // tard par mettreAJourLigneSolaire() -- sauf pour la toute derniere
-    // (ID technique), ecrite des maintenant pour permettre cette mise a
-    // jour future.
+    // 7 colonnes solaire + 7 colonnes aide : vides a l'ecriture initiale,
+    // remplies plus tard par mettreAJourLigneSolaire()/mettreAJourLigneAide()
+    // -- sauf pour la toute derniere (ID technique), ecrite des maintenant
+    // pour permettre cette mise a jour future.
+    '', '', '', '', '', '', '',
     '', '', '', '', '', '', '',
     d.lead_id || ''
   ]);
 }
 
+// Cherche, dans les `limite` dernieres lignes de la feuille, celle dont la
+// colonne "ID technique (simulateur)" vaut `leadId` -- factorisee le
+// 09/12/2026 en soiree pour etre partagee par mettreAJourLigneSolaire() ET
+// mettreAJourLigneAide() (meme colonne, meme logique de recherche, seules
+// les colonnes remplies ensuite different). Renvoie le numero de ligne
+// (1-based) ou null si introuvable.
+function trouverLigneParLeadId(sheet, leadId, limite) {
+  var derniereLigne = sheet.getLastRow();
+  if (derniereLigne < 2) { return null; } // aucune ligne de donnees
+  var idxColonneId = HEADERS.length; // "ID technique (simulateur)" est toujours le DERNIER header
+  var premiereLigneScan = Math.max(2, derniereLigne - (limite - 1));
+  var nbLignes = derniereLigne - premiereLigneScan + 1;
+  var colonneId = sheet.getRange(premiereLigneScan, idxColonneId, nbLignes, 1).getValues();
+  for (var i = colonneId.length - 1; i >= 0; i--) { // du plus recent au plus ancien
+    if (colonneId[i][0] === leadId) { return premiereLigneScan + i; }
+  }
+  return null; // introuvable (hors fenetre, ou ligne d'etape 1 jamais ecrite) -- fail-safe silencieux
+}
+
 // 09/12/2026 (simulateur solaire embarque, voir docblock en tete de
 // fichier) : complete la ligne deja ecrite par ecrireSheet() a l'etape 1,
-// retrouvee par sa valeur d'"ID technique (solaire)" (derniere colonne de
-// HEADERS) -- jamais une nouvelle ligne. Les donnees de consommation/
-// estimation arrivent dans `d.details` (meme cle JSON que `ecrireSheet()`
-// lit deja pour `silo`/`position`, voir envoyerLeadSolaire() cote JS).
+// retrouvee par sa valeur d'"ID technique (simulateur)" -- jamais une
+// nouvelle ligne. Les donnees de consommation/estimation arrivent dans
+// `d.details` (meme cle JSON que `ecrireSheet()` lit deja pour
+// `silo`/`position`, voir envoyerLeadSolaire() cote JS).
 function mettreAJourLigneSolaire(d) {
   var sheet = getSheet();
-  var derniereLigne = sheet.getLastRow();
-  if (derniereLigne < 2) { return; } // aucune ligne de donnees a completer
-  var idxColonneId = HEADERS.length; // "ID technique (solaire)" est toujours le DERNIER header
   // Scan borne aux 500 dernieres lignes (perf) -- largement suffisant, le
   // delai reel entre etape 1 et etape 2 d'un meme visiteur se compte en
   // secondes/minutes, jamais des centaines de leads plus tard.
-  var premiereLigneScan = Math.max(2, derniereLigne - 499);
-  var nbLignes = derniereLigne - premiereLigneScan + 1;
-  var colonneId = sheet.getRange(premiereLigneScan, idxColonneId, nbLignes, 1).getValues();
+  var ligne = trouverLigneParLeadId(sheet, d.lead_id, 500);
+  if (!ligne) { return; }
   var details = {};
   try { details = JSON.parse(d.details || '{}'); } catch (e) { details = {}; }
-  for (var i = colonneId.length - 1; i >= 0; i--) { // du plus recent au plus ancien
-    if (colonneId[i][0] === d.lead_id) {
-      var ligne = premiereLigneScan + i;
-      var idxFacture = HEADERS.indexOf('Facture mensuelle (solaire)') + 1;
-      sheet.getRange(ligne, idxFacture, 1, 6).setValues([[
-        details.facture_mensuelle || '', details.personnes || '', details.chauffage || '',
-        details.puissance_kwc || '', details.production_kwh_an || '', details.economie_eur_an || ''
-      ]]);
-      var idxRetour = HEADERS.indexOf('Retour investissement (ans)') + 1;
-      sheet.getRange(ligne, idxRetour).setValue(details.retour_investissement_ans || '');
-      return;
-    }
-  }
-  // lead_id introuvable (hors fenetre des 500 dernieres lignes, ou ligne
-  // d'etape 1 jamais ecrite pour une raison quelconque) -- fail-safe
-  // silencieux, n'ecrit rien plutot que de risquer la mauvaise ligne.
+  var idxFacture = HEADERS.indexOf('Facture mensuelle (solaire)') + 1;
+  sheet.getRange(ligne, idxFacture, 1, 6).setValues([[
+    details.facture_mensuelle || '', details.personnes || '', details.chauffage || '',
+    details.puissance_kwc || '', details.production_kwh_an || '', details.economie_eur_an || ''
+  ]]);
+  var idxRetour = HEADERS.indexOf('Retour investissement (ans)') + 1;
+  sheet.getRange(ligne, idxRetour).setValue(details.retour_investissement_ans || '');
+}
+
+// 09/12/2026 en soiree (simulateur d'aides energetiques, voir docblock en
+// tete de fichier) : meme principe exact que mettreAJourLigneSolaire(),
+// 7 colonnes differentes.
+function mettreAJourLigneAide(d) {
+  var sheet = getSheet();
+  var ligne = trouverLigneParLeadId(sheet, d.lead_id, 500);
+  if (!ligne) { return; }
+  var details = {};
+  try { details = JSON.parse(d.details || '{}'); } catch (e) { details = {}; }
+  var idxTravaux = HEADERS.indexOf('Type de travaux (aide)') + 1;
+  sheet.getRange(ligne, idxTravaux, 1, 6).setValues([[
+    details.travaux || '', details.personnes || '', details.delai_travaux || '',
+    details.montant_aide_eur || '', details.taux_prise_en_charge_pct || '', details.reste_a_charge_eur || ''
+  ]]);
+  var idxDelai = HEADERS.indexOf('Delai versement estime (mois)') + 1;
+  sheet.getRange(ligne, idxDelai).setValue(details.delai_versement_mois || '');
 }
