@@ -29,11 +29,22 @@ except ImportError:
 PROJECT_ID = "seo-data-hub-cme"
 TABLE = f"{PROJECT_ID}.04_pipeline_seo.leads_convertis"
 
-WHERE = """
-    LOWER(prenom) LIKE '%oussama%'
-    AND tool = 'comparateur-energie'
-    AND DATE(timestamp) = CURRENT_DATE()
-"""
+# Elargi le 09/12/2026 (diagnostic_3e_ligne_oussama_0912.py) : l'operateur
+# a confirme vouloir les 4 lignes trouvees (prenom contient "oussama",
+# toute la table, aucun filtre tool/date) -- pas seulement les 2 du jour
+# avec tool='comparateur-energie' du 1er essai. Identification PRECISE par
+# (timestamp exact, tool) pour ne cibler QUE ces 4 lignes, meme principe
+# que nettoyer_leads_test_comparateur_1611.py.
+CIBLES = [
+    ("2026-12-09 14:17:56.283862", "comparateur-energie"),
+    ("2026-12-09 14:10:47.529895", "comparateur-energie"),
+    ("2026-12-07 01:53:26.839146", "comparateur-energie"),
+    ("2026-12-07 01:16:37.638317", "solaire"),
+]
+
+WHERE = "LOWER(prenom) LIKE '%oussama%' AND (" + " OR ".join(
+    f"(timestamp = TIMESTAMP('{ts}') AND tool = '{tool}')" for ts, tool in CIBLES
+) + ")"
 
 
 def main():
@@ -65,13 +76,17 @@ def main():
               f"source_page={row['source_page']!r}  post_id={row['source_post_id']!r}")
     print("=" * 120)
 
+    if len(df) != len(CIBLES):
+        print(f"\n⚠️ ATTENTION : {len(df)} ligne(s) trouvee(s) pour {len(CIBLES)} cible(s) attendue(s).")
+
     if not apply_mode:
         print(f"\n(dry-run -- {len(df)} ligne(s) seraient supprimee(s). "
               "Relancer avec --apply --confirmation=NETTOYAGE-OUSSAMA-0912 pour supprimer reellement.)")
         return
 
-    if len(df) == 0:
-        sys.exit("❌ Abandon de --apply : aucune ligne trouvee par le filtre -- rien a supprimer.")
+    if len(df) != len(CIBLES):
+        sys.exit("❌ Abandon de --apply : le nombre de lignes trouvees ne correspond pas aux 4 cibles attendues. "
+                  "Verifier manuellement avant de reessayer.")
 
     print(f"\n🗑️  Suppression de {len(df)} ligne(s)...")
     job = client.query(f"""
