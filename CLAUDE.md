@@ -8810,3 +8810,143 @@ cas valide complet) — tous passent.
 
 **Pas encore validé en conditions réelles** — préparation et tests
 isolés uniquement à ce stade.
+
+### Déployé et validé en conditions réelles, 2 bugs trouvés et corrigés en direct (09/12/2026, suite)
+
+Les 3 fichiers déployés par l'opérateur en cPanel (plugin standalone
+3.4.6→3.4.7, mu-plugin), déploiement effectué étape par étape avec
+vérification intermédiaire du numéro de version — même rituel de
+déploiement par petites étapes que les chantiers précédents, cette fois
+guidé manip par manip à la demande explicite de l'opérateur ("on commence
+manip par manip pas toutes les étapes sur un seul message").
+
+**Bug n°1, signalé par l'opérateur sur un test réel (capture d'écran)** :
+le champ "Téléphone" (nouveau en page 1) restait au style par défaut du
+navigateur (fond blanc, bordure foncée) au lieu du style gris/sans
+bordure des autres champs. Root cause confirmée par lecture du CSS :
+`comparateur-energie.css` ne stylait que `input[type=text]` et
+`input[type=number]`, jamais `input[type=tel]`. **Corrigé** : `tel` (et
+`email` par précaution, même règle, bien qu'aucun champ email n'existe
+actuellement dans ce widget) ajoutés au même sélecteur que `text`.
+
+**Bug n°2, plus sérieux, également trouvé par l'opérateur sur un test
+réel** : *"je ne reçois l'enregistrement qu'après le choix de
+fournisseur... on s'est mis d'accord dès qu'on coche la case du
+consentement il faut capturer le lead"* — exactement l'inverse de
+l'intention du chantier. Root cause : `souscrire()` (étape 3, ex-
+`openLeadModal()`+`submitLead()`) était restée le **seul** point d'envoi
+réseau — la demande du 09/12 avait bien retiré le formulaire de cette
+étape, mais pas déplacé l'envoi vers la fin de l'étape 1. **Corrigé** :
+nouvelle fonction `envoyerLeadProfil()` (prénom/téléphone/profil, sans
+offre — pas encore choisie à ce stade), appelée au clic sur "Continuer"
+de l'étape 1, juste après `step1Valide()`. Garde `S.leadEnvoye` pour
+n'envoyer qu'une seule fois (retour à l'étape 1 puis re-clic
+"Continuer"). `souscrire()` n'envoie plus rien au serveur — affiche
+uniquement la confirmation locale, lead déjà capturé — ce qui évite
+aussi de compter 2 lignes dans `leads_convertis` pour un seul visiteur
+qui irait au bout du choix d'offre. Testé en local (mock fetch/FormData,
+sans réseau réel) : 1er appel envoie le bon payload (sans
+fournisseur/offre), 2e appel bloqué par la garde, `souscrire()`
+ne déclenche plus aucun fetch — tous les cas passent.
+
+### Extension à MaPrimeRénov' (électricité) + titre adaptatif (09/12/2026, suite)
+
+Une fois Chèque énergie validé en conditions réelles, demande opérateur
+explicite d'étendre au sous-silo **MaPrimeRénov'** (silo Aide
+Énergétique) — avec une question posée avant d'implémenter (coût d'un
+mauvais choix trop élevé à deviner) : contrairement à Chèque énergie
+(clairement électricité), MaPrimeRénov' finance aussi bien le
+remplacement d'une chaudière gaz qu'une pompe à chaleur électrique, donc
+aucune énergie évidente à verrouiller. **Réponse opérateur : "électricité
+pour les deux : chèque et maprimerenov"** — choix assumé, pas une règle
+métier déduite.
+
+**Bug annexe trouvé au passage, lui aussi via une capture d'écran
+opérateur** : sur l'article Chèque énergie (déjà verrouillé sur
+électricité), le titre du widget affichait encore "Comparateur des
+offres **Électricité & Gaz**" — le titre était codé en dur, indépendant
+de `EDEF`. **Corrigé** : le titre s'adapte désormais à l'énergie
+verrouillée — "Comparateur des offres Gaz" si `EDEF==='gaz'`,
+"...Électricité" si `'elec'`, et seulement "...Électricité & Gaz" pour
+le shortcode autonome (`EDEF==='dual'`, visiteur libre de choisir, seul
+cas où le titre double reste légitime).
+
+**Implémenté** :
+- `energieWidgetPour()` (`cme-cta-progressifs.php`) étendue :
+  `aide-energetique/maprimerenov` → `'elec'`, même principe que
+  `cheque-energie`.
+- `cme_cmp_enqueue_assets()` (`comparateur-energie.php`) synchronisée
+  (même liste de sous-silos `cheque-energie`/`maprimerenov`) — version
+  plugin 3.4.7 → **3.4.8**.
+- `comparateur-energie.js` : titre du `<h2>` calculé depuis `EDEF`
+  plutôt que codé en dur.
+
+Testé en local : `energieWidgetPour()` sur 7 cas (gaz, électricité,
+cheque-energie, maprimerenov, aide-isolation, solaire,
+renovation-energetique) + titre adaptatif sur les 3 valeurs de `EDEF` —
+tout passe. **Déployé et confirmé visuellement par l'opérateur** sur un
+article MaPrimeRénov' réel (`.../aide-energetique/maprimerenov/
+maprimerenov-plafond-ressources-eligibilite-1207/`) : titre "Comparateur
+des offres Électricité" (plus de mention du gaz), widget bien verrouillé
+sur électricité, rendu propre.
+
+### Nettoyage des leads de test (09/12/2026, suite)
+
+4 lignes `leads_convertis` contenant "Oussama" dans le prénom, créées
+pendant les tests réels du jour — l'opérateur en annonçait 3, le
+diagnostic (`diagnostiquer_3e_ligne_oussama_0912.py`, lecture seule,
+recherche sans filtre `tool`/date) en a trouvé **4** : 2 du jour même
+(`tool='comparateur-energie'`, tests Chèque énergie et
+Heures pleines/creuses), 1 du 07/12 (`tool='comparateur-energie'`, le
+test de bout en bout du tout premier déploiement, jamais nettoyée
+depuis), et 1 du 07/12 sur un **tout autre outil**
+(`tool='solaire'`, ancien simulateur solaire, sans rapport avec ce
+chantier). Présentées à l'opérateur avant toute suppression — confirmé
+vouloir les 4. Supprimées via
+`scripts-maintenance/nettoyer_leads_test_oussama_comparateur_0912.py`
+(dry-run par défaut, `--apply --confirmation=NETTOYAGE-OUSSAMA-0912`,
+identification précise par (timestamp exact, tool) pour chacune des 4,
+garde-fou qui abandonne `--apply` si le compte ne correspond pas) : 4/4
+lignes trouvées puis supprimées, confirmé par le log du run.
+
+**Piège rencontré au passage, à généraliser** : le 1er essai du script
+de nettoyage visait une colonne `codepostal` qui n'existe pas —
+la vraie colonne BigQuery est `code_postal` (avec underscore, comme la
+plupart des autres colonnes de cette table) — corrigé après une erreur
+`400 Unrecognized name` au premier dry-run réel.
+
+**Chantier comparateur énergie du 09/12/2026 entièrement clos** : lead
+capturé dès la page 1, parcours mono-énergie par silo (Gaz, Électricité,
+Chèque énergie, MaPrimeRénov' — tous verrouillés), titre adaptatif,
+bandeau CTA, déployé et confirmé fonctionnel en conditions réelles sur 3
+types d'articles distincts, leads de test nettoyés.
+
+## Idée pour Solaire — comparateur embarqué + retrait du PDF (09/12/2026)
+
+Suite directe du chantier comparateur du même jour : l'opérateur évoque
+l'intention d'appliquer **le même principe de widget embarqué dans les
+articles** au silo Solaire, en remplacement du mécanisme actuel (ancien
+plugin `CME Simulateur Solaire`, formulaire de devis avec téléchargement
+de PDF) — objectif annoncé : "plus simple et efficace", retirer le
+téléchargement de PDF.
+
+**Pas encore scopé ni implémenté** — contrairement au comparateur
+Gaz/Électricité (qui compare des offres de FOURNISSEURS sur un marché
+avec des tarifs publics comparables), le solaire n'a pas d'équivalent
+direct : un "devis solaire" dépend de l'installateur, de la surface de
+toit, de l'orientation, etc. — pas un simple choix d'offre à comparer.
+Avant tout code, clarifier avec l'opérateur : (a) le widget solaire
+doit-il comparer des OFFRES (quels acteurs, quelles données tarifaires
+publiques fiables existent pour le solaire comme la CRE/Prix Repère pour
+gaz/élec ?), ou simplement capturer un LEAD qualifié (profil toiture/
+consommation) sans "offre" à afficher à la fin (page 3 deviendrait alors
+une simple confirmation, pas un choix de fournisseur) ; (b) que devient
+le PDF actuellement généré — un visiteur qui le télécharge aujourd'hui
+part-il avec une info utile qu'il faudrait recréer autrement, ou le PDF
+n'est-il qu'une friction à supprimer sans rien à remplacer ; (c) le
+plugin standalone `CME Simulateur Solaire` actuel doit-il être retiré/
+désactivé une fois le nouveau widget en place, ou coexister un temps.
+Chantier mis en attente d'un cadrage explicite avant toute
+implémentation — même discipline que pour tout chantier ambigu de ce
+projet (coût d'un mauvais départ trop élevé pour deviner sur un
+mécanisme entièrement nouveau).
