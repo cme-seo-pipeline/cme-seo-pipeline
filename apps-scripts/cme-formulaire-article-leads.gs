@@ -49,30 +49,6 @@
  * 'appartement'/'maison' et 'proprietaire'/'locataire' -- vides pour toute
  * ligne qui ne vient pas de contact-expert-inline (appel-expert-inline,
  * appel-header-formulaire, contact-expert-formulaire), par construction.
- *
- * AJOUT DU 09/12/2026 (demande operateur explicite, simulateur solaire
- * embarque -- voir CLAUDE.md "Simulateur solaire embarque -- completion
- * page 2") : le lead solaire (tool='simulateur-solaire-lead') est capture
- * en 2 temps -- une premiere ligne a la fin de l'etape 1 (profil +
- * coordonnees), PUIS une MISE A JOUR de cette meme ligne a la fin de
- * l'etape 2 (consommation + estimation), plutot qu'une 2e ligne distincte.
- * Cote BigQuery, cette 2e etape n'est PAS relayee (voir
- * cme-tracking-conversion.php, cme_relayer_log_lead() : `action==='update'`
- * saute l'appel Cloud Run -- une vraie mise a jour de la ligne BigQuery
- * deja inseree quelques secondes/minutes plus tot se heurterait a la
- * limitation "streaming buffer" de BigQuery, qui refuse tout DML
- * UPDATE/DELETE sur une ligne recemment inseree par flux -- BigQuery garde
- * donc uniquement la ligne de l'etape 1 pour cet outil). Cote Sheets, en
- * revanche, aucune limitation de ce type -- la mise a jour en place
- * fonctionne de maniere fiable et immediate (voir mettreAJourLigneSolaire()
- * plus bas), d'ou le choix de faire porter l'effort de "completion" ici.
- * 8 nouvelles colonnes en TOUTE FIN de ligne (meme convention que les
- * ajouts precedents) : 7 colonnes de donnees solaire (vides pour tout
- * autre outil, par construction) + 1 colonne technique "ID technique
- * (solaire)" qui sert de cle d'appariement entre les 2 envois d'un meme
- * visiteur (genere cote JS, cme-cta-progressifs.php, jamais affiche au
- * visiteur) -- NE JAMAIS MODIFIER CETTE COLONNE A LA MAIN, la mise a jour
- * de l'etape 2 ne retrouverait plus la bonne ligne.
  * ============================================================
  */
 
@@ -90,44 +66,14 @@ var HEADERS = [
   // les lignes historiques deja ecrites -- simplement toujours vides
   // pour les nouveaux leads a partir de ce commit, meme logique que
   // Email/Code Postal apres la reduction du 24/10/2026.
-  'Creneau de rappel',
-  // Ajoute le 09/12/2026 (simulateur solaire, voir docblock) -- les 7
-  // premieres restent vides a l'ecriture initiale (etape 1), remplies
-  // uniquement par mettreAJourLigneSolaire() a l'etape 2. La derniere
-  // ("ID technique (simulateur)") est ecrite des l'etape 1 et ne change
-  // jamais ensuite -- c'est la cle de recherche de la mise a jour,
-  // PARTAGEE par le solaire ET l'aide ci-dessous (renommee depuis "ID
-  // technique (solaire)" le 09/12/2026 en soiree -- pas encore deployee en
-  // prod a ce moment-la, renommage sans risque/sans migration).
-  'Facture mensuelle (solaire)', 'Personnes foyer (solaire)', 'Chauffage (solaire)',
-  'Puissance estimee (kWc)', 'Production estimee (kWh/an)',
-  'Economie estimee (EUR/an)', 'Retour investissement (ans)',
-  // Ajoute le 09/12/2026 en soiree (simulateur d'aides energetiques, voir
-  // docblock) -- meme principe : vides a l'ecriture initiale, remplies par
-  // mettreAJourLigneAide() a l'etape 2.
-  'Type de travaux (aide)', 'Personnes foyer (aide)', 'Horizon travaux (aide)',
-  'Montant aide estime (EUR)', 'Taux prise en charge estime (%)',
-  'Reste a charge estime (EUR)', 'Delai versement estime (mois)',
-  'ID technique (simulateur)'
+  'Creneau de rappel'
 ];
 
 function doGet(e) {
   if (e && e.parameter && e.parameter.payload) {
     try {
       var d = JSON.parse(decodeURIComponent(e.parameter.payload));
-      // 09/12/2026 : 'action'==='update' (envoye par les simulateurs
-      // solaire ET aide a la fin de leur etape 2, voir docblock) complete
-      // la ligne deja ecrite a l'etape 1 au lieu d'en ajouter une nouvelle
-      // -- route vers la bonne fonction de mise a jour selon `d.tool`.
-      if (d.action === 'update' && d.lead_id) {
-        if (d.tool === 'simulateur-aide-lead') {
-          mettreAJourLigneAide(d);
-        } else {
-          mettreAJourLigneSolaire(d);
-        }
-      } else {
-        ecrireSheet(d);
-      }
+      ecrireSheet(d);
       return ContentService
         .createTextOutput(JSON.stringify({status: 'ok', rows: getSheet().getLastRow()}))
         .setMimeType(ContentService.MimeType.JSON);
@@ -192,74 +138,6 @@ function ecrireSheet(d) {
     details.silo || '', details.position || '', d.source_page || '',
     d.tool || '',
     d.type_logement || '', d.statut_occupation || '',
-    d.creneau_rappel || '',
-    // 7 colonnes solaire + 7 colonnes aide : vides a l'ecriture initiale,
-    // remplies plus tard par mettreAJourLigneSolaire()/mettreAJourLigneAide()
-    // -- sauf pour la toute derniere (ID technique), ecrite des maintenant
-    // pour permettre cette mise a jour future.
-    '', '', '', '', '', '', '',
-    '', '', '', '', '', '', '',
-    d.lead_id || ''
+    d.creneau_rappel || ''
   ]);
-}
-
-// Cherche, dans les `limite` dernieres lignes de la feuille, celle dont la
-// colonne "ID technique (simulateur)" vaut `leadId` -- factorisee le
-// 09/12/2026 en soiree pour etre partagee par mettreAJourLigneSolaire() ET
-// mettreAJourLigneAide() (meme colonne, meme logique de recherche, seules
-// les colonnes remplies ensuite different). Renvoie le numero de ligne
-// (1-based) ou null si introuvable.
-function trouverLigneParLeadId(sheet, leadId, limite) {
-  var derniereLigne = sheet.getLastRow();
-  if (derniereLigne < 2) { return null; } // aucune ligne de donnees
-  var idxColonneId = HEADERS.length; // "ID technique (simulateur)" est toujours le DERNIER header
-  var premiereLigneScan = Math.max(2, derniereLigne - (limite - 1));
-  var nbLignes = derniereLigne - premiereLigneScan + 1;
-  var colonneId = sheet.getRange(premiereLigneScan, idxColonneId, nbLignes, 1).getValues();
-  for (var i = colonneId.length - 1; i >= 0; i--) { // du plus recent au plus ancien
-    if (colonneId[i][0] === leadId) { return premiereLigneScan + i; }
-  }
-  return null; // introuvable (hors fenetre, ou ligne d'etape 1 jamais ecrite) -- fail-safe silencieux
-}
-
-// 09/12/2026 (simulateur solaire embarque, voir docblock en tete de
-// fichier) : complete la ligne deja ecrite par ecrireSheet() a l'etape 1,
-// retrouvee par sa valeur d'"ID technique (simulateur)" -- jamais une
-// nouvelle ligne. Les donnees de consommation/estimation arrivent dans
-// `d.details` (meme cle JSON que `ecrireSheet()` lit deja pour
-// `silo`/`position`, voir envoyerLeadSolaire() cote JS).
-function mettreAJourLigneSolaire(d) {
-  var sheet = getSheet();
-  // Scan borne aux 500 dernieres lignes (perf) -- largement suffisant, le
-  // delai reel entre etape 1 et etape 2 d'un meme visiteur se compte en
-  // secondes/minutes, jamais des centaines de leads plus tard.
-  var ligne = trouverLigneParLeadId(sheet, d.lead_id, 500);
-  if (!ligne) { return; }
-  var details = {};
-  try { details = JSON.parse(d.details || '{}'); } catch (e) { details = {}; }
-  var idxFacture = HEADERS.indexOf('Facture mensuelle (solaire)') + 1;
-  sheet.getRange(ligne, idxFacture, 1, 6).setValues([[
-    details.facture_mensuelle || '', details.personnes || '', details.chauffage || '',
-    details.puissance_kwc || '', details.production_kwh_an || '', details.economie_eur_an || ''
-  ]]);
-  var idxRetour = HEADERS.indexOf('Retour investissement (ans)') + 1;
-  sheet.getRange(ligne, idxRetour).setValue(details.retour_investissement_ans || '');
-}
-
-// 09/12/2026 en soiree (simulateur d'aides energetiques, voir docblock en
-// tete de fichier) : meme principe exact que mettreAJourLigneSolaire(),
-// 7 colonnes differentes.
-function mettreAJourLigneAide(d) {
-  var sheet = getSheet();
-  var ligne = trouverLigneParLeadId(sheet, d.lead_id, 500);
-  if (!ligne) { return; }
-  var details = {};
-  try { details = JSON.parse(d.details || '{}'); } catch (e) { details = {}; }
-  var idxTravaux = HEADERS.indexOf('Type de travaux (aide)') + 1;
-  sheet.getRange(ligne, idxTravaux, 1, 6).setValues([[
-    details.travaux || '', details.personnes || '', details.delai_travaux || '',
-    details.montant_aide_eur || '', details.taux_prise_en_charge_pct || '', details.reste_a_charge_eur || ''
-  ]]);
-  var idxDelai = HEADERS.indexOf('Delai versement estime (mois)') + 1;
-  sheet.getRange(ligne, idxDelai).setValue(details.delai_versement_mois || '');
 }

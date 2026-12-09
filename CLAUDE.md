@@ -9377,3 +9377,95 @@ servir l'ANCIEN code (celui qui ne connaissait que la mise à jour solaire,
 sans routage par `tool`), ce qui expliquerait une complétion manquante
 spécifiquement pour l'aide. **Pas encore tranché** — à vérifier avec
 l'opérateur avant tout nouveau correctif de code.
+
+## Correction architecturale — chaque simulateur embarqué reçoit son propre projet Apps Script dédié (09/12/2026, suite)
+
+**Root cause confirmée par l'opérateur, pas celle envisagée ci-dessus** :
+capture d'écran de script.google.com montrant que `cme-formulaire-article-leads.gs`
+(renommé `Formulaire_article.gs` côté éditeur) vit dans un **projet Apps
+Script partagé** ("Untitled project") contenant AUSSI `_solaire.gs`,
+`_aides.gs` et `_Back_office.gs` — des fichiers **legacy**, liés aux
+anciens plugins standalone PDF (`CME Simulateur Solaire`, `CME Simulateur
+Aides Rénovation`, visibles désactivés dans Extensions), avec leur propre
+schéma de colonnes ("Leads Solaire"/"Leads Aides", bien plus riche :
+adresse, année de construction, pente de toit...) — **sans aucun rapport**
+avec les nouveaux simulateurs embarqués dans les articles. Rappel
+opérateur, exact et à respecter strictement désormais : *"ce qui a été
+prévu... c'est que chaque formulaire ait son fichier dédié, contrairement
+au comparateur qui reste exemplaire"* — le comparateur gaz/électricité a
+toujours eu son propre projet Apps Script isolé ("CME Leads Comparateur",
+déployé le 07/12/2026) ; en ajoutant solaire puis aide dans le fichier
+PARTAGÉ `cme-formulaire-article-leads.gs` le 09/12/2026, ce chantier
+s'écartait de ce principe déjà établi — **exactement le piège déjà
+documenté le 07/12/2026** ("toujours créer un nouveau projet dédié à
+chaque nouveau mécanisme de leads, jamais ajouter un fichier dans un
+projet Apps Script existant qui sert déjà un autre mécanisme").
+
+**Corrigé** :
+1. **`apps-scripts/cme-formulaire-article-leads.gs` intégralement
+   reverti** à son état d'avant le chantier solaire (commit `cad0924`) —
+   aucune trace de solaire/aide dans ce fichier, qui ne sert plus que les
+   4 outils inline historiques + Pro, exactement comme avant le 09/12/2026.
+2. **2 nouveaux fichiers, 2 nouveaux projets Apps Script dédiés**, chacun
+   un jumeau minimaliste (create/update par `lead_id`, même mécanisme que
+   le comparateur) :
+   - `apps-scripts/cme-solaire-embarque-leads.gs` → onglet dédié "Leads
+     Simulateur Solaire Embarque" (nom délibérément distinct de l'ancien
+     onglet legacy "Leads Solaire", pour ne jamais les confondre).
+   - `apps-scripts/cme-aide-embarque-leads.gs` → onglet dédié "Leads
+     Simulateur Aides Embarque" (distinct de l'ancien "Leads Aides").
+   - Même classeur Google Sheets que tous les autres leads du site
+     (`1LBgHQPioaT0buv9rev5egywRDtE8hKIFHFVwjNqw00o`), juste un nouvel
+     onglet chacun — aucune confusion avec les anciens plugins PDF.
+3. **`cme-tracking-conversion.php`** : 2 nouvelles constantes
+   `CME_APPS_SCRIPT_LEADS_SOLAIRE_URL`/`CME_APPS_SCRIPT_LEADS_AIDE_URL`
+   (vides par défaut, no-op silencieux tant que l'opérateur n'a pas
+   déployé les 2 nouveaux projets et collé leurs URL `/exec`).
+   `cme_relayer_log_lead()` choisit désormais l'URL Apps Script à appeler
+   **selon `tool`** plutôt que d'utiliser une seule URL partagée pour tout
+   le monde : les 4 outils inline historiques → toujours
+   `CME_APPS_SCRIPT_LEADS_INLINE_URL` (inchangée) ; `simulateur-solaire-lead`
+   → `CME_APPS_SCRIPT_LEADS_SOLAIRE_URL` ; `simulateur-aide-lead` →
+   `CME_APPS_SCRIPT_LEADS_AIDE_URL`. Le comparateur n'est pas concerné par
+   ce fichier — il a toujours eu sa propre route PHP/AJAX indépendante
+   (`comparateur-energie.php`), c'est précisément le modèle suivi ici.
+4. `cme-cta-progressifs.php` : commentaires de `envoyerLeadSolaire()`/
+   `envoyerLeadAide()` corrigés pour référencer les 2 nouveaux fichiers
+   dédiés plutôt que l'ancien fichier partagé.
+
+**Validé** : `php -l` sur les 2 fichiers PHP (OK), `node --check` sur les
+3 fichiers `.gs` (reverti + 2 nouveaux, OK).
+
+**Pas encore déployé** — 4 étapes, dans cet ordre (chaque étape dépend de
+la précédente) :
+1. **Opérateur** : créer 2 projets Apps Script **neufs** (jamais dans
+   "Untitled project" ni dans aucun projet existant) — coller
+   `cme-solaire-embarque-leads.gs` dans l'un, `cme-aide-embarque-leads.gs`
+   dans l'autre, déployer chacun comme Application Web ("Exécuter en tant
+   que : Moi", "Qui a accès : Tout le monde"), copier les 2 URL `/exec`.
+2. **Claude** : coller ces 2 URLs dans les constantes
+   `CME_APPS_SCRIPT_LEADS_SOLAIRE_URL`/`_AIDE_URL` de
+   `cme-tracking-conversion.php`, committer, pousser.
+3. **Opérateur** : redéployer `cme-tracking-conversion.php` (cPanel,
+   rituel habituel) et `cme-formulaire-article-leads.gs` reverti (coller
+   dans le fichier `Formulaire_article.gs` existant du projet partagé,
+   Nouvelle version — URL `/exec` inchangée, aucune action PHP
+   supplémentaire nécessaire) et `cme-cta-progressifs.php` (comment
+   cleanup + le correctif du "saut" visuel, voir section précédente,
+   toujours pas confirmé déployé à ce stade).
+4. Test de bout en bout sur un article Solaire ET un article Aide
+   (profil → étape 2 → estimation), confirmer une seule ligne par test
+   dans chacun des 2 nouveaux onglets dédiés, complétée en 2 temps
+   (création puis mise à jour), puis nettoyer les leads de test (BigQuery
+   via script + onglets Sheets à la main par l'opérateur, même procédure
+   que les autres incidents de test de ce projet).
+
+**Leads de test à nettoyer une fois le nouveau mécanisme validé** : 3
+lignes dans "Leads Formulaire Article" (lignes ~39-41 au moment du
+diagnostic, `tool='simulateur-aide-lead'`, téléphone `694374991`,
+silo `aide-energetique`, article `renovation-energetique/poele/
+entretien-poele-bois-guide`) — artefacts de l'ancien mécanisme partagé
+abandonné, à ne jamais recréer puisque ce fichier ne traite plus
+solaire/aide désormais. Les correspondantes dans `leads_convertis`
+(BigQuery, si les actions `'create'` ont bien atteint Cloud Run) restent
+aussi à vérifier/nettoyer.

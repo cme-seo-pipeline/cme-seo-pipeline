@@ -118,6 +118,20 @@ define('CME_TRACKING_API_URL', 'https://cme-tracking-api-217943559750.europe-wes
 // Deployee et URL renseignee le 22/10/2026.
 define('CME_APPS_SCRIPT_LEADS_INLINE_URL', 'https://script.google.com/macros/s/AKfycbxpzUna-KBj6kpASyufpeAz0rF2C-lXFHSAjpUGiHnrqpTujYsLnUZi9aJlQrHciSThxA/exec');
 
+// Simulateurs embarques (solaire, aides energetiques) -- 09/12/2026,
+// correction architecturale demandee par l'operateur suite a une perte de
+// donnees constatee en prod ("Leads dupliques + completion Sheets
+// manquante a l'etape 2", voir CLAUDE.md) : CHAQUE simulateur a desormais
+// son PROPRE projet/fichier/onglet Apps Script dedie, exactement comme le
+// comparateur gaz/electricite ("CME Leads Comparateur", deploye le
+// 07/12/2026) -- jamais partage avec les 4 autres outils inline
+// ci-dessus, ni entre eux. Vides par defaut = no-op silencieux pour ce
+// relais precis tant que l'operateur n'a pas deploye les 2 nouveaux
+// projets Apps Script et colle ici leurs URL /exec (voir
+// apps-scripts/cme-solaire-embarque-leads.gs / cme-aide-embarque-leads.gs).
+define('CME_APPS_SCRIPT_LEADS_SOLAIRE_URL', '');
+define('CME_APPS_SCRIPT_LEADS_AIDE_URL', '');
+
 // ── Relais server-side : le JS ci-dessous poste ICI (same-origin, sous
 // wp-json), et ce relais republie vers l'API Cloud Run. Elimine tout
 // probleme de CORS/preflight cote navigateur (voir correctif #1 ci-dessus).
@@ -196,27 +210,29 @@ function cme_relayer_log_lead(WP_REST_Request $request) {
     // (wp_remote_get avec payload en query string, bloquant -- invisible
     // pour le visiteur, appel serveur-a-serveur en arriere-plan comme
     // celui ci-dessus).
-    if (CME_APPS_SCRIPT_LEADS_INLINE_URL) {
-        // $donnees/$outil deja calcules en tete de fonction (voir plus haut,
-        // necessaire des avant l'appel Cloud Run pour decider de $action).
-        // 'simulateur-solaire-lead' ajoute le 09/12/2026 (nouveau simulateur
-        // solaire embarque dans les articles du silo Solaire, voir
-        // cme-cta-progressifs.php / envoyerLeadSolaire()) -- meme onglet
-        // "Leads Formulaire Article" que les autres outils inline, colonne
-        // "CTA" deja generique (reprend `tool` tel quel, voir
-        // apps-scripts/cme-formulaire-article-leads.gs), aucun redeploiement
-        // Apps Script necessaire pour cet ajout.
-        // 'simulateur-aide-lead' ajoute le 09/12/2026 en soiree (nouveau
-        // simulateur d'aides energetiques, silos Aide Energetique +
-        // Renovation Energetique, voir cme-cta-progressifs.php) -- meme
-        // onglet, meme mecanisme create/update par lead_id que
-        // simulateur-solaire-lead.
-        if (in_array($outil, ['contact-expert-inline', 'appel-expert-inline', 'appel-header-formulaire', 'contact-expert-formulaire', 'simulateur-solaire-lead', 'simulateur-aide-lead'], true)) {
-            wp_remote_get(
-                CME_APPS_SCRIPT_LEADS_INLINE_URL . '?payload=' . rawurlencode($payload),
-                ['timeout' => 20, 'blocking' => true, 'sslverify' => false]
-            );
-        }
+    //
+    // 09/12/2026 (correction architecturale, voir CLAUDE.md "Leads
+    // dupliques + completion Sheets manquante a l'etape 2") : les 2
+    // simulateurs embarques (solaire, aides energetiques) ne partagent
+    // PLUS cet onglet/cette URL -- chacun a desormais SON PROPRE projet
+    // Apps Script dedie (CME_APPS_SCRIPT_LEADS_SOLAIRE_URL/_AIDE_URL),
+    // exactement comme le comparateur gaz/electricite. L'URL a appeler
+    // est donc choisie selon $outil, jamais la meme pour les 4 outils
+    // inline historiques (CME_APPS_SCRIPT_LEADS_INLINE_URL, inchangee) et
+    // pour ces 2 simulateurs.
+    $url_sheets_cible = '';
+    if (in_array($outil, ['contact-expert-inline', 'appel-expert-inline', 'appel-header-formulaire', 'contact-expert-formulaire'], true)) {
+        $url_sheets_cible = CME_APPS_SCRIPT_LEADS_INLINE_URL;
+    } elseif ($outil === 'simulateur-solaire-lead') {
+        $url_sheets_cible = CME_APPS_SCRIPT_LEADS_SOLAIRE_URL;
+    } elseif ($outil === 'simulateur-aide-lead') {
+        $url_sheets_cible = CME_APPS_SCRIPT_LEADS_AIDE_URL;
+    }
+    if ($url_sheets_cible) {
+        wp_remote_get(
+            $url_sheets_cible . '?payload=' . rawurlencode($payload),
+            ['timeout' => 20, 'blocking' => true, 'sslverify' => false]
+        );
     }
 
     return new WP_REST_Response(['status' => 'ok'], 200);

@@ -1697,8 +1697,10 @@ add_action('wp_footer', function () {
       // plus bas) et la complete -- cme-tracking-conversion.php saute
       // l'appel Cloud Run pour 'update' (voir son propre commentaire :
       // limitation "streaming buffer" BigQuery), seul le relais Sheets
-      // traite ce cas (apps-scripts/cme-formulaire-article-leads.gs,
-      // mettreAJourLigneSolaire()).
+      // traite ce cas -- projet Apps Script DEDIE a ce simulateur
+      // (apps-scripts/cme-solaire-embarque-leads.gs, mettreAJourLigne()),
+      // corrige le 09/12/2026 pour ne plus partager de fichier/onglet
+      // avec aucun autre mecanisme de leads (voir CLAUDE.md).
       function envoyerLeadSolaire(valeurs, estimation, action, leadId) {
         try {
           estimation = estimation || {};
@@ -2033,8 +2035,10 @@ add_action('wp_footer', function () {
 
       // Meme mecanisme que envoyerLeadSolaire() : 'create' (fin etape 1) puis
       // 'update' (fin etape 2, meme lead_id) -- voir cme-tracking-conversion.php
-      // (saute l'appel Cloud Run pour 'update') et
-      // apps-scripts/cme-formulaire-article-leads.gs (mettreAJourLigneAide()).
+      // (saute l'appel Cloud Run pour 'update') et le projet Apps Script
+      // DEDIE a ce simulateur (apps-scripts/cme-aide-embarque-leads.gs,
+      // mettreAJourLigne()) -- corrige le 09/12/2026 pour ne plus partager
+      // de fichier/onglet avec aucun autre mecanisme de leads.
       function envoyerLeadAide(valeurs, estimation, action, leadId) {
         try {
           estimation = estimation || {};
