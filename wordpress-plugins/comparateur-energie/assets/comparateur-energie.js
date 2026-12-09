@@ -770,7 +770,15 @@ function render(){
 
   // Header
   var hd=mk('div');hd.style.marginBottom='16px';
-  ap(hd,mk('h2','page-title','Comparateur des offres Électricité & Gaz'));
+  // Titre adapte a l'energie verrouillee -- correctif du 09/12/2026 (constate
+  // par l'operateur sur un article Cheque energie : le titre affichait
+  // "Electricite & Gaz" alors que le widget etait verrouille sur electricite
+  // seule, data-eg='elec'). "Electricite & Gaz" ne doit plus apparaitre que
+  // pour le shortcode autonome (EDEF==='dual', visiteur libre de choisir).
+  var titrePage=EDEF==='gaz'?'Comparateur des offres Gaz'
+    :EDEF==='elec'?'Comparateur des offres Électricité'
+    :'Comparateur des offres Électricité & Gaz';
+  ap(hd,mk('h2','page-title',titrePage));
   ap(hd,mk('p','page-sub',"Trouvez l'offre la moins chère selon votre profil en 2 minutes"));
   ap(root,hd);
 

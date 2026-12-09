@@ -3,7 +3,7 @@
  * Plugin Name: CME Comparateur Énergie
  * Plugin URI:  https://www.comprendre-mon-energie.fr
  * Description: Comparateur gaz & électricité — v3.0 vanilla JS, design complet, zéro conflit WordPress
- * Version:     3.4.7
+ * Version:     3.4.8
  * Author:      CME
  * License:     GPL-2.0+
  */
@@ -264,11 +264,12 @@ function cme_cmp_enqueue_assets(){
     // ETENDU le 09/12/2026 (demande operateur, voir cme-cta-progressifs.php
     // energieWidgetPour() -- a garder synchronise manuellement avec cette
     // fonction-la, meme perimetre, deux implementations PHP/JS distinctes) :
-    // le sous-silo "Chèque énergie" (silo Aide Energetique, prefixe
-    // 'aide-energetique') recoit desormais aussi le widget -- seul
-    // sous-silo hors Gaz/Electricite a en beneficier.
+    // les sous-silos "Chèque énergie" ET "MaPrimeRénov'" (silo Aide
+    // Energetique, prefixe 'aide-energetique', ce dernier ajoute plus tard
+    // le meme jour) recoivent desormais aussi le widget -- seuls sous-silos
+    // hors Gaz/Electricite a en beneficier.
     $est_un_article_cible = in_array($prefixe, array('gaz', 'electricite'), true)
-      || ($prefixe === 'aide-energetique' && $sous_silo === 'cheque-energie');
+      || ($prefixe === 'aide-energetique' && in_array($sous_silo, array('cheque-energie', 'maprimerenov'), true));
   }
   if (!$a_le_shortcode && !$est_un_article_cible) return;
   $assets_dir = plugin_dir_path(__FILE__).'assets/';

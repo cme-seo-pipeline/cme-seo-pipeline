@@ -754,6 +754,14 @@ add_action('wp_footer', function () {
     // reste pertinent sur cet article alors que comparer du gaz ne le
     // serait pas forcement.
     if (prefixeSilo === 'aide-energetique' && sousSilo === 'cheque-energie') { return 'elec'; }
+    // MaPrimeRénov' (09/12/2026, demande operateur explicite, meme jour que
+    // le correctif de capture du lead etape 1) : 2e sous-silo hors perimetre
+    // Gaz/Electricite a recevoir le widget, en version ELECTRICITE comme
+    // Cheque energie -- decision explicite de l'operateur ("electricite pour
+    // les deux : cheque et maprimerenov"), malgre un angle editorial qui
+    // couvre aussi bien le remplacement d'une chaudiere gaz qu'une pompe a
+    // chaleur electrique -- pas de regle metier deduite, un choix assume.
+    if (prefixeSilo === 'aide-energetique' && sousSilo === 'maprimerenov') { return 'elec'; }
     return null;
   }
 
