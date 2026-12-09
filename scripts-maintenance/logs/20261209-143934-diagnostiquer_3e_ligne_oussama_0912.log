@@ -1,0 +1,16 @@
+# Execution du 2026-12-09T14:39:34Z
+# Script    : scripts-maintenance/diagnostiquer_3e_ligne_oussama_0912.py
+# Arguments : 
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+✅ 4 ligne(s) trouvee(s) au total (sans filtre tool/date) :
+
+========================================================================================================================
+  2026-12-09 14:17:56.283862+00:00  tool='comparateur-energie'  prenom='Oussama Blal'  tel='+212694374991'  source_page='/aide-energetique/cheque-energie/cheque-energie-delais-reception-activation-1207/'  post_id='16161'
+  2026-12-09 14:10:47.529895+00:00  tool='comparateur-energie'  prenom='Oussama Blal'  tel='+212694374991'  source_page='/electricite/heures-pleines-creuses/tarif-heures-pleines-creuses-fonctionnement/'  post_id='8293'
+  2026-12-07 01:53:26.839146+00:00  tool='comparateur-energie'  prenom='Oussama Blal'  tel='+212694374991'  source_page='/electricite/contrat-electricite-pro/types-contrats-electricite-pro/'  post_id='15389'
+  2026-12-07 01:16:37.638317+00:00  tool='solaire'  prenom='Oussama'  tel='0694374991'  source_page='devis-panneau-solaire'  post_id=''
+========================================================================================================================
