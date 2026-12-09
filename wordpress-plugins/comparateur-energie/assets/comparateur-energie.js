@@ -71,6 +71,9 @@ var S={
   logement:'maison',surface:'',personnes:'',chauffage:'',
   codepostal:'',
   prenom:'',telephone:'',rgpd:false,
+  // Garde-fou anti-double-envoi (09/12/2026, correctif) : le lead est
+  // envoye une seule fois, voir envoyerLeadProfil() plus bas.
+  leadEnvoye:false,
   option:'base',elec:3500,gaz:8000,
   enrg:EDEF==='gaz'?'gaz':(EDEF==='dual'?'dual':'elec'),
   tab:EDEF==='gaz'?'gaz':'elec',
@@ -372,10 +375,49 @@ function step1(root){
       if(e)e.style.display='block';
       return;
     }
+    // Correctif du 09/12/2026 (constate par l'operateur sur un test reel) :
+    // le lead doit etre capture ICI, des que la page 1 est validee (RGPD +
+    // coordonnees), PAS attendre le choix d'une offre a l'etape 3 -- le
+    // choix du fournisseur est souvent lent/hesitant, exactement le point
+    // de friction que ce chantier visait a contourner. Voir envoyerLeadProfil().
+    envoyerLeadProfil();
     S.step=2;render();
   };
   ap(acts,nb);
   ap(root,acts);
+}
+
+// Capture du lead a la validation de l'etape 1 -- correctif du 09/12/2026
+// (constate par l'operateur sur un test reel en prod : avant ce correctif,
+// rien n'etait envoye avant le clic sur "souscrire" a l'etape 3, exactement
+// l'inverse de ce qui avait ete demande/valide -- voir le commentaire sur S
+// et sur le bouton "Continuer" ci-dessus). Envoie prenom/telephone + le
+// profil deja saisi (logement/surface/personnes/chauffage/code postal),
+// SANS offre (pas encore choisie a ce stade) -- meme action AJAX
+// (cme_cmp_lead) que souscrire(), qui n'envoie plus rien elle-meme (voir
+// plus bas) pour ne jamais compter 2 lignes dans leads_convertis pour un
+// seul visiteur. Garde S.leadEnvoye : jamais un second envoi, meme si le
+// visiteur revient a l'etape 1 et reclique "Continuer".
+function envoyerLeadProfil(){
+  if(S.leadEnvoye)return;
+  S.leadEnvoye=true;
+  var data={
+    prenom:String(S.prenom||'').trim(),
+    telephone:String(S.telephone||'').trim(),
+    logement:S.logement,surface:S.surface,personnes:S.personnes,chauffage:S.chauffage,
+    codepostal:S.codepostal,
+    energie:S.enrg||EDEF,
+    src_post:(window.CME_POST_ID?String(window.CME_POST_ID):'')||new URLSearchParams(window.location.search).get('src_post')||'',
+    source_page:window.location.pathname||''
+  };
+  var fd=new FormData();
+  fd.append('action','cme_cmp_lead');
+  fd.append('nonce',CMPNONCE);
+  fd.append('payload',JSON.stringify(data));
+  fetch(CMPAJAX,{method:'POST',body:fd})
+    .then(function(r){return r.json();})
+    .then(function(res){console.log('[CME Lead] Capture etape 1 - reponse serveur:',res);})
+    .catch(function(err){console.warn('[CME Lead] Erreur capture etape 1:',err);});
 }
 
 // Champs obligatoires de l'etape 1 -- demande operateur du 16/11/2026,
@@ -587,12 +629,20 @@ function step3(root){
 var LEAD_CTX=null;
 
 // CHANTIER DU 09/12/2026 (demande operateur explicite) : renommee
-// openLeadModal -> souscrire, et la logique de submitLead() est maintenant
-// integree directement ici -- le lead (nom/telephone/consentement) est deja
-// connu depuis l'etape 1 (S.prenom/S.telephone/S.rgpd, garantis non vides par
-// step1Valide() avant meme d'atteindre cette etape), donc plus besoin de
-// formulaire ici : cette fonction AFFICHE la confirmation et envoie la
-// demande en une seule fois, sans jamais redemander d'information.
+// openLeadModal -> souscrire -- le lead (nom/telephone/consentement) est
+// deja connu depuis l'etape 1 (S.prenom/S.telephone/S.rgpd, garantis non
+// vides par step1Valide() avant meme d'atteindre cette etape), donc plus
+// besoin de formulaire ici : cette fonction se contente d'AFFICHER la
+// confirmation, sans jamais redemander d'information.
+//
+// CORRECTIF DU 09/12/2026 (constate par l'operateur sur un test reel) :
+// cette fonction envoyait ELLE-MEME le lead a l'offre choisie -- exactement
+// l'inverse de ce qui avait ete demande (capture des l'etape 1, pas
+// seulement si le visiteur va au bout du choix de fournisseur, souvent
+// lent/hesitant). L'envoi reseau a ete deplace vers envoyerLeadProfil(),
+// appelee au clic sur "Continuer" de l'etape 1 -- cette fonction-ci
+// n'envoie plus RIEN au serveur (evite aussi de compter 2 lignes dans
+// leads_convertis pour un seul visiteur qui irait au bout du parcours).
 function souscrire(ctx){
   LEAD_CTX=ctx;
   var ov=document.getElementById(UID+'-lmodal');
@@ -619,44 +669,10 @@ function souscrire(ctx){
   ov.className='lmodal-ov open';
   document.body.style.overflow='hidden';
 
-  // Confirmation immediate, sans attendre le serveur (principe inchange
-  // depuis le 16/11/2026) -- l'envoi reel se fait juste apres, en tache de
-  // fond, voir plus bas.
+  // Confirmation locale uniquement -- le lead a deja ete envoye au serveur
+  // par envoyerLeadProfil() a la fin de l'etape 1 (voir plus haut). Rien a
+  // envoyer ici.
   showLeadSuccess();
-
-  // QA 360 du 07/12/2026 (avant 1er deploiement reel) : attribution reelle
-  // a l'article. src_post ne lisait jusqu'ici QUE ?src_post=... dans
-  // l'URL -- un parametre retire de tout le site le 22/10/2026, donc
-  // toujours vide pour une insertion dans un article. window.CME_POST_ID
-  // est deja expose sur CHAQUE article par cme-cta-progressifs.php (meme
-  // source que les 3 autres mecanismes de leads du site) -- priorite a
-  // cette valeur, repli sur l'ancien parametre URL pour le cas (rare) du
-  // vrai shortcode sur une page qui ne le definirait pas. source_page :
-  // l'URL reelle de la page. prenom/telephone (09/12/2026) : captures a
-  // l'etape 1, plus jamais lus depuis un formulaire de fin de parcours
-  // (pdl/pce retires du payload -- jamais collectes, voir l'etat S plus
-  // haut ; cote PHP, ces cles restent lues avec repli '??""', aucun
-  // changement necessaire la-bas).
-  var data=Object.assign({
-    prenom:String(S.prenom||'').trim(),telephone:String(S.telephone||'').trim(),
-    logement:S.logement,surface:S.surface,personnes:S.personnes,chauffage:S.chauffage,
-    codepostal:S.codepostal,
-    src_post:(window.CME_POST_ID?String(window.CME_POST_ID):'')||new URLSearchParams(window.location.search).get('src_post')||'',
-    source_page:window.location.pathname||''
-  },ctx);
-
-  // Envoi en arriere-plan (email + Sheets)
-  var fd=new FormData();
-  fd.append('action','cme_cmp_lead');
-  fd.append('nonce',CMPNONCE);
-  fd.append('payload',JSON.stringify(data));
-  fetch(CMPAJAX,{method:'POST',body:fd})
-    .then(function(r){return r.json();})
-    .then(function(res){
-      console.log('[CME Lead] Reponse serveur:',res);
-      if(res&&res.data)console.log('[CME Lead] Email envoye:',res.data.email_sent,'| Sheets:',res.data.gas);
-    })
-    .catch(function(err){console.warn('[CME Lead] Erreur:',err);});
 }
 function closeLeadModal(){
   var ov=document.getElementById(UID+'-lmodal');
