@@ -182,7 +182,14 @@ function cme_relayer_log_lead(WP_REST_Request $request) {
     if (CME_APPS_SCRIPT_LEADS_INLINE_URL) {
         $donnees = json_decode($payload, true);
         $outil = is_array($donnees) ? ($donnees['tool'] ?? '') : '';
-        if (in_array($outil, ['contact-expert-inline', 'appel-expert-inline', 'appel-header-formulaire', 'contact-expert-formulaire'], true)) {
+        // 'simulateur-solaire-lead' ajoute le 09/12/2026 (nouveau simulateur
+        // solaire embarque dans les articles du silo Solaire, voir
+        // cme-cta-progressifs.php / envoyerLeadSolaire()) -- meme onglet
+        // "Leads Formulaire Article" que les autres outils inline, colonne
+        // "CTA" deja generique (reprend `tool` tel quel, voir
+        // apps-scripts/cme-formulaire-article-leads.gs), aucun redeploiement
+        // Apps Script necessaire pour cet ajout.
+        if (in_array($outil, ['contact-expert-inline', 'appel-expert-inline', 'appel-header-formulaire', 'contact-expert-formulaire', 'simulateur-solaire-lead'], true)) {
             wp_remote_get(
                 CME_APPS_SCRIPT_LEADS_INLINE_URL . '?payload=' . rawurlencode($payload),
                 ['timeout' => 20, 'blocking' => true, 'sslverify' => false]

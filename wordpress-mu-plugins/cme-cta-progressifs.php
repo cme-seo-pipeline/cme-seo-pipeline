@@ -1528,6 +1528,359 @@ add_action('wp_footer', function () {
         return d;
       }
 
+      // ── Simulateur solaire (lead qualifie) au 1er emplacement (09/12/2026) ──
+      // Prototype visuel valide par l'operateur le 09/12/2026
+      // (https://claude.ai/artifact/MiVSPRMm2GMKNGVWdBzd9u) : meme principe que
+      // le comparateur gaz/electricite ci-dessus (remplace le 1er
+      // mini-formulaire periodique, meme couverture retroactive "gratuite" sur
+      // tous les articles du silo Solaire, anciens et nouveaux), mais ce N'EST
+      // PAS un comparateur d'offres -- un lead qualifie (profil toiture +
+      // coordonnees), avec une ESTIMATION affichee a l'ecran en etape finale
+      // (puissance/production/economie/retour sur investissement),
+      // explicitement SANS courbe ni PDF telechargeable (demande operateur
+      // explicite, 09/12/2026). Le plugin autonome existant
+      // (wordpress-plugins/simulateur-solaire/, avec son propre PDF de devis)
+      // reste actif EN PARALLELE -- pas retire, decision operateur explicite :
+      // les deux mecanismes coexistent pour l'instant, meme principe que
+      // d'autres coexistences deja documentees dans ce fichier (CTA "avant
+      // d'appeler" + formulaire de contact periodique).
+      //
+      // Contrairement au comparateur, ENTIEREMENT auto-suffisant dans ce
+      // fichier -- pas de plugin externe, pas de CSS/JS supplementaire a
+      // charger, pas d'AJAX dedie : reutilise le relais deja deploye et deja
+      // valide (API_LEAD/envoyerLead plus haut), via un payload dedie (voir
+      // envoyerLeadSolaire() plus bas). C'est precisement le "plus simple"
+      // demande par l'operateur, par opposition a dupliquer toute
+      // l'architecture plugin-standalone+AJAX+Apps-Script du comparateur
+      // gaz/electricite pour un seul silo.
+      //
+      // Calculs (puissance/production/economie/retour sur investissement) :
+      // estimation INDICATIVE a base de ratios moyens usuels en France
+      // (production par kWc selon l'orientation, surface necessaire par kWc,
+      // cout d'installation moyen, part d'autoconsommation typique sans
+      // batterie) -- jamais un devis, un conseiller affine ensuite selon la
+      // toiture reelle (disclaimer affiche a l'ecran, voir afficherEstimation()).
+      //
+      // Capture du lead : a la fin de l'etape 2 ("Consommation"), pas a la fin
+      // de l'etape 1 ("Mon profil") -- a la difference du correctif du
+      // 09/12/2026 sur le comparateur gaz/electricite (qui capture des la fin
+      // de l'etape 1, car son etape 3 -- choisir une offre parmi plusieurs
+      // fournisseurs -- est le vrai point de friction/hesitation). Ici,
+      // l'etape 2 (3 champs rapides : facture/personnes/chauffage) n'est pas
+      // un point d'hesitation comparable, et capturer a sa fin permet d'envoyer
+      // en UNE SEULE fois des donnees completes (profil + consommation),
+      // plutot que de synchroniser deux envois partiels pour la meme personne.
+      var ICONES_SOLAIRE = {
+        maison: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"></path><path d="M5.5 10v9.5h13V10"></path><path d="M10 19.5v-6h4v6"></path></svg>',
+        immeuble: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="1"></rect><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1"></path><path d="M10 21v-4h4v4"></path></svg>',
+        boussole: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m14.5 9.5-2 5-5 2 2-5z"></path></svg>',
+        autre: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg>',
+        pin: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-7.5 7-12a7 7 0 1 0-14 0c0 4.5 7 12 7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg>',
+        personne: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"></path></svg>',
+        telephone: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg>',
+        eclair: COULEUR_PAR_PREFIXE.electricite.icone,
+        flamme: COULEUR_PAR_PREFIXE.gaz.icone,
+        soleil: COULEUR_PAR_PREFIXE.solaire.icone,
+        euro: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 5a7 7 0 1 0 0 14"></path><path d="M3 10h11M3 14h11"></path></svg>',
+        horloge: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 3"></path></svg>',
+        coche: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m8 12.5 2.5 2.5 5-5.5"></path></svg>',
+        cadenas: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>'
+      };
+
+      // Ratios moyens France, estimation indicative -- voir docblock ci-dessus.
+      var SOL_PRIX_KWH_MOYEN = 0.25;              // euros/kWh, moyenne indicative toutes taxes
+      var SOL_PROD_PAR_ORIENTATION = { sud: 1150, estouest: 950, autre: 850 };  // kWh produits par kWc installe et par an
+      var SOL_COUT_PAR_KWC = 2000;                // euros installes par kWc, ordre de grandeur residentiel
+      var SOL_SURFACE_PAR_KWC = 6;                // m2 de toiture necessaires par kWc installe
+      var SOL_TAUX_AUTOCONSOMMATION = 0.7;         // part de la production reellement autoconsommee sans batterie
+      var SOL_TARIF_RACHAT_SURPLUS = 0.10;         // euros/kWh, tarif de rachat indicatif du surplus revendu
+
+      function calculerEstimationSolaire(surface, orientation, factureMensuelle) {
+        var facteurProd = SOL_PROD_PAR_ORIENTATION[orientation] || SOL_PROD_PAR_ORIENTATION.autre;
+        var consoAnnuelle = Math.max(0, factureMensuelle) * 12 / SOL_PRIX_KWH_MOYEN;
+        var puissanceParConso = consoAnnuelle / facteurProd;
+        var puissanceParToit = Math.max(0, surface) / SOL_SURFACE_PAR_KWC;
+        var puissanceKwc = Math.min(puissanceParConso, puissanceParToit);
+        if (!isFinite(puissanceKwc) || puissanceKwc <= 0) { puissanceKwc = 3; }
+        puissanceKwc = Math.max(2, Math.min(9, puissanceKwc));
+        var productionAn = puissanceKwc * facteurProd;
+        var partAutoconsommee = Math.min(productionAn, consoAnnuelle) * SOL_TAUX_AUTOCONSOMMATION;
+        var partRevendue = Math.max(0, productionAn - partAutoconsommee);
+        var economieAn = partAutoconsommee * SOL_PRIX_KWH_MOYEN + partRevendue * SOL_TARIF_RACHAT_SURPLUS;
+        var coutInstallation = puissanceKwc * SOL_COUT_PAR_KWC;
+        var retourAns = economieAn > 0 ? coutInstallation / economieAn : null;
+        if (retourAns !== null) { retourAns = Math.max(4, Math.min(25, retourAns)); }
+        return {
+          puissance_kwc: Math.round(puissanceKwc * 10) / 10,
+          production_kwh_an: Math.round(productionAn),
+          economie_eur_an: Math.round(economieAn),
+          retour_investissement_ans: retourAns !== null ? Math.round(retourAns * 10) / 10 : null
+        };
+      }
+
+      function creerCtaSimulateurSolaire() {
+        var cfg = COULEUR_PAR_PREFIXE.solaire;
+        var texte = texteSousSilo || 'Obtenez une estimation gratuite de votre installation solaire en 2 minutes';
+        var d = document.createElement('div');
+        d.style.cssText = 'display:flex;align-items:center;gap:10px;margin:26px 0 -10px;padding:14px 18px;border-radius:14px;background:' + cfg.accent + '14;border:1px solid ' + cfg.accent + '33;font-size:15px;font-weight:600;color:#111827;';
+        var ic = document.createElement('span');
+        ic.style.cssText = 'display:inline-flex;flex-shrink:0;color:' + cfg.accent + ';';
+        ic.innerHTML = cfg.icone;
+        var txt = document.createElement('span');
+        txt.textContent = texte;
+        d.appendChild(ic);
+        d.appendChild(txt);
+        return d;
+      }
+
+      // Envoi du lead solaire -- meme relais que envoyerLead() (API_LEAD,
+      // sendBeacon/fetch, fire-and-forget), payload et `tool` dedies pour
+      // distinguer ces soumissions des 3 autres outils inline dans
+      // leads_convertis (voir CLAUDE.md pour l'extension necessaire du filtre
+      // Google Sheets dans cme-tracking-conversion.php).
+      function envoyerLeadSolaire(valeurs, estimation) {
+        try {
+          var payload = {
+            tool: 'simulateur-solaire-lead',
+            prenom: valeurs.prenom || '',
+            telephone: valeurs.telephone || '',
+            code_postal: valeurs.code_postal || '',
+            details: JSON.stringify({
+              silo: 'solaire',
+              logement: valeurs.logement, surface_toiture: valeurs.surface_toiture, orientation: valeurs.orientation,
+              facture_mensuelle: valeurs.facture_mensuelle, personnes: valeurs.personnes, chauffage: valeurs.chauffage,
+              puissance_kwc: estimation.puissance_kwc, production_kwh_an: estimation.production_kwh_an,
+              economie_eur_an: estimation.economie_eur_an, retour_investissement_ans: estimation.retour_investissement_ans
+            }),
+            source_post_id: String(window.CME_POST_ID || ''),
+            source_page: window.location.href
+          };
+          var body = JSON.stringify(payload);
+          if (navigator.sendBeacon) {
+            navigator.sendBeacon(API_LEAD, new Blob([body], { type: 'application/json' }));
+          } else if (window.fetch) {
+            fetch(API_LEAD, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function () {});
+          }
+          window.dataLayer = window.dataLayer || [];
+          window.dataLayer.push({ event: 'generate_lead_solaire_inline' });
+        } catch (e) {}
+      }
+
+      function creerSimulateurSolaire() {
+        injecterStyles();
+        var uid = 'cmesol' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        var d = document.createElement('div');
+        d.id = uid;
+        d.style.cssText = 'margin:0 0 28px;border-radius:16px;overflow:hidden;box-shadow:0 4px 18px rgba(15,23,42,.12);clear:both;';
+
+        var S = { logement: '', orientation: '', chauffage: '', leadEnvoye: false };
+
+        function champChoix(champ, label, iconeLabel, options) {
+          var boutons = options.map(function (opt) {
+            return '<button type="button" class="cme-mf-choix-btn cme-sol-choix" data-champ="' + champ + '" data-valeur="' + opt.valeur + '" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border:1.5px solid #e5e7eb;border-radius:10px;background:#fff;font-size:12px;font-weight:600;color:#374151;cursor:pointer;transition:border-color .15s,background .15s,color .15s;">' +
+              '<span style="display:inline-flex;">' + opt.icone + '</span>' + opt.texte +
+            '</button>';
+          }).join('');
+          return '<div class="cme-mf-champ" style="margin-bottom:12px;">' +
+            '<label style="display:block;font-weight:600;font-size:12px;color:#374151;margin-bottom:6px;"><span style="display:inline-flex;vertical-align:middle;margin-right:6px;color:' + FORMULAIRE_ACCENT + ';">' + iconeLabel + '</span>' + label + '</label>' +
+            '<div class="cme-sol-choix-groupe" data-groupe="' + champ + '" style="display:flex;gap:8px;">' + boutons + '</div>' +
+          '</div>';
+        }
+        function champTexte(champ, label, iconeLabel, type, placeholder, inputmode) {
+          return '<div class="cme-mf-champ" style="margin-bottom:12px;">' +
+            '<label style="display:block;font-weight:600;font-size:12px;color:#374151;margin-bottom:6px;"><span style="display:inline-flex;vertical-align:middle;margin-right:6px;color:' + FORMULAIRE_ACCENT + ';">' + iconeLabel + '</span>' + label + '</label>' +
+            '<input type="' + type + '" class="cme-mf-input" data-champ="' + champ + '" placeholder="' + placeholder + '"' + (inputmode ? ' inputmode="' + inputmode + '"' : '') + ' style="width:100%;box-sizing:border-box;padding:12px 13px;border:1.5px solid #e5e7eb;border-radius:10px;background:#fff;color:#111827;font-size:16px;outline:none;transition:border-color .15s,box-shadow .15s;">' +
+          '</div>';
+        }
+
+        var rgpdHtml =
+          '<label class="cme-mf-rgpd" style="display:flex;align-items:flex-start;gap:8px;margin:2px 0 14px;font-size:12px;color:#6b7280;line-height:1.5;cursor:pointer;">' +
+            '<input type="checkbox" class="cme-mf-rgpd-case" style="margin-top:2px;flex-shrink:0;">' +
+            '<span>J’accepte d’être recontacté(e) par un conseiller et le traitement de mes données, conformément à notre <a href="' + URL_CADRE_LEGAL + '" target="_blank" rel="noopener" style="color:' + FORMULAIRE_FOND2 + ';text-decoration:underline;">politique de confidentialité</a>.</span>' +
+          '</label>';
+
+        var corpsWrap = document.createElement('div');
+        corpsWrap.style.cssText = 'background:#fff;padding:18px 20px 20px;';
+        corpsWrap.innerHTML =
+          '<div class="cme-mf-progression" style="display:flex;gap:6px;margin-bottom:14px;">' +
+            '<span class="cme-sol-point" data-idx="0" style="height:5px;flex:1;border-radius:3px;background:' + FORMULAIRE_ACCENT + ';transition:background .2s;"></span>' +
+            '<span class="cme-sol-point" data-idx="1" style="height:5px;flex:1;border-radius:3px;background:#dbeafe;transition:background .2s;"></span>' +
+            '<span class="cme-sol-point" data-idx="2" style="height:5px;flex:1;border-radius:3px;background:#dbeafe;transition:background .2s;"></span>' +
+          '</div>' +
+          '<div class="cme-sol-page" data-page="0">' +
+            champChoix('logement', 'Votre logement est un(e)', ICONES_SOLAIRE.maison, [
+              { valeur: 'maison', texte: 'Maison', icone: ICONES_SOLAIRE.maison },
+              { valeur: 'appartement', texte: 'Appartement', icone: ICONES_SOLAIRE.immeuble }
+            ]) +
+            champTexte('surface_toiture', 'Surface de toiture disponible (m²)', ICONES_SOLAIRE.maison, 'number', 'Ex : 40', 'numeric') +
+            champChoix('orientation', 'Orientation de votre toiture', ICONES_SOLAIRE.boussole, [
+              { valeur: 'sud', texte: 'Plein sud', icone: ICONES_SOLAIRE.boussole },
+              { valeur: 'estouest', texte: 'Est-Ouest', icone: ICONES_SOLAIRE.boussole },
+              { valeur: 'autre', texte: 'Autre', icone: ICONES_SOLAIRE.autre }
+            ]) +
+            champTexte('code_postal', 'Code postal', ICONES_SOLAIRE.pin, 'text', 'Ex : 75001', 'numeric') +
+            champTexte('prenom', 'Comment devons-nous vous appeler ?', ICONES_SOLAIRE.personne, 'text', 'Votre prénom') +
+            champTexte('telephone', 'Sur quel numéro vous rappeler ?', ICONES_SOLAIRE.telephone, 'tel', 'Votre téléphone', 'tel') +
+            rgpdHtml +
+            '<div class="cme-sol-erreur" data-page="0" style="color:#dc2626;font-size:13px;margin-bottom:10px;display:none;"></div>' +
+            '<button type="button" class="cme-mf-suiv cme-sol-suivant" data-page="0" style="width:100%;background:' + FORMULAIRE_ACCENT + ';color:#1f2937;font-weight:700;font-size:16px;padding:13px 24px;border:none;border-radius:9px;cursor:pointer;">Continuer →</button>' +
+          '</div>' +
+          '<div class="cme-sol-page" data-page="1" style="display:none;">' +
+            champTexte('facture_mensuelle', 'Montant de votre facture d’électricité (€/mois)', ICONES_SOLAIRE.eclair, 'number', 'Ex : 120', 'numeric') +
+            champTexte('personnes', 'Nombre de personnes dans le foyer', ICONES_SOLAIRE.personne, 'number', 'Ex : 4', 'numeric') +
+            champChoix('chauffage', 'Mode de chauffage principal', ICONES_SOLAIRE.flamme, [
+              { valeur: 'electrique', texte: 'Électrique', icone: ICONES_SOLAIRE.eclair },
+              { valeur: 'gaz', texte: 'Gaz', icone: ICONES_SOLAIRE.flamme },
+              { valeur: 'autre', texte: 'Autre', icone: ICONES_SOLAIRE.autre }
+            ]) +
+            '<div class="cme-sol-erreur" data-page="1" style="color:#dc2626;font-size:13px;margin-bottom:10px;display:none;"></div>' +
+            '<div style="display:flex;gap:10px;">' +
+              '<button type="button" class="cme-sol-retour" data-vers="0" style="flex:0 0 auto;background:#fff;color:#374151;font-weight:600;font-size:14px;padding:13px 16px;border:1.5px solid #e5e7eb;border-radius:9px;cursor:pointer;">← Modifier</button>' +
+              '<button type="button" class="cme-mf-suiv cme-sol-suivant" data-page="1" style="flex:1;background:' + FORMULAIRE_ACCENT + ';color:#1f2937;font-weight:700;font-size:16px;padding:13px 24px;border:none;border-radius:9px;cursor:pointer;">Voir mon estimation →</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="cme-sol-page" data-page="2" style="display:none;"></div>';
+
+        function majProgression(idx) {
+          var points = corpsWrap.querySelectorAll('.cme-sol-point');
+          for (var k = 0; k < points.length; k++) { points[k].style.background = k <= idx ? FORMULAIRE_ACCENT : '#dbeafe'; }
+        }
+        function afficherErreur(page, msg) {
+          var el = corpsWrap.querySelector('.cme-sol-erreur[data-page="' + page + '"]');
+          if (!el) { return; }
+          if (msg) { el.textContent = msg; el.style.display = 'block'; } else { el.style.display = 'none'; }
+        }
+        function allerPage(idx) {
+          var pages = corpsWrap.querySelectorAll('.cme-sol-page');
+          for (var k = 0; k < pages.length; k++) { pages[k].style.display = (parseInt(pages[k].getAttribute('data-page'), 10) === idx) ? '' : 'none'; }
+          majProgression(idx);
+        }
+        corpsWrap.addEventListener('click', function (evt) {
+          var btnChoix = evt.target.closest ? evt.target.closest('.cme-sol-choix') : null;
+          if (btnChoix) {
+            var groupe = btnChoix.getAttribute('data-champ');
+            var valeur = btnChoix.getAttribute('data-valeur');
+            S[groupe] = valeur;
+            var freres = btnChoix.parentNode.querySelectorAll('.cme-sol-choix');
+            for (var k = 0; k < freres.length; k++) {
+              var actif = freres[k] === btnChoix;
+              freres[k].style.borderColor = actif ? FORMULAIRE_ACCENT : '#e5e7eb';
+              freres[k].style.background = actif ? 'rgba(245,158,11,.15)' : '#fff';
+              freres[k].style.color = actif ? '#92400e' : '#374151';
+            }
+            return;
+          }
+          var btnRetour = evt.target.closest ? evt.target.closest('.cme-sol-retour') : null;
+          if (btnRetour) { allerPage(parseInt(btnRetour.getAttribute('data-vers'), 10)); return; }
+          var btnNouvelle = evt.target.closest ? evt.target.closest('.cme-sol-nouvelle') : null;
+          if (btnNouvelle) {
+            S.leadEnvoye = false;
+            var inputs = corpsWrap.querySelectorAll('.cme-mf-input');
+            for (var m = 0; m < inputs.length; m++) { inputs[m].value = ''; }
+            var rgpdCase = corpsWrap.querySelector('.cme-mf-rgpd-case');
+            if (rgpdCase) { rgpdCase.checked = false; }
+            var choixActifs = corpsWrap.querySelectorAll('.cme-sol-choix');
+            for (var p = 0; p < choixActifs.length; p++) {
+              choixActifs[p].style.borderColor = '#e5e7eb'; choixActifs[p].style.background = '#fff'; choixActifs[p].style.color = '#374151';
+            }
+            S.logement = ''; S.orientation = ''; S.chauffage = '';
+            allerPage(0);
+            return;
+          }
+          var btnSuivant = evt.target.closest ? evt.target.closest('.cme-sol-suivant') : null;
+          if (btnSuivant) {
+            var pageNum = parseInt(btnSuivant.getAttribute('data-page'), 10);
+            if (pageNum === 0) { validerEtPasserPage1(); }
+            else if (pageNum === 1) { validerEtAfficherEstimation(); }
+          }
+        });
+        corpsWrap.addEventListener('keydown', function (evt) {
+          if (evt.key !== 'Enter') { return; }
+          evt.preventDefault();
+          var pageVisible = corpsWrap.querySelector('.cme-sol-page:not([style*="display: none"])');
+          var btn = pageVisible ? pageVisible.querySelector('.cme-sol-suivant') : null;
+          if (btn) { btn.click(); }
+        });
+
+        var valeurs = {};
+        function lireChamp(champ) {
+          var input = corpsWrap.querySelector('.cme-mf-input[data-champ="' + champ + '"]');
+          return input ? input.value.trim() : '';
+        }
+        function validerEtPasserPage1() {
+          valeurs.surface_toiture = lireChamp('surface_toiture');
+          valeurs.code_postal = lireChamp('code_postal');
+          valeurs.prenom = lireChamp('prenom');
+          valeurs.telephone = lireChamp('telephone');
+          valeurs.logement = S.logement;
+          valeurs.orientation = S.orientation;
+          var erreur = '';
+          if (!S.logement) { erreur = 'Merci de préciser votre type de logement.'; }
+          else if (!(parseFloat(valeurs.surface_toiture) > 0)) { erreur = 'Surface de toiture invalide.'; }
+          else if (!S.orientation) { erreur = 'Merci de préciser l’orientation de votre toiture.'; }
+          else if (valeurs.code_postal.replace(/\D/g, '').length !== 5) { erreur = 'Code postal invalide.'; }
+          else if (valeurs.prenom.length < 2) { erreur = 'Entrez vos nom et prénom.'; }
+          else if (valeurs.telephone.replace(/\D/g, '').length < 8) { erreur = 'Numéro invalide.'; }
+          else {
+            var rgpdCase = corpsWrap.querySelector('.cme-sol-page[data-page="0"] .cme-mf-rgpd-case');
+            if (!rgpdCase || !rgpdCase.checked) { erreur = 'Merci d’accepter la politique de confidentialité pour continuer.'; }
+          }
+          if (erreur) { afficherErreur(0, erreur); return; }
+          afficherErreur(0, '');
+          allerPage(1);
+        }
+        function validerEtAfficherEstimation() {
+          valeurs.facture_mensuelle = lireChamp('facture_mensuelle');
+          valeurs.personnes = lireChamp('personnes');
+          valeurs.chauffage = S.chauffage;
+          var erreur = '';
+          if (!(parseFloat(valeurs.facture_mensuelle) > 0)) { erreur = 'Montant de facture invalide.'; }
+          else if (!(parseFloat(valeurs.personnes) >= 1)) { erreur = 'Nombre de personnes invalide.'; }
+          else if (!S.chauffage) { erreur = 'Merci de préciser votre mode de chauffage.'; }
+          if (erreur) { afficherErreur(1, erreur); return; }
+          afficherErreur(1, '');
+          var estimation = calculerEstimationSolaire(parseFloat(valeurs.surface_toiture), valeurs.orientation, parseFloat(valeurs.facture_mensuelle));
+          if (!S.leadEnvoye) { S.leadEnvoye = true; envoyerLeadSolaire(valeurs, estimation); }
+          afficherEstimation(estimation);
+          allerPage(2);
+        }
+        function tuile(icone, valeur, libelle) {
+          return '<div style="background:#f9fafb;border:1px solid #f1f5f9;border-radius:12px;padding:14px;text-align:center;">' +
+            '<div style="display:inline-flex;color:' + FORMULAIRE_ACCENT + ';margin-bottom:6px;">' + icone + '</div>' +
+            '<div style="font-weight:800;font-size:19px;color:#111827;">' + valeur + '</div>' +
+            '<div style="font-size:11px;color:#6b7280;margin-top:2px;">' + libelle + '</div>' +
+          '</div>';
+        }
+        function afficherEstimation(estimation) {
+          var pageEl = corpsWrap.querySelector('.cme-sol-page[data-page="2"]');
+          var retourTexte = estimation.retour_investissement_ans !== null ? estimation.retour_investissement_ans + ' ans' : 'À affiner';
+          pageEl.innerHTML =
+            '<div style="text-align:center;padding:4px 0 16px;">' +
+              '<div style="display:inline-flex;">' + ICONES_SOLAIRE.coche + '</div>' +
+              '<div style="font-weight:700;font-size:15px;color:#111827;margin-top:8px;">Votre estimation est prête</div>' +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">' +
+              tuile(ICONES_SOLAIRE.eclair, estimation.puissance_kwc + ' kWc', 'Puissance installée') +
+              tuile(ICONES_SOLAIRE.soleil, estimation.production_kwh_an.toLocaleString('fr-FR') + ' kWh', 'Production annuelle') +
+              tuile(ICONES_SOLAIRE.euro, estimation.economie_eur_an.toLocaleString('fr-FR') + ' €/an', 'Économie estimée') +
+              tuile(ICONES_SOLAIRE.horloge, retourTexte, 'Retour sur investissement') +
+            '</div>' +
+            '<div style="font-size:11px;color:#9ca3af;line-height:1.5;margin-bottom:14px;">Estimation indicative et non contractuelle. Un conseiller affinera ce calcul selon votre toiture réelle.</div>' +
+            '<div style="display:flex;gap:10px;">' +
+              '<button type="button" class="cme-sol-retour" data-vers="1" style="flex:0 0 auto;background:#fff;color:#374151;font-weight:600;font-size:14px;padding:13px 16px;border:1.5px solid #e5e7eb;border-radius:9px;cursor:pointer;">← Modifier</button>' +
+              '<button type="button" class="cme-sol-nouvelle" style="flex:1;background:#fff;color:' + FORMULAIRE_FOND2 + ';font-weight:700;font-size:14px;padding:13px 16px;border:1.5px solid ' + FORMULAIRE_FOND2 + ';border-radius:9px;cursor:pointer;">Nouvelle simulation</button>' +
+            '</div>';
+        }
+
+        d.innerHTML =
+          '<div style="background:linear-gradient(135deg,' + FORMULAIRE_FOND1 + ',' + FORMULAIRE_FOND2 + ');padding:18px 20px 16px;">' +
+            '<div style="color:#fff;font-weight:800;font-size:17px;line-height:1.3;margin-bottom:6px;">Votre estimation solaire personnalisée</div>' +
+            '<div style="color:rgba(255,255,255,.7);font-size:12px;display:flex;align-items:center;gap:5px;"><span style="display:inline-flex;">' + ICONES_SOLAIRE.cadenas + '</span> Vos données restent confidentielles · un conseiller vous recontacte sous 24h</div>' +
+          '</div>';
+        d.appendChild(corpsWrap);
+        return d;
+      }
+
       var enfants = enfantsEffectifs(zone);   // "deplie" les blocs Colonnes -- voir docblock, correctif du 04/11/2026
       var i;
       // apres[i] : mots restant apres l'element i avant le prochain formulaire existant (ou la fin)
@@ -1562,7 +1915,19 @@ add_action('wp_footer', function () {
         // silencieusement/leverait si suivantEl n'est pas son enfant direct).
         var energieWidget = energieWidgetPour(prefixe, segments[1]);
         var premierSlot = (poses === 0) && comparateurDisponible() && (energieWidget !== null);
-        if (premierSlot) {
+        // Simulateur solaire (09/12/2026) : meme emplacement/principe que le
+        // comparateur gaz/electricite ci-dessus, mais sur tout le silo Solaire
+        // (pas de notion d'energie a verrouiller ici) -- voir docblock de
+        // creerSimulateurSolaire() plus haut. Entierement auto-suffisant (pas
+        // de comparateurDisponible() a verifier, aucune dependance externe).
+        var solairePremierSlot = (poses === 0) && (prefixe === 'solaire');
+        if (solairePremierSlot) {
+          var ctaSolEl = creerCtaSimulateurSolaire();
+          suivantEl.parentNode.insertBefore(ctaSolEl, suivantEl);
+          var solEl = creerSimulateurSolaire();
+          suivantEl.parentNode.insertBefore(solEl, suivantEl);
+          comparateurPose = true;
+        } else if (premierSlot) {
           // 09/12/2026 : deux elements inseres a cette position desormais
           // (CTA + widget), au lieu d'un seul -- voir creerCtaComparateur()
           // plus haut.

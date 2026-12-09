@@ -8930,23 +8930,141 @@ plugin `CME Simulateur Solaire`, formulaire de devis avec téléchargement
 de PDF) — objectif annoncé : "plus simple et efficace", retirer le
 téléchargement de PDF.
 
-**Pas encore scopé ni implémenté** — contrairement au comparateur
-Gaz/Électricité (qui compare des offres de FOURNISSEURS sur un marché
-avec des tarifs publics comparables), le solaire n'a pas d'équivalent
-direct : un "devis solaire" dépend de l'installateur, de la surface de
-toit, de l'orientation, etc. — pas un simple choix d'offre à comparer.
-Avant tout code, clarifier avec l'opérateur : (a) le widget solaire
-doit-il comparer des OFFRES (quels acteurs, quelles données tarifaires
-publiques fiables existent pour le solaire comme la CRE/Prix Repère pour
-gaz/élec ?), ou simplement capturer un LEAD qualifié (profil toiture/
-consommation) sans "offre" à afficher à la fin (page 3 deviendrait alors
-une simple confirmation, pas un choix de fournisseur) ; (b) que devient
-le PDF actuellement généré — un visiteur qui le télécharge aujourd'hui
-part-il avec une info utile qu'il faudrait recréer autrement, ou le PDF
-n'est-il qu'une friction à supprimer sans rien à remplacer ; (c) le
-plugin standalone `CME Simulateur Solaire` actuel doit-il être retiré/
-désactivé une fois le nouveau widget en place, ou coexister un temps.
-Chantier mis en attente d'un cadrage explicite avant toute
-implémentation — même discipline que pour tout chantier ambigu de ce
-projet (coût d'un mauvais départ trop élevé pour deviner sur un
-mécanisme entièrement nouveau).
+**Clarifié par questions explicites avant tout code** (même discipline
+que pour tout chantier ambigu de ce projet) — 3 réponses opérateur :
+1. Le widget solaire ne compare PAS des offres (pas d'équivalent fiable
+   au Prix Repère CRE gaz/élec pour le solaire) — **lead qualifié
+   seulement** (profil toiture + consommation), aucun choix de
+   fournisseur à afficher.
+2. La page finale affiche une **estimation à l'écran** (puissance/
+   production/économie/retour sur investissement) — explicitement
+   **sans PDF** et explicitement **sans courbe/graphique**.
+3. Le plugin standalone `CME Simulateur Solaire` actuel (PDF de devis)
+   **reste actif en parallèle** — pas retiré, les deux mécanismes
+   coexistent pour l'instant. Demande complémentaire : remplacer les
+   émojis par des icônes SVG dans le nouveau widget.
+
+**Prototype visuel validé avant tout code fonctionnel** (demande
+opérateur explicite : "je veux un prototype en lecture seule avant quoi
+que ce soit") — canvas Design (3 artboards : "Mon profil"/"Consommation"/
+"Estimation", icônes SVG inline partout — soleil/maison/immeuble/
+boussole/éclair/euro/horloge/coche, même identité ambre/navy que le
+reste du site), publié à
+`https://claude.ai/artifact/MiVSPRMm2GMKNGVWdBzd9u`. **Approuvé tel quel
+par l'opérateur le 09/12/2026** ("c'est bon cela me convient parfaitement,
+on fonce") — section suivante pour l'implémentation réelle.
+
+## Simulateur solaire embarqué — implémentation (09/12/2026, suite)
+
+**Décision d'architecture, différente du comparateur gaz/électricité** :
+contrairement à ce dernier (plugin standalone dédié
+`wordpress-plugins/comparateur-energie/`, son propre gestionnaire AJAX,
+son propre réglage d'URL Apps Script), ce nouveau widget est
+**entièrement auto-suffisant dans `cme-cta-progressifs.php`** — aucun
+nouveau plugin, aucun nouveau fichier CSS/JS à charger, aucun nouvel
+endpoint AJAX. Justifié par l'objectif explicite de l'opérateur ("plus
+simple et efficace") : le relais de lead déjà déployé et déjà validé
+(`API_LEAD = '/wp-json/cme/v1/log-lead'`, route REST same-origin de
+`cme-tracking-conversion.php`, sans nonce, déjà utilisée par les 3 autres
+mini-formulaires inline) suffit intégralement — aucun nouveau composant
+serveur à déployer (pas de Cloud Run, pas d'Apps Script dédié).
+
+**Périmètre** : tout le silo Solaire (`prefixe === 'solaire'`, tous les
+sous-silos, pas de distinction — contrairement au comparateur gaz/élec
+qui ne couvre que 2 silos + 2 sous-silos hors périmètre). Remplace,
+exactement comme le comparateur, UNIQUEMENT la 1ère occurrence du
+mini-formulaire périodique (`poses === 0`) — les occurrences suivantes
+restent le mini-formulaire standard, inchangées.
+
+**3 écrans, mêmes principes visuels que le reste du site** (carte navy
+`FORMULAIRE_FOND1`/`FORMULAIRE_FOND2`, bouton ambre `FORMULAIRE_ACCENT`,
+classes CSS déjà injectées par `injecterStyles()` réutilisées :
+`.cme-mf-input`/`.cme-mf-choix-btn`/`.cme-mf-rgpd-case`/`.cme-mf-suiv`,
+aucune nouvelle feuille de style à maintenir) :
+1. **Mon profil** : logement (choix Maison/Appartement, icônes
+   maison/immeuble), surface de toiture (m²), orientation (choix Plein
+   sud/Est-Ouest/Autre, icône boussole), code postal, puis coordonnées
+   (prénom/téléphone, mêmes libellés empathiques que le comparateur
+   gaz/élec) et case RGPD (même lien `/cadre-legal-et-confidentialite/`
+   que partout ailleurs sur le site).
+2. **Consommation** : facture mensuelle d'électricité (€), nombre de
+   personnes, mode de chauffage (choix Électrique/Gaz/Autre, icônes
+   éclair/flamme réutilisées de `COULEUR_PAR_PREFIXE`).
+3. **Estimation** : confirmation (icône coche verte) + 4 tuiles
+   (puissance installée en kWc, production annuelle en kWh, économie
+   estimée en €/an, retour sur investissement en années), disclaimer
+   explicite ("Estimation indicative et non contractuelle. Un conseiller
+   affinera ce calcul selon votre toiture réelle.") — **aucune courbe,
+   aucun PDF**, conforme à la demande opérateur. Boutons "← Modifier"
+   (retour à l'étape 2) et "Nouvelle simulation" (réinitialisation
+   complète, y compris le verrou anti-double-envoi).
+
+**Icônes 100% SVG inline** (`ICONES_SOLAIRE`, demande opérateur
+explicite) : maison, immeuble, boussole, autre (points), pin (code
+postal), personne (prénom), téléphone, éclair/flamme/soleil (réutilisés
+de `COULEUR_PAR_PREFIXE` plutôt que dupliqués), euro, horloge, coche,
+cadenas (bandeau de réassurance) — aucun émoji dans ce widget.
+
+**Capture du lead : fin de l'étape 2 ("Consommation"), pas fin de
+l'étape 1** — choix délibérément différent du correctif du 09/12/2026 sur
+le comparateur gaz/électricité (qui capture dès la fin de l'étape 1, car
+son étape 3 — choisir une offre parmi plusieurs fournisseurs — est le
+vrai point de friction/hésitation). Ici, l'étape 2 (3 champs rapides) n'a
+pas d'équivalent hésitant comparable, et capturer à sa fin permet d'
+envoyer en UNE SEULE fois des données complètes (profil + consommation +
+estimation calculée), plutôt que de synchroniser deux envois partiels
+pour la même personne. Garde-fou anti-double-envoi (`S.leadEnvoye`), même
+principe que le comparateur, réinitialisé uniquement par "Nouvelle
+simulation".
+
+**Calcul de l'estimation** (`calculerEstimationSolaire()`) — ratios
+moyens indicatifs pour la France, jamais un devis réel :
+- Conso annuelle estimée depuis la facture mensuelle (`/0,25 €/kWh × 12`).
+- Puissance dimensionnée au plus petit de deux contraintes : couvrir la
+  conso (`conso / facteur_prod_orientation`) ou la surface de toit
+  disponible (`surface / 6 m²/kWc`) — bornée entre 2 et 9 kWc (gamme
+  résidentielle réaliste).
+- Production annuelle = puissance × facteur de production par
+  orientation (1150/950/850 kWh/kWc/an pour sud/est-ouest/autre, moyennes
+  usuelles France).
+- Économie = part autoconsommée (70% de la production, sans batterie,
+  valorisée au prix d'achat évité) + part revendue (tarif de rachat
+  indicatif 0,10 €/kWh).
+- Retour sur investissement = coût d'installation (2000 €/kWc) ÷
+  économie annuelle, borné entre 4 et 25 ans.
+Testé en isolation (6 scénarios : toit limitant, facture nulle, surface
+nulle, très grosse installation...) — toutes les bornes (puissance 2-9
+kWc, retour 4-25 ans) respectées, aucun NaN/Infinity.
+
+**Chaîne de données** : payload envoyé à `API_LEAD` avec
+`tool: 'simulateur-solaire-lead'`, `prenom`/`telephone`/`code_postal` au
+niveau racine (mêmes colonnes BigQuery que les autres leads inline,
+aucune nouvelle colonne nécessaire), et `details` (JSON) portant
+logement/surface/orientation/facture/personnes/chauffage + les 4 valeurs
+calculées. **Aucun changement nécessaire côté `tracking-api/server.py`**
+(le relais republie le payload tel quel, `tool` non validé contre une
+liste figée, même constat déjà documenté pour les autres `tool`
+personnalisés de ce projet). **Un seul changement nécessaire côté
+`cme-tracking-conversion.php`** : `'simulateur-solaire-lead'` ajouté à la
+liste blanche du relais Google Sheets (`cme_relayer_log_lead()`) pour que
+ces leads atterrissent aussi dans l'onglet "Leads Formulaire Article" —
+colonne "CTA" déjà générique (reprend `tool` tel quel), **aucun
+redéploiement Apps Script nécessaire**.
+
+**Validation effectuée** : `php -l` sur les 2 fichiers modifiés (OK),
+extraction du bloc JS de `cme-cta-progressifs.php` et `node --check`
+(OK), test isolé du moteur de calcul (`calculerEstimationSolaire()`,
+6 scénarios dont des cas limites) — tous dans les bornes attendues,
+aucune erreur numérique.
+
+**Pas encore déployé** — même rituel que pour tout autre modification de
+ces deux mu-plugins : `cloudshell download` depuis un clone frais,
+`.bak` horodaté, upload dans `/wp-content/mu-plugins/`, purge des 2
+caches LiteSpeed, vérification avec `?t=$RANDOM` sur un article Solaire
+réel (les 3 écrans doivent s'enchaîner, le widget comparateur/mini-
+formulaire standard ne doit apparaître sur AUCUN article Solaire). Test
+de bout en bout à faire une fois déployé : remplir les 3 écrans jusqu'à
+l'estimation, confirmer la ligne dans `leads_convertis`
+(`tool='simulateur-solaire-lead'`) et dans l'onglet Sheets, puis nettoyer
+le lead de test (même procédure que les autres leads de test de ce
+projet).
