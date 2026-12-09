@@ -1,0 +1,85 @@
+# Execution du 2026-12-09T09:02:33Z
+# Script    : scripts-maintenance/diagnostiquer_regression_weekend_0512.py
+# Arguments : 
+
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.18) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+/home/runner/work/cme-seo-pipeline/cme-seo-pipeline/scripts-maintenance/diagnostiquer_regression_weekend_0512.py:134: DeprecationWarning: DataFrameGroupBy.apply operated on the grouping columns. This behavior is deprecated, and in a future version of pandas the grouping columns will be excluded from the operation. Either pass `include_groups=False` to exclude the groupings or explicitly select the grouping columns after groupby to silence this warning.
+  pos_tot = df.groupby("periode").apply(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/google/cloud/bigquery/table.py:1727: UserWarning: BigQuery Storage module not found, fetch data with the REST endpoint instead.
+  warnings.warn(
+====================================================================================================
+DIAGNOSTIC REGRESSION WEEK-END 05-06/12/2026
+====================================================================================================
+Week-end cible            : ['2026-12-05', '2026-12-06']
+Week-end precedent        : ['2026-11-28', '2026-11-29']
+4 week-ends de reference  : [('2026-11-28', '2026-11-29'), ('2026-11-21', '2026-11-22'), ('2026-11-14', '2026-11-15'), ('2026-11-07', '2026-11-08')]
+
+----------------------------------------------------------------------------------------------------
+BILAN SITEWIDE
+----------------------------------------------------------------------------------------------------
+Periode                          Clics   Impressions   Pos.moy
+Cible (05-06/12)                     6         10824      39.3
+Precedent (28-29/11)                 7          7320      37.4
+  (ref individuelle 28-29/11  )         7          7320      37.4
+  (ref individuelle 21-22/11  )         0          7266      49.4
+  (ref individuelle 14-15/11  )         0          4285      45.0
+  (ref individuelle 07-08/11  )         3          3967      46.1
+Moyenne des 4 ref.                 2.5        5709.5      44.4
+
+Ecart clics  cible vs precedent        : -14.3%
+Ecart clics  cible vs moyenne 4 ref.    : +140.0%
+Ecart impr.  cible vs precedent         : +47.9%
+Ecart impr.  cible vs moyenne 4 ref.     : +89.6%
+Delta position moy. cible vs precedent  : +1.9
+Delta position moy. cible vs moyenne 4r : -5.2
+
+----------------------------------------------------------------------------------------------------
+BILAN PAR SILO
+----------------------------------------------------------------------------------------------------
+Silo                         Clics cible Clics prec. Clics moy.4ref  Ecart vs prec.  Ecart vs moy.4r
+                                       0           0            0.0               —                —
+1. Gaz                                 3           4            1.5          -25.0%          +100.0%
+2. Renovation Energetique              1           0            0.0               —                —
+3. Aide Energetique                    0           1            0.2         -100.0%          -100.0%
+4. Solaire                             0           0            0.0               —                —
+5. Electricite                         2           2            0.8           +0.0%          +166.7%
+contact                                0           0            0.0               —                —
+
+----------------------------------------------------------------------------------------------------
+TOP PAGES — plus gros reculs de clics (cible vs moyenne des 4 week-ends de reference)
+----------------------------------------------------------------------------------------------------
+Page                                                                       Silo           ClicsCible  ClicsRef(moy/we)   Delta
+/gaz/bouteilles/prix-bouteille-gaz-2026-tarifs-1015-2/                     1. Gaz                  0               0.8    -0.8
+/gaz/bouteilles/prix-bouteille-gaz-2026-tarifs/                            1. Gaz                  0               0.5    -0.5
+/attestation-de-contrat-delectricite/                                      5. Electrici            0               0.5    -0.5
+/gaz/bouteilles/recharge-bouteille-gaz-ou-comment/                         1. Gaz                  0               0.2    -0.2
+/electricite/facture-electricite/tarif-social-electricite-conditions-d...  5. Electrici            0               0.2    -0.2
+/renovation-energetique/pompe-a-chaleur/pompe-a-chaleur-air-air/           2. Renovatio            0               0.0     0.0
+/aide-energetique/aides-chauffe-eau-thermodynamique/installation-chauf...  3. Aide Ener            0               0.0     0.0
+/gaz/bouteilles/installer-bouteille-gaz-etapes-normes/                     1. Gaz                  0               0.0     0.0
+/solaire/panneaux-solaires/orientation-panneaux-solaires-azimut-inclin...  4. Solaire              0               0.0     0.0
+/gaz/bouteilles/utiliser-bouteille-gaz-securite/                           1. Gaz                  0               0.0     0.0
+/                                                                                                  0               0.0     0.0
+/electricite/facture-electricite/decrypter-facture-electricite-details/    5. Electrici            0               0.0     0.0
+/electricite/facture-electricite/lire-facture-electricite-guide-comple...  5. Electrici            0               0.0     0.0
+/renovation-energetique/pompe-a-chaleur/pompe-a-chaleur-air-air-vs-air...  2. Renovatio            0               0.0     0.0
+/aide-energetique/aides-chauffe-eau-thermodynamique/eco-ptz-chauffe-ea...  3. Aide Ener            0               0.0     0.0
+/aide-energetique/maprimerenov/delai-maprimerenov-versement/               3. Aide Ener            0               0.0     0.0
+/electricite/chauffage-electricite/installation-radiateur-electrique-d...  5. Electrici            0               0.0     0.0
+/simulateur-aides-renovation-energetique/                                  3. Aide Ener            0               0.0     0.0
+/gaz/facture-gaz/comparer-fournisseurs-gaz-prix/                           1. Gaz                  0               0.0     0.0
+/electricite/chauffage-electricite/installation-radiateur-electrique-b...  5. Electrici            0               0.0     0.0
+/gaz/demenagement-gaz/installer-gaz-nouveau-logement/                      1. Gaz                  0               0.0     0.0
+/electricite/chauffage-electricite/radiateur-electrique-installation-b...  5. Electrici            0               0.0     0.0
+/electricite/contrat-electricite/types-contrats-electricite-conditions/    5. Electrici            0               0.0     0.0
+/aide-energetique/aide-pompe-a-chaleur/pompe-chaleur-air-air-air-eau-p...  3. Aide Ener            0               0.0     0.0
+/electricite/facture-electricite/surplus-facture-electricite-causes-so...  5. Electrici            0               0.0     0.0
+
+Somme des deltas negatifs (pages avec signal >=3 impr/we en reference) : -2.2
+Somme des deltas positifs (meme filtre)                                 : 4.0
+Pages avec un recul de clics (sur 408 pages avec signal) : 5
+
+Termine.
