@@ -219,8 +219,8 @@
  * tourne desormais aussi sur is_singular('post'), pas seulement sur les
  * pages portant le shortcode reel). Filet de securite volontaire : si le
  * bootstrap (window.CME_CMP_BOOT/cmeCmpInit) est indisponible pour une
- * raison quelconque, OU si le silo de l'article n'est pas dans
- * SILOS_COMPARATEUR_ENERGIE (voir plus bas, perimetre du 07/12/2026), ce 1er
+ * raison quelconque, OU si energieWidgetPour() renvoie null pour cet article
+ * (voir plus bas, perimetre etendu le 09/12/2026), ce 1er
  * emplacement retombe simplement sur l'ancien mini-formulaire -- jamais de
  * placeholder "Chargement..." bloque a l'ecran, jamais de capture de lead
  * perdue a cette position.
@@ -233,20 +233,50 @@
  * reellement installe/active en prod, malgre ce code mu-plugin deja pret et
  * redeploye plusieurs fois depuis pour d'autres raisons). Decision
  * operateur pour la relance : limiter explicitement a Gaz + Electricite
- * (grand public ET Pro, memes prefixes d'URL -- voir SILOS_COMPARATEUR_ENERGIE
+ * (grand public ET Pro, memes prefixes d'URL -- voir energieWidgetPour()
  * plus bas), plutot que de re-ouvrir a "tous les silos" sans discernement
  * comme la premiere fois.
  *
- * CORRECTIF (16/11/2026, meme jour) -- data-eg toujours 'dual' : une
- * premiere version de creerComparateur() faisait varier data-eg selon le
- * silo (gaz->'gaz', electricite->'elec'), a tort -- EDEF='gaz'/'elec' ne
- * presectionne pas un onglet, il VERROUILLE tout le parcours sur une seule
- * energie (aucun selecteur ni onglet de bascule, voir comparateur-energie.js).
- * Constate en prod par l'operateur juste apres deploiement : silo Gaz ->
- * comparatif gaz uniquement, silo Electricite -> comparatif elec
- * uniquement. Demande explicite : laisser le lecteur choisir lui-meme, un
- * seul comparateur bi-energie partout, aucune presupposition par silo --
- * data-eg = 'dual' sans exception desormais.
+ * CORRECTIF (16/11/2026, meme jour, REVERSE le 09/12/2026 -- voir plus bas) --
+ * data-eg toujours 'dual' : une premiere version de creerComparateur()
+ * faisait varier data-eg selon le silo (gaz->'gaz', electricite->'elec'), a
+ * tort -- EDEF='gaz'/'elec' ne presectionne pas un onglet, il VERROUILLE tout
+ * le parcours sur une seule energie (aucun selecteur ni onglet de bascule,
+ * voir comparateur-energie.js). Constate en prod par l'operateur juste apres
+ * deploiement : silo Gaz -> comparatif gaz uniquement, silo Electricite ->
+ * comparatif elec uniquement. Demande explicite (a l'epoque) : laisser le
+ * lecteur choisir lui-meme, un seul comparateur bi-energie partout, aucune
+ * presupposition par silo -- data-eg = 'dual' sans exception.
+ *
+ * CHANTIER DU 09/12/2026 (demande operateur explicite, 5 points, REVIENT sur
+ * la decision ci-dessus) :
+ *  1. Page 1 du comparateur (comparateur-energie.js, step1()) : PDL/PCE
+ *     retires, remplaces par nom/telephone/case CGU des l'etape 1 -- le lead
+ *     est desormais capture AVANT que le visiteur n'hesite sur le choix d'un
+ *     fournisseur a l'etape 3 (rationnel operateur : trop d'options a la
+ *     derniere etape fait abandonner des visiteurs jamais identifies).
+ *  2. Un article du silo Gaz ne montre plus qu'un parcours gaz, un article
+ *     du silo Electricite qu'un parcours electricite -- jamais les deux,
+ *     jamais de toggle. Voir energieWidgetPour() plus bas, qui remplace
+ *     SILOS_COMPARATEUR_ENERGIE (retire) : le mecanisme de verrouillage
+ *     lui-meme existe deja depuis le 16/11 (inchange), seul le choix de ce
+ *     qu'on lui passe revient en arriere.
+ *  3. Etape 3 ("Souscrire a cette offre") : n'ouvre plus de formulaire --
+ *     le lead (nom/telephone/consentement) etant deja connu depuis l'etape
+ *     1, le clic envoie directement la demande et affiche la confirmation.
+ *     Voir souscrire() dans comparateur-energie.js (remplace
+ *     openLeadModal()+submitLead()).
+ *  4. Un CTA personnalise est insere juste AVANT le widget (gaz ET
+ *     electricite) -- voir creerCtaComparateur() plus bas, reutilise
+ *     texteSousSilo (meme texte que l'accroche de l'ancien mini-formulaire,
+ *     PAR_SOUS_SILO) plutot qu'une nouvelle table de contenu.
+ *  5. Le widget est desormais aussi affiche sur le sous-silo "Chèque
+ *     énergie" (silo Aide Energetique, seul sous-silo hors Gaz/Electricite a
+ *     en beneficier), en version ELECTRICITE uniquement -- voir
+ *     energieWidgetPour().
+ * La page du vrai shortcode `[comparateur_energie]` (page dediee, hors de ce
+ * mu-plugin) garde son propre defaut 'dual' -- seule l'insertion automatique
+ * cote client geree ici est concernee par le point 2.
  *
  * CHANTIER DU 24/11/2026 (formulaire "contact-expert-inline" etendu a 6
  * champs, schema "2 -> 2 -> 2") -- demande operateur explicite, perimetre
@@ -685,16 +715,47 @@ add_action('wp_footer', function () {
   // eviter de repeter le meme blocage (chantier qui stagne sans que
   // personne ne s'en apercoive, faute de decision explicite de perimetre ET
   // de verification de bout en bout), le perimetre est desormais fige en
-  // code plutot que laisse a "tous les silos" par defaut : UNIQUEMENT Gaz
-  // et Electricite (grand public ET Pro -- les sous-silos Pro vivent sous
-  // le meme prefixe `gaz`/`electricite` que le grand public, voir
-  // PRO_SOUS_SILOS ci-dessus et la decision architecturale du 01/12/2026,
-  // donc aucune liste separee n'est necessaire ici : filtrer par `prefixe`
-  // suffit a couvrir les deux). Coherent aussi sur le fond : le comparateur
-  // ne compare que des offres fournisseur gaz/electricite, il n'a pas de
-  // sens sur Aide Energetique/Solaire/Renovation Energetique (aucun
-  // "fournisseur" a comparer sur ces silos).
-  var SILOS_COMPARATEUR_ENERGIE = ['gaz', 'electricite'];
+  // code plutot que laisse a "tous les silos" par defaut.
+  //
+  // ETENDU + MODIFIE le 09/12/2026 (demande operateur explicite, chantier en
+  // 5 points) : energieWidgetPour() remplace l'ancien tableau
+  // SILOS_COMPARATEUR_ENERGIE et fait DEUX choses a la fois desormais :
+  //  1. Decide SI le widget apparait sur cet article (Gaz, Electricite --
+  //     grand public ET Pro, memes prefixes -- plus, nouveau, le sous-silo
+  //     "Chèque énergie" malgre son prefixe `aide-energetique` hors
+  //     perimetre).
+  //  2. Decide QUELLE energie y est verrouillee -- REVIENT sur la decision
+  //     du 16/11/2026 ("data-eg toujours 'dual', jamais de presupposition
+  //     par silo", voir l'historique dans CLAUDE.md) : nouvelle demande
+  //     operateur explicite, opposee a celle du 16/11 -- un article du silo
+  //     Gaz ne doit montrer QU'un parcours gaz, un article du silo
+  //     Electricite QU'un parcours electricite (jamais les deux, jamais de
+  //     toggle de choix). Le code JS qui verrouille reellement une energie
+  //     (comparateur-energie.js, conditions `if(EDEF==='dual')`) n'a pas
+  //     change depuis le 16/11 -- cette decision n'avait fait que revenir a
+  //     toujours passer 'dual', sans jamais retirer le mecanisme de
+  //     verrouillage lui-meme : le repasser a 'gaz'/'elec' suffit donc a
+  //     restaurer exactement le comportement deja construit et deja teste a
+  //     l'epoque.
+  // Le vrai shortcode `[comparateur_energie]` (page dediee
+  // /comparateur-energie-electricite-gaz/, hors de ce mu-plugin) n'est PAS
+  // concerne par ce verrouillage -- il garde son propre defaut 'dual'
+  // (energie choisie par le visiteur), inchange : cette fonction ne
+  // s'applique qu'a l'insertion automatique cote client geree ici.
+  function energieWidgetPour(prefixeSilo, sousSilo) {
+    if (prefixeSilo === 'gaz') { return 'gaz'; }
+    if (prefixeSilo === 'electricite') { return 'elec'; }
+    // Chèque énergie (01/12/2026 pour la creation du concept de sous-silo
+    // hors perimetre -- cette affectation precise est nouvelle le
+    // 09/12/2026) : seul sous-silo hors Gaz/Electricite a recevoir le
+    // widget, en version ELECTRICITE uniquement (demande operateur
+    // explicite) -- un beneficiaire du cheque energie reste un
+    // consommateur d'electricite avant tout, comparer son contrat elec
+    // reste pertinent sur cet article alors que comparer du gaz ne le
+    // serait pas forcement.
+    if (prefixeSilo === 'aide-energetique' && sousSilo === 'cheque-energie') { return 'elec'; }
+    return null;
+  }
 
   // Personnalisation par SOUS-SILO (12/11/2026, demande operateur : messages
   // plus "frappants", avec une promesse de prise en charge specifique au
@@ -1417,22 +1478,8 @@ add_action('wp_footer', function () {
       function comparateurDisponible() {
         return !!(window.CME_CMP_BOOT && window.CME_CMP_BOOT.nonce && window.CME_CMP_BOOT.ajax && window.cmeCmpInit);
       }
-      function creerComparateur(prefixeSilo) {
+      function creerComparateur(energieDefaut) {
         var uid = 'cmeinline' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-        // CORRECTIF (16/11/2026, suite) : toujours 'dual', quel que soit le
-        // silo -- une premiere version faisait varier data-eg par silo
-        // (gaz->'gaz', electricite->'elec'), en pensant a tort que EDEF ne
-        // faisait que PRESELECTIONNER un onglet tout en laissant l'autre
-        // accessible. Verifie dans comparateur-energie.js : EDEF='gaz'/'elec'
-        // VERROUILLE entierement le parcours sur une seule energie (aucun
-        // selecteur d'energie a l'etape 1, aucun onglet a l'etape 3 -- voir
-        // les conditions `if(EDEF==='dual')`). Constate en prod par
-        // l'operateur : silo Gaz -> comparatif gaz uniquement, silo
-        // Electricite -> comparatif elec uniquement. Demande explicite :
-        // laisser le lecteur choisir lui-meme, jamais de presupposition par
-        // silo -- donc 'dual' partout, sans exception, prefixeSilo n'est
-        // plus utilise (parametre garde pour l'appel existant, sans effet).
-        var energieDefaut = 'dual';
         var d = document.createElement('div');
         d.id = uid;
         d.className = 'cme-comp';
@@ -1447,6 +1494,30 @@ add_action('wp_footer', function () {
         var el = document.getElementById(uid);
         if (!el) { return; }
         window.cmeCmpInit(uid, el.getAttribute('data-eg'), el.getAttribute('data-cme-nonce'), el.getAttribute('data-ajax'));
+      }
+      // CTA personnalise affiche juste AVANT le widget comparateur (09/12/2026,
+      // demande operateur explicite : "un CTA personnalise avant chaque
+      // simulateur que ce soit gaz et elec"). Reutilise texteSousSilo (deja
+      // calcule plus haut pour l'accroche de l'ancien mini-formulaire,
+      // PAR_SOUS_SILO) plutot que d'inventer une nouvelle table de contenu a
+      // maintenir en double -- repli sur un texte generique par energie si le
+      // sous-silo precis n'a pas d'entree (ex. les sous-silos "Pro", voir
+      // PRO_SOUS_SILOS, qui n'en ont pas encore).
+      function creerCtaComparateur(energieWidget) {
+        var cfg = COULEUR_PAR_PREFIXE[energieWidget === 'gaz' ? 'gaz' : 'electricite'];
+        var texte = texteSousSilo || (energieWidget === 'gaz'
+          ? 'Comparez les offres de gaz et trouvez la moins chère en 2 minutes'
+          : 'Comparez les offres d’électricité et trouvez la moins chère en 2 minutes');
+        var d = document.createElement('div');
+        d.style.cssText = 'display:flex;align-items:center;gap:10px;margin:26px 0 -10px;padding:14px 18px;border-radius:14px;background:' + cfg.accent + '14;border:1px solid ' + cfg.accent + '33;font-size:15px;font-weight:600;color:#111827;';
+        var ic = document.createElement('span');
+        ic.style.cssText = 'display:inline-flex;flex-shrink:0;color:' + cfg.accent + ';';
+        ic.innerHTML = cfg.icone;
+        var txt = document.createElement('span');
+        txt.textContent = texte;
+        d.appendChild(ic);
+        d.appendChild(txt);
+        return d;
       }
 
       var enfants = enfantsEffectifs(zone);   // "deplie" les blocs Colonnes -- voir docblock, correctif du 04/11/2026
@@ -1481,11 +1552,22 @@ add_action('wp_footer', function () {
         // enfantsEffectifs() plus haut) -- insertBefore exige le PARENT REEL
         // de l'element de reference, jamais `zone` directement (qui echouerait
         // silencieusement/leverait si suivantEl n'est pas son enfant direct).
-        var premierSlot = (poses === 0) && comparateurDisponible() &&
-          (SILOS_COMPARATEUR_ENERGIE.indexOf(prefixe) !== -1);
-        var elementAInserer = premierSlot ? creerComparateur(prefixe) : creer(poses + 1, 'contact');
-        suivantEl.parentNode.insertBefore(elementAInserer, suivantEl);
-        if (premierSlot) { initialiserComparateur(elementAInserer.id); comparateurPose = true; }
+        var energieWidget = energieWidgetPour(prefixe, segments[1]);
+        var premierSlot = (poses === 0) && comparateurDisponible() && (energieWidget !== null);
+        if (premierSlot) {
+          // 09/12/2026 : deux elements inseres a cette position desormais
+          // (CTA + widget), au lieu d'un seul -- voir creerCtaComparateur()
+          // plus haut.
+          var ctaEl = creerCtaComparateur(energieWidget);
+          suivantEl.parentNode.insertBefore(ctaEl, suivantEl);
+          var compEl = creerComparateur(energieWidget);
+          suivantEl.parentNode.insertBefore(compEl, suivantEl);
+          initialiserComparateur(compEl.id);
+          comparateurPose = true;
+        } else {
+          var elementAInserer = creer(poses + 1, 'contact');
+          suivantEl.parentNode.insertBefore(elementAInserer, suivantEl);
+        }
         poses++;
       }
 

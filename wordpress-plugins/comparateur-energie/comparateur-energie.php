@@ -3,7 +3,7 @@
  * Plugin Name: CME Comparateur Énergie
  * Plugin URI:  https://www.comprendre-mon-energie.fr
  * Description: Comparateur gaz & électricité — v3.0 vanilla JS, design complet, zéro conflit WordPress
- * Version:     3.4.6
+ * Version:     3.4.7
  * Author:      CME
  * License:     GPL-2.0+
  */
@@ -239,12 +239,13 @@ function cme_cmp_enqueue_assets(){
   // contact-expert-inline -- aucune reecriture du contenu stocke de chaque
   // article).
   //
-  // PERIMETRE RESSERRE (07/12/2026) -- a l'origine "CHAQUE article, tous
-  // silos" (texte d'origine, voir CLAUDE.md pour l'historique) : decision
-  // operateur de limiter le comparateur a Gaz + Electricite uniquement
-  // (voir SILOS_COMPARATEUR_ENERGIE dans cme-cta-progressifs.php, MEME
+  // PERIMETRE RESSERRE (07/12/2026), ETENDU le 09/12/2026 -- a l'origine
+  // "CHAQUE article, tous silos" (texte d'origine, voir CLAUDE.md pour
+  // l'historique) : decision operateur de limiter le comparateur a Gaz +
+  // Electricite, puis extension au seul sous-silo "Chèque énergie" le
+  // 09/12/2026 (voir energieWidgetPour() dans cme-cta-progressifs.php, MEME
   // perimetre ici -- a garder synchronise si l'un des deux change un jour).
-  // Avant ce correctif, cette fonction chargeait le CSS/JS du comparateur
+  // Avant le correctif du 07/12, cette fonction chargeait le CSS/JS du comparateur
   // (poids reel, ~90 lignes CSS + ~900 lignes JS, voir "Allegement
   // structurel" du 16/11) sur TOUS les articles (Aide Energetique/Solaire/
   // Renovation Energetique inclus) alors que le widget n'y est de toute
@@ -259,7 +260,15 @@ function cme_cmp_enqueue_assets(){
     $chemin = wp_parse_url(get_permalink($post->ID), PHP_URL_PATH);
     $segments = $chemin ? array_values(array_filter(explode('/', $chemin))) : array();
     $prefixe = isset($segments[0]) ? $segments[0] : '';
-    $est_un_article_cible = in_array($prefixe, array('gaz', 'electricite'), true);
+    $sous_silo = isset($segments[1]) ? $segments[1] : '';
+    // ETENDU le 09/12/2026 (demande operateur, voir cme-cta-progressifs.php
+    // energieWidgetPour() -- a garder synchronise manuellement avec cette
+    // fonction-la, meme perimetre, deux implementations PHP/JS distinctes) :
+    // le sous-silo "Chèque énergie" (silo Aide Energetique, prefixe
+    // 'aide-energetique') recoit desormais aussi le widget -- seul
+    // sous-silo hors Gaz/Electricite a en beneficier.
+    $est_un_article_cible = in_array($prefixe, array('gaz', 'electricite'), true)
+      || ($prefixe === 'aide-energetique' && $sous_silo === 'cheque-energie');
   }
   if (!$a_le_shortcode && !$est_un_article_cible) return;
   $assets_dir = plugin_dir_path(__FILE__).'assets/';

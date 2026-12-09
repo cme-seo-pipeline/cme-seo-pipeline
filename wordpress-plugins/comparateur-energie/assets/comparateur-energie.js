@@ -55,10 +55,22 @@ var S={
   // Demande operateur (16/11/2026) : plus de pre-remplissage automatique --
   // surface/personnes/chauffage/code postal partent vides (placeholder),
   // l'utilisateur doit les renseigner lui-meme (champs obligatoires, voir
-  // step1Valide()). Seuls logement (toggle, ne peut pas etre "vide") et
-  // PDL/PCE (explicitement optionnels) gardent un comportement different.
+  // step1Valide()). Seul logement (toggle, ne peut pas etre "vide") garde un
+  // comportement different.
+  //
+  // CHANTIER DU 09/12/2026 (demande operateur explicite) : PDL/PCE retires de
+  // l'etape 1 (jamais exploites pour la simulation elle-meme, juste un numero
+  // de compteur facultatif) -- remplaces par la capture du lead DES l'etape 1
+  // (prenom/telephone/rgpd) plutot qu'en toute fin de parcours (etape 3).
+  // Rationnel operateur : les visiteurs hesitent souvent au moment de choisir
+  // UN fournisseur parmi la liste (etape 3, trop d'options) et abandonnent
+  // avant d'etre jamais identifies -- en capturant nom/telephone/consentement
+  // des l'etape 1, le lead existe deja avant ce point de friction ; les etapes
+  // 2 et 3 ne servent plus qu'a affiner la simulation (consommation, choix
+  // d'offre), jamais a redemander une donnee personnelle.
   logement:'maison',surface:'',personnes:'',chauffage:'',
-  codepostal:'',pdl:'',pce:'',
+  codepostal:'',
+  prenom:'',telephone:'',rgpd:false,
   option:'base',elec:3500,gaz:8000,
   enrg:EDEF==='gaz'?'gaz':(EDEF==='dual'?'dual':'elec'),
   tab:EDEF==='gaz'?'gaz':'elec',
@@ -168,6 +180,26 @@ function mkField(lbl,type,val,onChg,ph,min,max,step,ac){
   ap(d,mkInput(type,val,onChg,ph,min,max,step,ac));
   return d;
 }
+// Case CGU/RGPD de l'etape 1 (09/12/2026) -- meme texte/liens que l'ancienne
+// case du modal de fin de parcours (etape 3, retiree -- voir souscrire()
+// plus bas), simplement deplacee plus tot dans le parcours.
+function mkConsentement(){
+  var lbl=mk('label');
+  lbl.style.cssText='display:flex;align-items:flex-start;gap:8px;margin-top:4px;font-size:12px;color:#6b7280;line-height:1.5;cursor:pointer';
+  var chk=document.createElement('input');
+  chk.type='checkbox';
+  if(S.rgpd)chk.checked=true;
+  chk.onchange=function(){S.rgpd=chk.checked;};
+  chk.style.cssText='margin-top:2px;flex-shrink:0';
+  var txt=mk('span');
+  txt.innerHTML='J\'accepte que mes données soient transmises au fournisseur pour être recontacté, conformément à notre <a href="https://www.comprendre-mon-energie.fr/cadre-legal-et-confidentialite/" target="_blank" style="color:#3b82f6">politique de confidentialité</a> et nos <a href="https://www.comprendre-mon-energie.fr/cadre-legal-et-confidentialite/" target="_blank" style="color:#3b82f6">conditions générales</a>. *';
+  ap(lbl,chk);ap(lbl,txt);
+  return lbl;
+}
+// Compte les chiffres d'une chaine (meme convention que les autres mecanismes
+// de leads du site : telephone valide = au moins 8 chiffres, peu importe le
+// format de saisie — espaces/points/tirets tolerees).
+function chiffresSeuls(s){return String(s||'').replace(/[^0-9]/g,'');}
 function mkSel(lbl,opts,selIdx,onChg,placeholder){
   // placeholder (optionnel) : ajoute une option desactivee/grisee en tete
   // ("Choisissez...") selectionnee par defaut quand selIdx est null -- pas
@@ -263,7 +295,12 @@ function mkOfferCard(o,rang,kwh,opt,energie,refPrix){
   var btn=mkArrowBtn('button','offer-btn','Souscrire à cette offre');
   btn.onclick=function(){
     logClic({offre_id:o.id,offre_nom:o.nom+' — '+o.offre,energie:energie,kwh:kwh,prix_annuel:prix,economie:eco});
-    openLeadModal({
+    // 09/12/2026 : souscrire() envoie directement la demande (le lead -- nom/
+    // telephone/consentement -- est deja connu depuis l'etape 1, voir plus
+    // bas) et affiche la confirmation, SANS redemander aucune information --
+    // demande operateur explicite ("souscrire a cette offre uniquement sans
+    // demande d'infos").
+    souscrire({
       fournisseur:o.nom, offre:o.offre, energie:energie,
       prix_annuel:prix, economie:eco, kwh:kwh,
       option_tarifaire:S.option,
@@ -276,12 +313,12 @@ function mkOfferCard(o,rang,kwh,opt,energie,refPrix){
 
 // ── Étape 1 ──────────────────────────────────────────────────────────────────
 function step1(root){
-  var showE=S.enrg==='elec'||S.enrg==='dual';
-  var showG=S.enrg==='gaz'||S.enrg==='dual';
-
-  // Profil -- tous obligatoires sauf PDL/PCE (demande operateur du
-  // 16/11/2026) : plus de valeur pre-remplie automatiquement, l'utilisateur
-  // doit renseigner lui-meme chaque champ (voir step1Valide()).
+  // Profil -- tous obligatoires (demande operateur du 16/11/2026) : plus de
+  // valeur pre-remplie automatiquement, l'utilisateur doit renseigner
+  // lui-meme chaque champ (voir step1Valide()). showE/showG (anciennement
+  // utilisees ici pour le bloc PDL/PCE, retire le 09/12/2026) ne sont plus
+  // necessaires dans cette fonction -- toujours calculees et utilisees
+  // telles quelles dans step2()/step3(), inchange.
   var c1=mk('div','cc');
   ap(c1,mk('div','stitle','Type de logement *'));
   ap(c1,mkTog([{v:'maison',l:'Maison',icon:'maison'},{v:'appartement',l:'Appartement',icon:'appartement'}],S.logement,function(v){S.logement=v;}));
@@ -297,30 +334,19 @@ function step1(root){
   ap(c1,g2);
   ap(root,c1);
 
-  // PDL/PCE conditionnel
-  if(showE||showG){
-    var cp=mk('div','cc');
-    ap(cp,mk('div','stitle','Numéros de compteur (optionnel)'));
-    var gp=mk('div','g2');
-    if(showE){
-      var dp=mk('div');
-      ap(dp,mk('label',null,'N° PDL / PRM — Électricité'));
-      var ip=mkInput('text',S.pdl,function(v){S.pdl=v;},'14 chiffres');
-      ap(dp,ip);
-      ap(dp,mk('div','hint','Sur votre facture EDF ou relevé Linky'));
-      ap(gp,dp);
-    }
-    if(showG){
-      var dc=mk('div');
-      ap(dc,mk('label',null,'N° PCE — Gaz'));
-      var ic=mkInput('text',S.pce,function(v){S.pce=v;},'14 chiffres');
-      ap(dc,ic);
-      ap(dc,mk('div','hint','Sur votre facture gaz GRDF'));
-      ap(gp,dc);
-    }
-    ap(cp,gp);
-    ap(root,cp);
-  }
+  // Coordonnees + consentement (09/12/2026, remplace l'ancien bloc PDL/PCE a
+  // cette meme position) -- demande operateur explicite : capturer le lead
+  // des l'etape 1 (voir commentaire sur l'etat S plus haut). Toujours
+  // affiche, quelle que soit l'energie (showE/showG) -- contrairement a
+  // l'ancien bloc PDL/PCE, ce n'est pas conditionnel a une energie precise.
+  var cid=mk('div','cc');
+  ap(cid,mk('div','stitle','Vos coordonnées *'));
+  var gid=mk('div','g2');
+  ap(gid,mkField('Nom et prénom *','text',S.prenom,function(v){S.prenom=v;},'Jean Dupont',null,null,null,'name'));
+  ap(gid,mkField('Téléphone *','tel',S.telephone,function(v){S.telephone=v;},'06 12 34 56 78',null,null,null,'tel'));
+  ap(cid,gid);
+  ap(cid,mkConsentement());
+  ap(root,cid);
 
   // Énergie (dual uniquement)
   if(EDEF==='dual'){
@@ -334,7 +360,7 @@ function step1(root){
     ap(root,ce);
   }
 
-  var s1err=mk('div','s1err','⚠️ Merci de renseigner tous les champs obligatoires (*) ci-dessus — le code postal doit comporter 5 chiffres.');
+  var s1err=mk('div','s1err','⚠️ Merci de renseigner tous les champs obligatoires (*) ci-dessus — code postal (5 chiffres), téléphone valide, et acceptation de la politique de confidentialité.');
   s1err.id=UID+'-s1err';ap(root,s1err);
 
   var acts=mk('div','acts');
@@ -352,14 +378,20 @@ function step1(root){
   ap(root,acts);
 }
 
-// Champs obligatoires de l'etape 1 (tous sauf PDL/PCE, explicitement
-// optionnels) -- demande operateur du 16/11/2026.
+// Champs obligatoires de l'etape 1 -- demande operateur du 16/11/2026,
+// etendue le 09/12/2026 (prenom/telephone/rgpd, voir commentaire sur S plus
+// haut). Le telephone est valide des que la chaine contient au moins 8
+// chiffres (meme seuil que les autres mecanismes de leads du site, ex. le
+// popup du bouton telephone du header).
 function step1Valide(){
   return !!S.logement
     && String(S.surface).trim()!==''&&parseInt(S.surface)>0
     && S.personnes!==''&&S.personnes!=null
     && !!S.chauffage
-    && /^[0-9]{5}$/.test(String(S.codepostal).trim());
+    && /^[0-9]{5}$/.test(String(S.codepostal).trim())
+    && String(S.prenom).trim()!==''
+    && chiffresSeuls(S.telephone).length>=8
+    && !!S.rgpd;
 }
 
 // ── Input number avec flèches natives stylisées ─────────────────────────────
@@ -550,10 +582,18 @@ function step3(root){
   ap(root,acts);
 }
 
-// ── Modal Lead (formulaire souscription) ──────────────────────────────────────
+// ── Modal Lead (confirmation de souscription, plus de formulaire depuis le
+// 09/12/2026 -- voir souscrire() plus bas) ─────────────────────────────────
 var LEAD_CTX=null;
 
-function openLeadModal(ctx){
+// CHANTIER DU 09/12/2026 (demande operateur explicite) : renommee
+// openLeadModal -> souscrire, et la logique de submitLead() est maintenant
+// integree directement ici -- le lead (nom/telephone/consentement) est deja
+// connu depuis l'etape 1 (S.prenom/S.telephone/S.rgpd, garantis non vides par
+// step1Valide() avant meme d'atteindre cette etape), donc plus besoin de
+// formulaire ici : cette fonction AFFICHE la confirmation et envoie la
+// demande en une seule fois, sans jamais redemander d'information.
+function souscrire(ctx){
   LEAD_CTX=ctx;
   var ov=document.getElementById(UID+'-lmodal');
   if(!ov)return;
@@ -576,32 +616,13 @@ function openLeadModal(ctx){
       +(ctx.economie>0?'<div><div style="font-size:18px;font-weight:700;color:#10b981">\u2212'+ctx.economie.toLocaleString('fr-FR')+'\u20ac</div><div style="font-size:11px;color:#9ca3af">\u00e9conomie/an</div></div>':'')
       +'</div>';
   }
-  var err=document.getElementById(UID+'-lm-err');if(err)err.style.display='none';
-  var subb=document.getElementById(UID+'-lm-sub');
-  if(subb){subb.disabled=false;setArrowLabel(subb,'Envoyer ma demande');}
   ov.className='lmodal-ov open';
   document.body.style.overflow='hidden';
-}
-function closeLeadModal(){
-  var ov=document.getElementById(UID+'-lmodal');
-  if(ov){ov.className='lmodal-ov';document.body.style.overflow='';}
-}
-function submitLead(){
-  var g=function(id){return document.getElementById(UID+'-'+id);};
-  // Formulaire simplifie au 16/11/2026 (demande operateur) : uniquement
-  // nom&prenom (champ fusionne, meme principe que le mini-formulaire
-  // inline des articles depuis le 24/10/2026) + telephone -- email/nom
-  // separe retires pour reduire la friction, en particulier sur mobile.
-  var prn=(g('lm-prn')||{}).value||'', tel=(g('lm-tel')||{}).value||'';
-  var rgpd=g('lm-rgpd')&&g('lm-rgpd').checked;
-  var err=g('lm-err');
-  if(!prn.trim()||!tel.trim()||!rgpd){
-    if(err)err.style.display='block';
-    return;
-  }
-  if(err)err.style.display='none';
-  var sub=g('lm-sub');
-  if(sub){sub.disabled=true;sub.textContent='Envoi en cours...';}
+
+  // Confirmation immediate, sans attendre le serveur (principe inchange
+  // depuis le 16/11/2026) -- l'envoi reel se fait juste apres, en tache de
+  // fond, voir plus bas.
+  showLeadSuccess();
 
   // QA 360 du 07/12/2026 (avant 1er deploiement reel) : attribution reelle
   // a l'article. src_post ne lisait jusqu'ici QUE ?src_post=... dans
@@ -610,22 +631,19 @@ function submitLead(){
   // est deja expose sur CHAQUE article par cme-cta-progressifs.php (meme
   // source que les 3 autres mecanismes de leads du site) -- priorite a
   // cette valeur, repli sur l'ancien parametre URL pour le cas (rare) du
-  // vrai shortcode sur une page qui ne le definirait pas. source_page
-  // (nouveau) : l'URL reelle de la page, pour remplacer le libelle fixe
-  // cote PHP qui ne distinguait jamais quel article etait a l'origine.
+  // vrai shortcode sur une page qui ne le definirait pas. source_page :
+  // l'URL reelle de la page. prenom/telephone (09/12/2026) : captures a
+  // l'etape 1, plus jamais lus depuis un formulaire de fin de parcours
+  // (pdl/pce retires du payload -- jamais collectes, voir l'etat S plus
+  // haut ; cote PHP, ces cles restent lues avec repli '??""', aucun
+  // changement necessaire la-bas).
   var data=Object.assign({
-    prenom:prn.trim(),telephone:tel.trim(),
+    prenom:String(S.prenom||'').trim(),telephone:String(S.telephone||'').trim(),
     logement:S.logement,surface:S.surface,personnes:S.personnes,chauffage:S.chauffage,
-    codepostal:S.codepostal,pdl:S.pdl,pce:S.pce,
+    codepostal:S.codepostal,
     src_post:(window.CME_POST_ID?String(window.CME_POST_ID):'')||new URLSearchParams(window.location.search).get('src_post')||'',
     source_page:window.location.pathname||''
-  },LEAD_CTX);
-
-  // Confirmation immediate, sans attendre le serveur -- plus d'ouverture
-  // d'onglet/popup vers le fournisseur (demande operateur du 16/11/2026,
-  // suite au QA mobile : "pas de liens a la fin du parcours, on garde
-  // uniquement la confirmation").
-  showLeadSuccess();
+  },ctx);
 
   // Envoi en arriere-plan (email + Sheets)
   var fd=new FormData();
@@ -639,6 +657,10 @@ function submitLead(){
       if(res&&res.data)console.log('[CME Lead] Email envoye:',res.data.email_sent,'| Sheets:',res.data.gas);
     })
     .catch(function(err){console.warn('[CME Lead] Erreur:',err);});
+}
+function closeLeadModal(){
+  var ov=document.getElementById(UID+'-lmodal');
+  if(ov){ov.className='lmodal-ov';document.body.style.overflow='';}
 }
 function showLeadSuccess(){
   var form=document.getElementById(UID+'-lmform');
@@ -693,42 +715,27 @@ function buildLeadModal(root){
   var box=mk('div','lmodal-box');
 
   var head=mk('div','lmodal-head');
-  ap(head,mk('div',null,'\ud83d\udce9 Recevoir cette offre'));
+  ap(head,mk('div',null,'📩 Votre demande'));
   // Correctif contraste (QA operateur 16/11/2026) : #6b7280 (gris concu pour
   // fond clair) etait illisible sur le degrade bleu fonce du header --
   // remplace par un blanc attenue, lisible sur fond sombre.
   var sub=mk('div');sub.style.cssText='font-size:12px;color:rgba(255,255,255,.82);font-weight:400;margin-top:4px;line-height:1.4';
-  sub.textContent='Un conseiller confirme votre \u00e9ligibilit\u00e9 et vous accompagne';
+  sub.textContent='Un conseiller confirme votre éligibilité et vous accompagne';
   ap(head,sub);
-  var cls=mk('button','lmodal-close','\u00d7');cls.type='button';cls.onclick=closeLeadModal;
+  var cls=mk('button','lmodal-close','×');cls.type='button';cls.onclick=closeLeadModal;
   ap(head,cls);ap(box,head);
 
   var summ=mk('div','lmodal-summ');summ.id=UID+'-lm-summ';ap(box,summ);
 
+  // CHANTIER DU 09/12/2026 (demande operateur explicite) : plus aucun champ
+  // ici -- nom/telephone/consentement sont desormais captures a l'etape 1
+  // (voir step1()/mkConsentement()), jamais redemandes a ce stade. Ce
+  // conteneur reste vide a la construction ; souscrire() y ecrit directement
+  // la confirmation via showLeadSuccess(), sans jamais passer par un
+  // formulaire intermediaire.
   var form=mk('div');form.id=UID+'-lmform';
-
-  // Formulaire simplifie au 16/11/2026 (demande operateur, meme principe
-  // que le mini-formulaire inline des articles depuis le 24/10/2026) :
-  // nom&prenom (champ fusionne) + telephone uniquement -- email et nom
-  // separe retires pour reduire la friction, surtout sur mobile.
-  var row1=mk('div','lmfrow');
-  var fPrn=mk('input','lmfi');fPrn.id=UID+'-lm-prn';fPrn.type='text';fPrn.autocomplete='name';fPrn.placeholder='Nom et pr\u00e9nom *';
-  var fTel=mk('input','lmfi');fTel.id=UID+'-lm-tel';fTel.type='tel';fTel.autocomplete='tel';fTel.placeholder='T\u00e9l\u00e9phone *';
-  ap(row1,fPrn);ap(row1,fTel);ap(form,row1);
-
-  var rgpd=mk('label','lmrgpd');
-  var chk=document.createElement('input');chk.type='checkbox';chk.id=UID+'-lm-rgpd';
-  var txt=mk('span');
-  txt.innerHTML='J\'accepte que mes donn\u00e9es soient transmises au fournisseur pour \u00eatre recontact\u00e9, conform\u00e9ment \u00e0 notre <a href="https://www.comprendre-mon-energie.fr/cadre-legal-et-confidentialite/" target="_blank" style="color:#3b82f6">politique de confidentialit\u00e9</a> et nos <a href="https://www.comprendre-mon-energie.fr/cadre-legal-et-confidentialite/" target="_blank" style="color:#3b82f6">conditions g\u00e9n\u00e9rales</a>.';
-  ap(rgpd,chk);ap(rgpd,txt);ap(form,rgpd);
-
-  var err=mk('div','lmferr','\u26a0\ufe0f Merci de remplir tous les champs et d\'accepter la politique de confidentialit\u00e9.');
-  err.id=UID+'-lm-err';ap(form,err);
-
-  var subb=mkArrowBtn('button','lmodal-sub','Envoyer ma demande');subb.id=UID+'-lm-sub';
-  subb.type='button';subb.onclick=submitLead;ap(form,subb);
-
   ap(box,form);
+
   ov.addEventListener('click',function(e){if(e.target===ov)closeLeadModal();});
   ap(ov,box);ap(root,ov);
 }
