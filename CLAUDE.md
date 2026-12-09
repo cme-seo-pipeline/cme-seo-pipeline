@@ -8670,3 +8670,143 @@ tout nouvel article Gaz/Électricité publié par les prochains runs de
 `publication-quotidienne.yml` -- la détection se fait par préfixe d'URL à
 chaque chargement de page, jamais par une liste de `post_id` figée à un
 instant donné. **Chantier entièrement clos.**
+
+## Comparateur énergie — lead dès la page 1, parcours mono-énergie par silo, CTA dédié (09/12/2026)
+
+Demande opérateur explicite, 5 points, motivée par un constat de terrain :
+*"j'ai constaté que les simulants hésitent sur le choix de fournisseurs,
+car ils sont nombreux, donc dès la page une on a le lead afin de les
+assister dans leur choix et les deux autres pages servent uniquement à
+compléter les infos"*. Chantier GitHub cron (fiabilité du scheduler,
+investigué le même jour — root cause probable : évaluation du trigger
+`schedule` par balayage périodique plutôt que continu, causant des
+retards de 6 à 11h voire des ratés complets sur TOUS les workflows
+récurrents du repo, pas seulement `publication-quotidienne.yml`)
+**explicitement mis en stand-by par l'opérateur** ("on met en stand by le
+chantier github, et on traite en priorité le sujet du simulateur
+comparateur") — à ne pas reprendre sans qu'il le redemande.
+
+**Les 5 changements demandés, tous implémentés** :
+1. Page 1 (profil) : nom+prénom, téléphone et case RGPD obligatoire, à la
+   place des champs PDL/PCE.
+2. Un article du silo Gaz n'affiche plus que le parcours gaz, un article
+   Électricité que le parcours électricité (jamais les deux) — **inverse
+   la décision "dual partout" du 16/11/2026**.
+3. Page 3 (offres) : le bouton "souscrire à cette offre" envoie le lead et
+   affiche la confirmation immédiatement, sans redemander aucune
+   information (déjà captée en page 1 avec le consentement).
+4. Un bandeau CTA personnalisé inséré juste avant chaque widget.
+5. Le sous-silo `aide-energetique/cheque-energie` (seul hors périmètre
+   gaz/électricité) reçoit désormais le widget, verrouillé sur électricité.
+
+### Implémentation
+
+**`wordpress-plugins/comparateur-energie/assets/comparateur-energie.js`** :
+- État `S` : `pdl`/`pce` retirés, `prenom`/`telephone`/`rgpd` ajoutés.
+- `step1()` : le bloc conditionnel PDL/PCE remplacé par un bloc
+  coordonnées (nom+prénom, téléphone) + `mkConsentement()` (nouvelle
+  fonction, case à cocher + texte avec liens vers
+  `/cadre-legal-et-confidentialite/`, même page légale que tous les
+  autres formulaires du site).
+- `step1Valide()` étendue : exige désormais aussi un prénom non vide, un
+  téléphone d'au moins 8 chiffres (`chiffresSeuls()`, nouvelle fonction),
+  et la case RGPD cochée — en plus des champs logement/surface/personnes/
+  chauffage/code postal déjà exigés.
+- `openLeadModal()`+`submitLead()` fusionnées en une seule fonction
+  `souscrire(ctx)` : affiche la confirmation immédiatement
+  (`showLeadSuccess()`), puis envoie en tâche de fond le payload
+  (`prenom`/`telephone`/simulation/offre choisie — **`pdl`/`pce` ne sont
+  plus envoyés du tout**) vers le même endpoint AJAX
+  `cme_cmp_handle_lead` qu'avant.
+- `buildLeadModal()` : la modale ne contient plus aucun champ de saisie,
+  seulement le récapitulatif de l'offre et la confirmation — tout le
+  HTML de formulaire (`.lmfrow`/`.lmfi`/`.lmrgpd`/`.lmferr`) a disparu de
+  cette fonction. Les sélecteurs CSS correspondants dans
+  `comparateur-energie.css` sont devenus du code mort (non retirés,
+  même convention que les autres mécanismes "gardés mais plus appelés"
+  de ce fichier) — sans risque, juste inutilisés.
+- Aucun changement de schéma côté serveur nécessaire : `cme_cmp_handle_lead()`
+  lisait déjà `$data['pdl']??''`/`$data['pce']??''` — ces clés défaut
+  simplement à vide maintenant qu'elles ne sont plus envoyées.
+
+**`wordpress-mu-plugins/cme-cta-progressifs.php`** :
+- `SILOS_COMPARATEUR_ENERGIE = ['gaz', 'electricite']` remplacée par
+  `energieWidgetPour(prefixeSilo, sousSilo)` : retourne `'gaz'` pour le
+  silo Gaz, `'elec'` pour le silo Électricité OU pour
+  `aide-energetique/cheque-energie`, `null` sinon (aucun widget).
+- `creerComparateur()` reçoit désormais directement l'énergie résolue
+  (`energieDefaut`) et pose `data-eg="gaz"` ou `data-eg="elec"` sur le
+  widget (au lieu de `data-eg="dual"` pour tous, comme depuis le
+  16/11/2026) — `comparateur-energie.js` lit cet attribut via
+  `cmeCmpInit(UID, EDEF, ...)` et verrouille tous ses `if(EDEF==='dual')`
+  sur l'énergie unique, masquant tout toggle de choix.
+- Nouvelle fonction `creerCtaComparateur(energieWidget)` : bandeau coloré
+  (icône + texte) inséré juste avant le widget via
+  `suivantEl.parentNode.insertBefore(...)`, réutilisant **sans nouvelle
+  table de contenu** `texteSousSilo` (déjà calculé par ailleurs dans
+  `demarrer()` depuis `PAR_SOUS_SILO`, voir le chantier du 12/11/2026) et
+  `COULEUR_PAR_PREFIXE` (reskin du 01/12/2026) pour l'accent/l'icône —
+  repli sur un texte générique si `texteSousSilo` est vide.
+- Boucle d'insertion principale : au 1er emplacement d'un article éligible
+  (`comparateurDisponible() && energieWidgetPour(...) !== null`), pose le
+  bandeau CTA puis le widget verrouillé ; sinon, comportement inchangé
+  (mini-formulaire standard).
+- **La page autonome `[comparateur_energie]` (shortcode dédié, hors
+  articles) n'est PAS concernée par ce verrouillage** — décision de
+  portée prise ici, pas demandée explicitement : c'est un outil partagé
+  où le choix du visiteur garde du sens, contrairement au widget
+  auto-inséré dans un article déjà ciblé sur une énergie. Ce shortcode
+  continue de recevoir `'dual'` par défaut (rendu côté
+  `comparateur-energie.php`, inchangé).
+
+**`wordpress-plugins/comparateur-energie/comparateur-energie.php`** :
+- `cme_cmp_enqueue_assets()` (le gate qui décide si le CSS/JS du
+  comparateur se chargent sur une page) étendu au même périmètre que
+  `energieWidgetPour()` : Gaz, Électricité, ou
+  `aide-energetique/cheque-energie` — **ces deux gates (JS côté
+  insertion, PHP côté enqueue) doivent être tenus manuellement
+  synchronisés**, aucune constante partagée entre les deux fichiers (même
+  limite déjà documentée le 07/12/2026 pour le périmètre Gaz/Électricité
+  initial).
+- `Version: 3.4.6` → `3.4.7` — sert de marqueur de vérification
+  post-déploiement en wp-admin → Extensions (même convention que le
+  bump 3.4.5→3.4.6 du 07/12/2026).
+
+### Validation effectuée
+
+`php -l` sur les 2 fichiers PHP + `node --check` sur
+`comparateur-energie.js` et sur le bloc JS extrait du mu-plugin — les 4
+passent. Tests de logique isolés (Node, sans dépendance réseau/DOM) :
+`energieWidgetPour()` sur 8 cas (gaz, électricité, cheque-energie,
+aide-energetique/autre-sous-silo, solaire, renovation-energetique,
+avec/sans suffixe anti-collision) et `step1Valide()`/`chiffresSeuls()` sur
+11 cas (téléphone avec espaces/tirets, RGPD non coché, champs vides,
+cas valide complet) — tous passent.
+
+### Pas encore déployé — checklist, 3 fichiers sur 2 emplacements distincts
+
+1. **Plugin standalone déjà actif** (voir chantier du 07/12/2026) :
+   remplacer en place, via cPanel File Manager, les 2 fichiers
+   `comparateur-energie.php` et `assets/comparateur-energie.js` dans
+   `wp-content/plugins/comparateur-energie/` (renommer l'ancien dossier
+   en `.bak` horodaté, uploader le nouveau sous le même nom de dossier —
+   ne jamais désactiver/réactiver, WordPress suit le chemin de fichier).
+   Vérifier le passage de version 3.4.6 → **3.4.7** en wp-admin →
+   Extensions.
+2. **Mu-plugin** `cme-cta-progressifs.php` : rituel habituel
+   (`cloudshell download` depuis un clone frais, `.bak` horodaté, upload
+   dans `/wp-content/mu-plugins/`, purge des 2 caches LiteSpeed).
+3. **Vérification de bout en bout, sur les 3 types d'articles concernés**
+   (un article Gaz, un article Électricité, un article
+   `aide-energetique/cheque-energie`) : le bandeau CTA puis le widget
+   verrouillé sur la bonne énergie s'affichent au 1er emplacement (aucun
+   toggle de choix visible) ; remplir la page 1 (nom, téléphone, case
+   RGPD) puis avancer jusqu'à la page 3 et cliquer "souscrire" sur une
+   offre — la confirmation doit s'afficher immédiatement, sans nouvelle
+   demande d'info ; confirmer le lead dans `leads_convertis`
+   (`tool='comparateur-energie'`, `prenom`/`telephone` renseignés,
+   `pdl`/`pce` vides) puis le nettoyer (même procédure que les autres
+   leads de test de ce projet, incident "Lionel"/"popup header"/etc.).
+
+**Pas encore validé en conditions réelles** — préparation et tests
+isolés uniquement à ce stade.
