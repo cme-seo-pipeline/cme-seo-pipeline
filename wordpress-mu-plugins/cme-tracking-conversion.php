@@ -134,33 +134,50 @@ add_action('rest_api_init', function () {
 
 function cme_relayer_log_lead(WP_REST_Request $request) {
     $payload = $request->get_body();
-    // CORRECTIF du 19/10 (v3) : un 2e test reel (apres le relais same-origin
-    // de la v2) montre toujours 0 ligne en base, alors que cette route
-    // WordPress repond bien 200 OK -- la panne est donc dans cet appel
-    // sortant lui-meme (wp_remote_post vers Cloud Run), invisible jusqu'ici
-    // car 'blocking' => false avalait silencieusement toute erreur. Passe en
-    // bloquant (sans impact visiteur : c'est un appel serveur-a-serveur en
-    // arriere-plan, pas le JS du navigateur) et journalise le resultat dans
-    // un transient interne (plus expose par aucune route REST depuis le
-    // 26/10/2026 -- voir plus bas, l'endpoint public /log-lead-debug qui le
-    // lisait a ete retire une fois l'incident du 19/10 reellement resolu).
-    $reponse = wp_remote_post(CME_TRACKING_API_URL, [
-        'headers'  => ['Content-Type' => 'application/json'],
-        'body'     => $payload,
-        'timeout'  => 8,
-        'blocking' => true,
-    ]);
+    $donnees = json_decode($payload, true);
+    $outil   = is_array($donnees) ? ($donnees['tool'] ?? '') : '';
+    // 'action'==='update' (09/12/2026, simulateur solaire embarque
+    // UNIQUEMENT -- voir cme-cta-progressifs.php/envoyerLeadSolaire() et
+    // apps-scripts/cme-formulaire-article-leads.gs) : ce payload COMPLETE
+    // une ligne Google Sheets deja ecrite a l'etape 1 (via lead_id), il ne
+    // doit PAS creer une 2e ligne BigQuery -- une vraie mise a jour DML de
+    // la ligne BigQuery deja inseree quelques secondes/minutes plus tot se
+    // heurterait de toute facon a la limitation "streaming buffer" de
+    // BigQuery (UPDATE/DELETE refuses sur une ligne recemment inseree par
+    // flux). BigQuery garde donc uniquement la ligne de l'etape 1 pour cet
+    // outil -- voir CLAUDE.md, "Simulateur solaire embarque -- completion
+    // page 2". Tout payload SANS `action` (les 4 autres outils inline,
+    // inchanges) continue de passer ici normalement.
+    $action = is_array($donnees) ? ($donnees['action'] ?? 'create') : 'create';
+    if ($action !== 'update') {
+        // CORRECTIF du 19/10 (v3) : un 2e test reel (apres le relais same-origin
+        // de la v2) montre toujours 0 ligne en base, alors que cette route
+        // WordPress repond bien 200 OK -- la panne est donc dans cet appel
+        // sortant lui-meme (wp_remote_post vers Cloud Run), invisible jusqu'ici
+        // car 'blocking' => false avalait silencieusement toute erreur. Passe en
+        // bloquant (sans impact visiteur : c'est un appel serveur-a-serveur en
+        // arriere-plan, pas le JS du navigateur) et journalise le resultat dans
+        // un transient interne (plus expose par aucune route REST depuis le
+        // 26/10/2026 -- voir plus bas, l'endpoint public /log-lead-debug qui le
+        // lisait a ete retire une fois l'incident du 19/10 reellement resolu).
+        $reponse = wp_remote_post(CME_TRACKING_API_URL, [
+            'headers'  => ['Content-Type' => 'application/json'],
+            'body'     => $payload,
+            'timeout'  => 8,
+            'blocking' => true,
+        ]);
 
-    if (is_wp_error($reponse)) {
-        set_transient('cme_tracking_last_error', 'WP_Error: ' . $reponse->get_error_message(), HOUR_IN_SECONDS);
-    } else {
-        $code = wp_remote_retrieve_response_code($reponse);
-        $corps = wp_remote_retrieve_body($reponse);
-        set_transient(
-            'cme_tracking_last_error',
-            ($code === 200 ? 'OK' : "HTTP $code") . ' @ ' . current_time('mysql') . ' -- ' . substr($corps, 0, 300),
-            HOUR_IN_SECONDS
-        );
+        if (is_wp_error($reponse)) {
+            set_transient('cme_tracking_last_error', 'WP_Error: ' . $reponse->get_error_message(), HOUR_IN_SECONDS);
+        } else {
+            $code = wp_remote_retrieve_response_code($reponse);
+            $corps = wp_remote_retrieve_body($reponse);
+            set_transient(
+                'cme_tracking_last_error',
+                ($code === 200 ? 'OK' : "HTTP $code") . ' @ ' . current_time('mysql') . ' -- ' . substr($corps, 0, 300),
+                HOUR_IN_SECONDS
+            );
+        }
     }
 
     // Relais secondaire vers Google Sheets -- 'contact-expert-inline'
@@ -180,8 +197,8 @@ function cme_relayer_log_lead(WP_REST_Request $request) {
     // pour le visiteur, appel serveur-a-serveur en arriere-plan comme
     // celui ci-dessus).
     if (CME_APPS_SCRIPT_LEADS_INLINE_URL) {
-        $donnees = json_decode($payload, true);
-        $outil = is_array($donnees) ? ($donnees['tool'] ?? '') : '';
+        // $donnees/$outil deja calcules en tete de fonction (voir plus haut,
+        // necessaire des avant l'appel Cloud Run pour decider de $action).
         // 'simulateur-solaire-lead' ajoute le 09/12/2026 (nouveau simulateur
         // solaire embarque dans les articles du silo Solaire, voir
         // cme-cta-progressifs.php / envoyerLeadSolaire()) -- meme onglet

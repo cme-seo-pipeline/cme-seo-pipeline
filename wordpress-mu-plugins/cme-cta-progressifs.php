@@ -1652,11 +1652,23 @@ add_action('wp_footer', function () {
       // (passee a null/undefined), d'ou le `estimation || {}` ci-dessous :
       // JSON.stringify omet simplement les champs undefined, aucun risque de
       // crash ni de valeur "undefined" litterale envoyee au serveur.
-      function envoyerLeadSolaire(valeurs, estimation) {
+      // `action`/`leadId` ajoutes le 09/12/2026 (demande operateur :
+      // completer la MEME ligne Sheets avec les infos d'etape 2, pas une 2e
+      // ligne) : 'create' (etape 1, action par defaut) ecrit une nouvelle
+      // ligne comme avant ; 'update' (etape 2) retrouve cette ligne via
+      // `lead_id` (genere une fois par instance de widget, voir S.leadId
+      // plus bas) et la complete -- cme-tracking-conversion.php saute
+      // l'appel Cloud Run pour 'update' (voir son propre commentaire :
+      // limitation "streaming buffer" BigQuery), seul le relais Sheets
+      // traite ce cas (apps-scripts/cme-formulaire-article-leads.gs,
+      // mettreAJourLigneSolaire()).
+      function envoyerLeadSolaire(valeurs, estimation, action, leadId) {
         try {
           estimation = estimation || {};
           var payload = {
             tool: 'simulateur-solaire-lead',
+            action: action || 'create',
+            lead_id: leadId || '',
             prenom: valeurs.prenom || '',
             telephone: valeurs.telephone || '',
             code_postal: valeurs.code_postal || '',
@@ -1688,7 +1700,12 @@ add_action('wp_footer', function () {
         d.id = uid;
         d.style.cssText = 'margin:0 0 28px;border-radius:16px;overflow:hidden;box-shadow:0 4px 18px rgba(15,23,42,.12);clear:both;';
 
-        var S = { logement: '', orientation: '', chauffage: '', leadEnvoye: false };
+        // leadId : identifiant technique genere une fois par instance de
+        // widget (09/12/2026), jamais affiche au visiteur -- sert
+        // uniquement a ce que la mise a jour Sheets de l'etape 2 retrouve
+        // la bonne ligne ecrite a l'etape 1 (voir envoyerLeadSolaire()).
+        function genererLeadId() { return 'sol' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+        var S = { logement: '', orientation: '', chauffage: '', leadEnvoye: false, majEnvoyee: false, leadId: genererLeadId() };
 
         function champChoix(champ, label, iconeLabel, options) {
           var boutons = options.map(function (opt) {
@@ -1790,6 +1807,8 @@ add_action('wp_footer', function () {
           var btnNouvelle = evt.target.closest ? evt.target.closest('.cme-sol-nouvelle') : null;
           if (btnNouvelle) {
             S.leadEnvoye = false;
+            S.majEnvoyee = false;
+            S.leadId = genererLeadId(); // nouvelle simulation = nouvelle ligne Sheets distincte
             var inputs = corpsWrap.querySelectorAll('.cme-mf-input');
             for (var m = 0; m < inputs.length; m++) { inputs[m].value = ''; }
             var rgpdCase = corpsWrap.querySelector('.cme-mf-rgpd-case');
@@ -1848,8 +1867,8 @@ add_action('wp_footer', function () {
           // (profil + coordonnees + RGPD), PAS a la fin de la page 2 -- ne
           // pas perdre un visiteur qui abandonnerait avant de renseigner sa
           // consommation. `estimation` n'est pas encore connue a ce stade
-          // (null), voir envoyerLeadSolaire().
-          if (!S.leadEnvoye) { S.leadEnvoye = true; envoyerLeadSolaire(valeurs, null); }
+          // (null), voir envoyerLeadSolaire() -- action='create' (defaut).
+          if (!S.leadEnvoye) { S.leadEnvoye = true; envoyerLeadSolaire(valeurs, null, 'create', S.leadId); }
           allerPage(1);
         }
         function validerEtAfficherEstimation() {
@@ -1862,11 +1881,12 @@ add_action('wp_footer', function () {
           else if (!S.chauffage) { erreur = 'Merci de préciser votre mode de chauffage.'; }
           if (erreur) { afficherErreur(1, erreur); return; }
           afficherErreur(1, '');
-          // Lead deja envoye a la fin de la page 1 (voir plus haut) -- ici,
-          // seulement le calcul de l'estimation affichee a l'ecran, aucun
-          // second envoi reseau (evite 2 lignes dans leads_convertis pour
-          // une seule personne).
           var estimation = calculerEstimationSolaire(parseFloat(valeurs.surface_toiture), valeurs.orientation, parseFloat(valeurs.facture_mensuelle));
+          // Completion de la MEME ligne Sheets (09/12/2026, demande operateur
+          // explicite) -- action='update', retrouvee via S.leadId. Aucun
+          // appel Cloud Run pour ce cas (voir cme-tracking-conversion.php) :
+          // BigQuery garde uniquement la ligne de la page 1.
+          if (!S.majEnvoyee) { S.majEnvoyee = true; envoyerLeadSolaire(valeurs, estimation, 'update', S.leadId); }
           afficherEstimation(estimation);
           allerPage(2);
         }
