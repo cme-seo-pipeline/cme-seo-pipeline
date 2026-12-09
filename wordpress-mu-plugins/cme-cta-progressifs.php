@@ -1622,7 +1622,13 @@ add_action('wp_footer', function () {
         var cfg = COULEUR_PAR_PREFIXE.solaire;
         var texte = texteSousSilo || 'Obtenez une estimation gratuite de votre installation solaire en 2 minutes';
         var d = document.createElement('div');
-        d.style.cssText = 'display:flex;align-items:center;gap:10px;margin:26px 0 -10px;padding:14px 18px;border-radius:14px;background:' + cfg.accent + '14;border:1px solid ' + cfg.accent + '33;font-size:15px;font-weight:600;color:#111827;';
+        // Marge basse POSITIVE (14px), contrairement a creerCtaComparateur()
+        // (-10px, bandeau colle au widget) -- correctif du 09/12/2026 (constat
+        // operateur sur un rendu reel : aucun espace visible entre le bandeau
+        // et la carte du simulateur). Volontairement limite a CE bandeau
+        // (creerCtaComparateur, deja en prod et sans remontee de probleme,
+        // n'est pas touche).
+        d.style.cssText = 'display:flex;align-items:center;gap:10px;margin:26px 0 14px;padding:14px 18px;border-radius:14px;background:' + cfg.accent + '14;border:1px solid ' + cfg.accent + '33;font-size:15px;font-weight:600;color:#111827;';
         var ic = document.createElement('span');
         ic.style.cssText = 'display:inline-flex;flex-shrink:0;color:' + cfg.accent + ';';
         ic.innerHTML = cfg.icone;
@@ -1638,8 +1644,17 @@ add_action('wp_footer', function () {
       // distinguer ces soumissions des 3 autres outils inline dans
       // leads_convertis (voir CLAUDE.md pour l'extension necessaire du filtre
       // Google Sheets dans cme-tracking-conversion.php).
+      //
+      // Correctif du 09/12/2026 (constat operateur, meme jour/meme principe
+      // que le correctif deja applique au comparateur gaz/electricite) :
+      // appelee desormais a la fin de l'ETAPE 1 ("Mon profil"), pas a la fin
+      // de l'etape 2 -- `estimation` n'est donc pas encore connue a ce stade
+      // (passee a null/undefined), d'ou le `estimation || {}` ci-dessous :
+      // JSON.stringify omet simplement les champs undefined, aucun risque de
+      // crash ni de valeur "undefined" litterale envoyee au serveur.
       function envoyerLeadSolaire(valeurs, estimation) {
         try {
+          estimation = estimation || {};
           var payload = {
             tool: 'simulateur-solaire-lead',
             prenom: valeurs.prenom || '',
@@ -1827,6 +1842,14 @@ add_action('wp_footer', function () {
           }
           if (erreur) { afficherErreur(0, erreur); return; }
           afficherErreur(0, '');
+          // Correctif du 09/12/2026 (demande operateur explicite, meme
+          // principe que le comparateur gaz/electricite corrige le meme
+          // jour) : le lead est capture ICI, des que la page 1 est validee
+          // (profil + coordonnees + RGPD), PAS a la fin de la page 2 -- ne
+          // pas perdre un visiteur qui abandonnerait avant de renseigner sa
+          // consommation. `estimation` n'est pas encore connue a ce stade
+          // (null), voir envoyerLeadSolaire().
+          if (!S.leadEnvoye) { S.leadEnvoye = true; envoyerLeadSolaire(valeurs, null); }
           allerPage(1);
         }
         function validerEtAfficherEstimation() {
@@ -1839,8 +1862,11 @@ add_action('wp_footer', function () {
           else if (!S.chauffage) { erreur = 'Merci de préciser votre mode de chauffage.'; }
           if (erreur) { afficherErreur(1, erreur); return; }
           afficherErreur(1, '');
+          // Lead deja envoye a la fin de la page 1 (voir plus haut) -- ici,
+          // seulement le calcul de l'estimation affichee a l'ecran, aucun
+          // second envoi reseau (evite 2 lignes dans leads_convertis pour
+          // une seule personne).
           var estimation = calculerEstimationSolaire(parseFloat(valeurs.surface_toiture), valeurs.orientation, parseFloat(valeurs.facture_mensuelle));
-          if (!S.leadEnvoye) { S.leadEnvoye = true; envoyerLeadSolaire(valeurs, estimation); }
           afficherEstimation(estimation);
           allerPage(2);
         }
