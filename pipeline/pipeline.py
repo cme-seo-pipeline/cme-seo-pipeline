@@ -17,8 +17,8 @@ from datetime import datetime, timedelta
 from collections import Counter
 from urllib.parse import urlparse, urljoin
 from bs4 import BeautifulSoup
-from google.cloud import bigquery
-from google.auth import default
+from db_adapter import CMEBridgeClient
+from llm_client import call_llm, parse_json_response
 
 # ============================================================
 # CONFIGURATION GLOBALE
@@ -33,7 +33,7 @@ CONFIG = {
     "MAX_CHARS_PAR_URL": 3000,
     "JOURS_PUBLICATION": [0, 1, 2, 3, 4],  # 5j/7 (Lundi-Vendredi) -- revenu de 6j/7 (Lun-Sam) le 03/12/2026, 24h apres l'avoir etendu : l'operateur a priorise le decoupage autorite/conversion (voir QUOTAS_SOUS_SILO) plutot que l'alternance thematique par jour, et redemande explicitement Lun-Ven
     "heure_publication": 8,
-    "nb_articles_par_run": 9,  # 3 silos industrialises x 3 articles, 7j/7
+    "nb_articles_par_run": 15,  # 5 sous-silos cibles (Solaire + Aide Energetique)
     "fenetre_anti_doublon_jours": 90,
     # Reactive le 06-07/12/2026 : nouvelle app "CME Auto-Publication"
     # (compte developpeur personnel), nouveau Page Access Token
@@ -107,6 +107,7 @@ MAPPING_CATEGORIES_WP = {
     'Aide Énergétique': 'aide-energetique',
     'Prime Énergie': 'prime-energie',
     'Prime énergie': 'prime-energie',
+    'Aide pompe à chaleur': 'aide-pompe-a-chaleur',
     'Aides chaudière': 'aides-chaudiere',
     'Aides combles perdus': 'aides-combles-perdus',
     'Aides rénovation toiture': 'aides-renovation-toiture',
@@ -245,9 +246,8 @@ MAPPING_REQUETES = {
 # INITIALISATION
 # ============================================================
 def init_bigquery():
-    """Initialise le client BigQuery avec Workload Identity (Cloud Run)"""
-    credentials, project = default()
-    return bigquery.Client(project=PROJECT_ID, credentials=credentials)
+    """Initialise le client HTTPS vers la passerelle PostgreSQL cPanel."""
+    return CMEBridgeClient()
 
 
 # ============================================================
@@ -282,8 +282,8 @@ def verifier_doublons(titre, mot_cle, client_bq, config):
     # titre COMPLET (deterministe pour ce caller, voir construire_brief_
     # actualite) elimine le faux positif sans affaiblir la detection d'un
     # vrai doublon (meme titre exact republie).
-    titre_safe = titre.replace("'", "\'")
-    mot_cle_safe = mot_cle.replace("'", "\'")
+    titre_safe = titre.replace("'", "''")
+    mot_cle_safe = mot_cle.replace("'", "''")
     query_hist = f"""
     SELECT COUNT(*) as nb
     FROM `{PROJECT_ID}.{DATASET_ID}.historique_publications`
@@ -321,25 +321,9 @@ def verifier_doublons(titre, mot_cle, client_bq, config):
 
 
 def creer_table_historique(client_bq):
-    schema = [
-        bigquery.SchemaField("date_publication", "TIMESTAMP"),
-        bigquery.SchemaField("post_id", "INTEGER"),
-        bigquery.SchemaField("silo", "STRING"),
-        bigquery.SchemaField("titre", "STRING"),
-        bigquery.SchemaField("mot_cle", "STRING"),
-        bigquery.SchemaField("url_wp", "STRING"),
-        bigquery.SchemaField("run_id", "STRING"),
-        bigquery.SchemaField("sous_silo_strategique", "STRING"),
-        bigquery.SchemaField("image_id", "STRING"),
-    ]
     table_id = f"{PROJECT_ID}.{DATASET_ID}.historique_publications"
-    try:
-        client_bq.get_table(table_id)
-        print("✅ Table historique existante")
-    except:
-        table = bigquery.Table(table_id, schema=schema)
-        client_bq.create_table(table)
-        print("✅ Table historique créée")
+    client_bq.get_table(table_id)
+    print("✅ Table historique PostgreSQL verifiee")
 
 
 def selectionner_silos_a_traiter(client_bq, config):
@@ -522,83 +506,12 @@ def selectionner_silos_a_traiter(client_bq, config):
     ajustable si l'operateur voit les choses autrement une fois en prod).
     """
     QUOTAS_SOUS_SILO = [
-        # --- Autorite pure (confirmee par la synthese du 02/12 : fort
-        # trafic/volume, conversion quasi nulle attendue -- gardee pour
-        # l'autorite thematique, pas pour les leads) ---
-        ("1. Gaz", "Bouteilles", 1),
-        ("3. Aide Énergétique", "MaPrimeRénov'", 1),
-        # --- Convertisseurs a proteger/prioriser (confirmes par la
-        # synthese du 02/12 : meilleurs scores leads/clic du site) ---
-        ("5. Électricité", "Facture Électricité", 1),
-        ("5. Électricité", "Contrat Électricité", 1),
-        ("3. Aide Énergétique", "Chèque énergie", 1),
-        # --- Gardes tels quels, diagnostic de leur faible trafic reporte
-        # a APRES ce changement de quota (demande operateur explicite le
-        # 02/12 au soir -- voir CLAUDE.md, a traiter separement) ---
-        ("1. Gaz", "Contrat Gaz", 1),
-        ("1. Gaz", "Facture Gaz", 1),
-        # --- Reste du roster, sous-silos avec au moins un signal (clic
-        # OU lead) sur la fenetre mesuree -- gardes ---
-        ("1. Gaz", "Chauffage Gaz", 1),
-        ("5. Électricité", "Compteur", 1),
-        ("5. Électricité", "Chauffage Électricité", 1),
-        ("5. Électricité", "Comparatifs Fournisseurs Électricité", 1),
-        ("4. Solaire", "Kit solaire", 1),
-        ("4. Solaire", "Batterie panneaux solaires", 1),
-        ("4. Solaire", "Chauffe-eau solaire", 1),
-        # --- 6 sous-silos PRO (B2B), ajoutes le 01/12/2026 pour le premier
-        # palier d'industrialisation -- gardes malgre 0/0 (trop tot pour
-        # juger, 2 articles chacun seulement a ce stade), voir docstring
-        # ci-dessus ---
-        ("1. Gaz", "Contrat Gaz Pro", 1),
-        ("1. Gaz", "Compteur Gaz Pro", 1),
-        ("1. Gaz", "Fournisseur Gaz Pro", 1),
-        ("5. Électricité", "Contrat Électricité Pro", 1),
-        ("5. Électricité", "Compteur Électricité Pro", 1),
-        ("5. Électricité", "Fournisseur Électricité Pro", 1),
-        # --- Retires le 03/12/2026 (0 clic ET 0 lead sur toute la periode
-        # mesuree -- voir docstring ci-dessus et CLAUDE.md) : "Compteur gaz",
-        # "Déménagement gaz", "Comparatifs Fournisseurs Gaz" (silo Gaz),
-        # "Déménagement" (silo Electricite), "Aide pompe à chaleur",
-        # "Aide isolation" (silo Aide Energetique), "Panneaux solaires",
-        # "Système solaire combiné" (silo Solaire). Categories WordPress
-        # non touchees (toujours actives, articles deja publies
-        # inchanges) -- simplement plus au quota quotidien.
+        ("4. Solaire", "Panneaux solaires", 4),
+        ("4. Solaire", "Chauffe-eau solaire", 2),
+        ("4. Solaire", "Système solaire combiné", 2),
+        ("3. Aide Énergétique", "Aide pompe à chaleur", 5),
+        ("3. Aide Énergétique", "Aides chaudière", 2),
     ]
-
-    # BOOST HEBDOMADAIRE des 3 sous-silos "convertisseurs a proteger"
-    # (ajoute le 03/12/2026, meme soir que le decoupage ci-dessus -- demande
-    # operateur explicite en reponse a "comment traiter les sous-silos qui
-    # convertissent" : "on ne peut les ecarter [...] il faut [...]
-    # augmenter leur part dans le run (a une frequence hebdomadaire
-    # convenable, pas forcement chaque jour)". Volontairement PAS une
-    # hausse de quota quotidien (contredirait "pas forcement chaque jour")
-    # -- un seul jour fixe par semaine, LUNDI (debut de semaine, choix par
-    # defaut documente ici, ajustable si l'operateur prefere un autre jour),
-    # ou leur quota passe de 1 a 2 -- mecanisme d'anti-collision ' (2)' deja
-    # existant et deja eprouve (utilise historiquement pour MaPrimeRénov'
-    # a quota 2, entre autres) : zero nouveau code de selection necessaire.
-    # Total : 20/jour les Mar-Ven, 23/jour le Lundi (+3, un jour/semaine
-    # seulement) -- moyenne hebdomadaire ~20.6/jour, hausse volontairement
-    # marginale plutot qu'un retour a un quota quotidien uniforme plus
-    # eleve. Decision du jour/de l'ampleur prise sans nouvelle question a
-    # l'operateur (meme logique que le decoupage des 8 retires ci-dessus :
-    # le principe et la contrainte "hebdo pas quotidien" etaient deja
-    # confirmes, seuls le jour exact et le +1 restaient a choisir) --
-    # ajustable si l'operateur voit les choses autrement une fois en prod.
-    JOUR_BOOST_CONVERSION = 0  # 0 = Lundi (datetime.weekday())
-    SOUS_SILOS_BOOST_CONVERSION = {
-        ("5. Électricité", "Facture Électricité"),
-        ("5. Électricité", "Contrat Électricité"),
-        ("3. Aide Énergétique", "Chèque énergie"),
-    }
-    if datetime.now().weekday() == JOUR_BOOST_CONVERSION:
-        QUOTAS_SOUS_SILO = [
-            (s, ss, (q + 1 if (s, ss) in SOUS_SILOS_BOOST_CONVERSION else q))
-            for s, ss, q in QUOTAS_SOUS_SILO
-        ]
-        print("📈 Lundi : boost hebdomadaire +1 sur Facture Électricité / Contrat Électricité / Chèque énergie (renforcement conversion)")
-
     total_vise = sum(q for _, _, q in QUOTAS_SOUS_SILO)
     print(f"📅 Run par sous-silo cible → {total_vise} articles vises sur {len(QUOTAS_SOUS_SILO)} sous-silos")
     # ANTI-DOUBLON (fix du 20/10/2026, voir CLAUDE.md) : sans ce filtre, le
@@ -616,8 +529,8 @@ def selectionner_silos_a_traiter(client_bq, config):
     )).strftime('%Y-%m-%d')
     resultats = []
     for silo_du_jour, sous_silo_cible, quota in QUOTAS_SOUS_SILO:
-        silo_safe = silo_du_jour.replace("\\", "\\\\").replace("'", "\\'")
-        sous_silo_safe = sous_silo_cible.replace("\\", "\\\\").replace("'", "\\'")
+        silo_safe = silo_du_jour.replace("'", "''")
+        sous_silo_safe = sous_silo_cible.replace("'", "''")
         # seo_opportunities.sous_silo est stocke en SLUG (ex. "bouteilles",
         # "maprimerenov", "chauffage-electricite" -- normalisation CASE/REGEXP
         # de fix_seo_opportunities_postid.sh), pas le libelle affiche utilise
@@ -634,7 +547,7 @@ def selectionner_silos_a_traiter(client_bq, config):
         # quel pour le SELECT et pour le filtre anti-doublon sur
         # historique_publications.sous_silo_strategique (qui stocke bien le
         # libelle affiche, pas un slug).
-        sous_silo_slug_safe = to_slug(sous_silo_cible).replace("\\", "\\\\").replace("'", "\\'")
+        sous_silo_slug_safe = to_slug(sous_silo_cible).replace("'", "''")
         nb_trouves = 0
         sous_silos_deja_vus = []
         try:
@@ -644,7 +557,7 @@ def selectionner_silos_a_traiter(client_bq, config):
                 '{sous_silo_safe}' AS sous_silo,
                 query AS mot_cle,
                 score_opportunite,
-                ROUND(position, 1) AS position,
+                ROUND(position::numeric, 1) AS position,
                 impressions,
                 jours_depuis_pub
             FROM `{PROJECT_ID}.03_final.seo_opportunities`
@@ -1107,23 +1020,16 @@ Retourne UNIQUEMENT ce JSON :
 }}
 Texte : {texte_tronque}"""
 
-    headers = {
-        "x-api-key": config['ANTHROPIC_API_KEY'],
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json"
-    }
-    body = {
-        "model": config['MODEL'],
-        "max_tokens": config['MAX_TOKENS'],
-        "messages": [{"role": "user", "content": prompt}]
-    }
+    cache = getattr(analyser_style_claude, "_cache", {})
+    analyser_style_claude._cache = cache
+    cle_cache = (silo, sous_silo.split(" (")[0], texte_tronque[:400])
+    if cle_cache in cache:
+        return cache[cle_cache], None
     try:
-        r = requests.post("https://api.anthropic.com/v1/messages",
-                         headers=headers, json=body, timeout=30)
-        r.raise_for_status()
-        contenu = r.json()['content'][0]['text'].strip()
-        contenu = contenu.replace("```json", "").replace("```", "").strip()
-        return json.loads(contenu), None
+        contenu = call_llm(prompt, task="reasoning", max_tokens=config["MAX_TOKENS"], json_mode=True, timeout=60)
+        res = parse_json_response(contenu)
+        cache[cle_cache] = res
+        return res, None
     except json.JSONDecodeError:
         return None, "⚠️ Réponse non parseable"
     except Exception as e:
@@ -1472,27 +1378,9 @@ RÈGLES SUPPLÉMENTAIRES :
 - Apostrophes : utilise uniquement l'apostrophe droite simple (') — jamais d'entité HTML (&rsquo; interdit).
 JSON uniquement."""
 
-    headers = {
-        "x-api-key": config['ANTHROPIC_API_KEY'],
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json"
-    }
-    body = {
-        "model": config['MODEL'],
-        "max_tokens": 8000,
-        "messages": [{"role": "user", "content": prompt}]
-    }
     try:
-        r = requests.post("https://api.anthropic.com/v1/messages",
-                         headers=headers, json=body, timeout=60)
-        r.raise_for_status()
-        contenu = r.json()['content'][0]['text'].strip()
-        for prefix in ["```json", "```"]:
-            if contenu.startswith(prefix):
-                contenu = contenu[len(prefix):]
-        if contenu.endswith("```"):
-            contenu = contenu[:-3]
-        return json.loads(contenu.strip()), None
+        contenu = call_llm(prompt, task="reasoning", max_tokens=4096, json_mode=True, timeout=90)
+        return parse_json_response(contenu), None
     except Exception as e:
         return None, f"❌ Erreur : {e}"
 
@@ -1602,7 +1490,7 @@ def exporter_bigquery(df_final, all_briefs_finaux, client_bq):
     job = client_bq.load_table_from_dataframe(
         df_export,
         f"{PROJECT_ID}.{DATASET_ID}.analyse_concurrents",
-        job_config=bigquery.LoadJobConfig(write_disposition="WRITE_APPEND", autodetect=True)
+        write_disposition="WRITE_APPEND"
     )
     job.result()
     print(f"✅ analyse_concurrents : {len(df_export)} lignes")
@@ -1635,7 +1523,7 @@ def exporter_bigquery(df_final, all_briefs_finaux, client_bq):
     job = client_bq.load_table_from_dataframe(
         pd.DataFrame(rows),
         f"{PROJECT_ID}.{DATASET_ID}.briefs_editoriaux",
-        job_config=bigquery.LoadJobConfig(write_disposition="WRITE_APPEND", autodetect=True)
+        write_disposition="WRITE_APPEND"
     )
     job.result()
     print(f"✅ briefs_editoriaux : {len(rows)} briefs")
@@ -1856,7 +1744,7 @@ def rafraichir_wp_url_mapping(client_bq):
             while True:
                 r = requests.get(
                     f"https://www.comprendre-mon-energie.fr/wp-json/wp/v2/{type_contenu}",
-                    params={"per_page": 100, "page": page_num, "status": "publish", "_fields": "id,link"},
+                    params={"per_page": 100, "page": page_num, "status": os.environ.get("WP_PUBLISH_STATUS", "publish"), "_fields": "id,link"},
                     timeout=30
                 )
                 if r.status_code != 200:
@@ -4313,16 +4201,20 @@ def recuperer_donnees_officielles(silo, sous_silo, client_bq):
         # jamais remonte en erreur visible), privant ces articles du
         # garde-fou anti-invention de chiffres que cette fonction est
         # censee fournir.
-        silo_safe = str(silo).replace("\\", "\\\\").replace("'", "\\'")
-        sous_silo_safe = str(sous_silo or "").replace("\\", "\\\\").replace("'", "\\'")
+        silo_safe = str(silo).replace("'", "''")
+        sous_silo_safe = str(sous_silo or "").replace("'", "''")
         df = client_bq.query(f"""
-        SELECT DISTINCT i.indicateur, i.valeur, i.unite, i.date_debut_validite
-        FROM `{PROJECT_ID}.{DATASET_ID}.mapping_indicateur_sous_silo` m
-        JOIN `{PROJECT_ID}.{DATASET_ID}.indicateurs_reglementaires` i
-            ON i.indicateur = m.indicateur
-        WHERE m.silo = '{silo_safe}'
-          AND m.sous_silo_strategique = '{sous_silo_safe}'
-        QUALIFY ROW_NUMBER() OVER (PARTITION BY i.indicateur ORDER BY i.date_verification DESC) = 1
+        SELECT indicateur, valeur, unite, date_debut_validite
+        FROM (
+            SELECT i.indicateur, i.valeur, i.unite, i.date_debut_validite,
+                   ROW_NUMBER() OVER (PARTITION BY i.indicateur ORDER BY i.date_verification DESC) AS rn
+            FROM `{PROJECT_ID}.{DATASET_ID}.mapping_indicateur_sous_silo` m
+            JOIN `{PROJECT_ID}.{DATASET_ID}.indicateurs_reglementaires` i
+                ON i.indicateur = m.indicateur
+            WHERE m.silo = '{silo_safe}'
+              AND m.sous_silo_strategique = '{sous_silo_safe}'
+        ) sub
+        WHERE rn = 1
         """).to_dataframe()
         if df.empty:
             return ""
@@ -4409,21 +4301,8 @@ RÈGLES :
    — Ton : rassurant sans minimiser le problème du lecteur, toujours orienté action concrète (ce qu'il faut FAIRE, pas seulement ce qu'il faut savoir)
 9. TERMINE le texte EXACTEMENT a la fin de la derniere reponse de la FAQ. NE JAMAIS ajouter, apres la FAQ, le moindre commentaire, resume redactionnel/editorial, auto-evaluation ou note sur le respect de ces regles (ex: "Resume redactionnel :", "Respect des regles :", liste a puces ✅ recapitulant ce qui a ete fait) — ce texte n'est JAMAIS vu par un humain avant publication et finirait tel quel, en Markdown brut non rendu, sur la page publique."""
 
-    headers = {
-        "x-api-key": config['ANTHROPIC_API_KEY'],
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json"
-    }
-    body = {
-        "model": config['MODEL'],
-        "max_tokens": 16000,
-        "messages": [{"role": "user", "content": prompt}]
-    }
     try:
-        r = requests.post("https://api.anthropic.com/v1/messages",
-                         headers=headers, json=body, timeout=240)
-        r.raise_for_status()
-        contenu = r.json()['content'][0]['text']
+        contenu = call_llm(prompt, task="writing", max_tokens=8000, timeout=240)
         contenu = contenu.strip()
         contenu = re.sub(r'^```html\s*', '', contenu, flags=re.IGNORECASE)
         contenu = re.sub(r'^```\s*', '', contenu)
@@ -4511,65 +4390,55 @@ def get_ou_creer_categorie(sous_silo, parent_id, wp_config):
 
 def logger_publication_bq(client_bq, post_id, silo, titre,
                           mot_cle, url_wp, run_id, sous_silo_strategique, image_id=None):
-    """Log publication dans BQ avec retry x3. Requetes parametrees :
-    aucun risque d'echappement casse par des apostrophes/guillemets/accents,
-    quel que soit le contenu (titre, silo, sous-silo...)."""
-    from google.cloud import bigquery
+    """Log publication dans PostgreSQL via la passerelle HTTPS avec retry x3."""
     max_retries = 3
     for attempt in range(max_retries):
         try:
             df_check = client_bq.query(
-                f"""SELECT COUNT(*) as nb
-                FROM `{PROJECT_ID}.{DATASET_ID}.historique_publications`
-                WHERE post_id = @post_id""",
-                job_config=bigquery.QueryJobConfig(query_parameters=[
-                    bigquery.ScalarQueryParameter("post_id", "INT64", post_id)
-                ])
+                f'SELECT COUNT(*) AS nb FROM "{DATASET_ID}"."historique_publications" WHERE post_id = %(post_id)s',
+                params={"post_id": int(post_id)},
             ).to_dataframe()
 
-            params = [
-                bigquery.ScalarQueryParameter("post_id", "INT64", post_id),
-                bigquery.ScalarQueryParameter("silo", "STRING", silo),
-                bigquery.ScalarQueryParameter("titre", "STRING", titre),
-                bigquery.ScalarQueryParameter("mot_cle", "STRING", mot_cle),
-                bigquery.ScalarQueryParameter("url_wp", "STRING", url_wp),
-                bigquery.ScalarQueryParameter("run_id", "STRING", run_id),
-                bigquery.ScalarQueryParameter("sous_silo", "STRING", sous_silo_strategique),
-                bigquery.ScalarQueryParameter("image_id", "STRING", image_id),
-            ]
+            params = {
+                "post_id": int(post_id),
+                "silo": silo,
+                "titre": titre,
+                "mot_cle": mot_cle,
+                "url_wp": url_wp,
+                "run_id": run_id,
+                "sous_silo": sous_silo_strategique,
+                "image_id": image_id,
+            }
 
-            if df_check['nb'].iloc[0] > 0:
-                query = """
-                UPDATE `{}.{}.historique_publications`
-                SET date_publication = CURRENT_TIMESTAMP(),
-                    silo = @silo,
-                    titre = @titre,
-                    mot_cle = @mot_cle,
-                    url_wp = @url_wp,
-                    run_id = @run_id,
-                    sous_silo_strategique = @sous_silo,
-                    image_id = @image_id
-                WHERE post_id = @post_id
-                """.format(PROJECT_ID, DATASET_ID)
+            if not df_check.empty and int(df_check["nb"].iloc[0]) > 0:
+                query = f"""
+                UPDATE "{DATASET_ID}"."historique_publications"
+                SET date_publication = CURRENT_TIMESTAMP,
+                    silo = %(silo)s,
+                    titre = %(titre)s,
+                    mot_cle = %(mot_cle)s,
+                    url_wp = %(url_wp)s,
+                    run_id = %(run_id)s,
+                    sous_silo_strategique = %(sous_silo)s,
+                    image_id = %(image_id)s
+                WHERE post_id = %(post_id)s
+                """
             else:
-                query = """
-                INSERT INTO `{}.{}.historique_publications`
+                query = f"""
+                INSERT INTO "{DATASET_ID}"."historique_publications"
                 (date_publication, post_id, silo, titre, mot_cle,
                  url_wp, run_id, sous_silo_strategique, image_id)
-                VALUES (CURRENT_TIMESTAMP(), @post_id, @silo, @titre, @mot_cle,
-                    @url_wp, @run_id, @sous_silo, @image_id)
-                """.format(PROJECT_ID, DATASET_ID)
+                VALUES (CURRENT_TIMESTAMP, %(post_id)s, %(silo)s, %(titre)s, %(mot_cle)s,
+                    %(url_wp)s, %(run_id)s, %(sous_silo)s, %(image_id)s)
+                """
 
-            client_bq.query(
-                query,
-                job_config=bigquery.QueryJobConfig(query_parameters=params)
-            ).result()
+            client_bq.query(query, params=params).result()
             return True
         except Exception as e:
-            print(f"  ⚠️ Log BQ tentative {attempt+1}/{max_retries} échoué : {e}")
+            print(f"  ⚠️ Log PostgreSQL tentative {attempt+1}/{max_retries} echoue : {e}")
             if attempt < max_retries - 1:
-                import time; time.sleep(2)
-    print(f"  ❌ Log BQ définitivement échoué après {max_retries} tentatives")
+                time.sleep(2)
+    print(f"  ❌ Log PostgreSQL definitivement echoue apres {max_retries} tentatives")
     return False
 
 
@@ -4609,8 +4478,8 @@ def recuperer_articles_meme_sous_silo(silo_name, sous_silo, client_bq):
     # meme correctif que celui applique le 22/10/2026 dans
     # verifier_et_differencier_sujet()/selectionner_silos_a_traiter(),
     # jamais reporte ici jusqu'ici (voir CLAUDE.md, 19/11/2026).
-    silo_safe = str(silo_name).replace("\\", "\\\\").replace("'", "\\'")
-    sous_silo_safe = sous_silo_base.replace("\\", "\\\\").replace("'", "\\'")
+    silo_safe = str(silo_name).replace("'", "''")
+    sous_silo_safe = sous_silo_base.replace("'", "''")
     try:
         df = client_bq.query(f"""
             SELECT DISTINCT titre, url_wp AS url, date_publication FROM `{PROJECT_ID}.{DATASET_ID}.historique_publications`
@@ -4947,21 +4816,8 @@ Contraintes :
 - Pas de guillemets autour du texte, pas de prefixe type "Legende :"
 
 Reponds uniquement avec le texte de la legende, rien d'autre."""
-    headers = {
-        "x-api-key": config['ANTHROPIC_API_KEY'],
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json"
-    }
-    body = {
-        "model": config['MODEL'],
-        "max_tokens": 300,
-        "messages": [{"role": "user", "content": prompt}]
-    }
     try:
-        r = requests.post("https://api.anthropic.com/v1/messages",
-                         headers=headers, json=body, timeout=30)
-        r.raise_for_status()
-        return r.json()['content'][0]['text'].strip()
+        return call_llm(prompt, task="writing", max_tokens=300, timeout=45)
     except Exception:
         return titre_article
 
@@ -5326,20 +5182,7 @@ Lequel de ces {len(lignes)} articles a, selon toi, le plus fort potentiel pour g
 
 Reponds UNIQUEMENT avec le numero (1 a {len(lignes)}), rien d'autre."""
     try:
-        headers = {
-            "x-api-key": config['ANTHROPIC_API_KEY'],
-            "anthropic-version": "2023-06-01",
-            "content-type": "application/json"
-        }
-        body = {
-            "model": config['MODEL'],
-            "max_tokens": 10,
-            "messages": [{"role": "user", "content": prompt}]
-        }
-        r = requests.post("https://api.anthropic.com/v1/messages",
-                           headers=headers, json=body, timeout=30)
-        r.raise_for_status()
-        reponse = r.json()['content'][0]['text'].strip()
+        reponse = call_llm(prompt, task="reasoning", max_tokens=30, timeout=30)
         m = re.search(r'\d+', reponse)
         if m:
             idx = int(m.group()) - 1
@@ -5386,21 +5229,8 @@ Ecris UN post Facebook engageant (3 a 5 phrases, 500 caracteres MAX au total) a 
 - Pas de guillemets autour du texte, pas de prefixe type "Post :"
 
 Reponds uniquement avec le texte du post, rien d'autre."""
-    headers = {
-        "x-api-key": config['ANTHROPIC_API_KEY'],
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json"
-    }
-    body = {
-        "model": config['MODEL'],
-        "max_tokens": 400,
-        "messages": [{"role": "user", "content": prompt}]
-    }
     try:
-        r = requests.post("https://api.anthropic.com/v1/messages",
-                           headers=headers, json=body, timeout=30)
-        r.raise_for_status()
-        message = r.json()['content'][0]['text'].strip()
+        message = call_llm(prompt, task="writing", max_tokens=400, timeout=45)
     except Exception:
         message = generer_legende_facebook(titre_article, silo_name, config)
         message = f"{message}\n\n👉 {url_article}"
@@ -5696,8 +5526,8 @@ def verifier_et_differencier_sujet(brief, silo_name, sous_silo, client_bq, confi
     # la fermeture de la chaine, que BigQuery interprete comme le debut
     # d'une chaine triple-guillemets -- erreur de syntaxe decouverte le
     # 22/10/2026 en testant le correctif ci-dessus (voir CLAUDE.md).
-    silo_safe = str(silo_name).replace("\\", "\\\\").replace("'", "\\'")
-    sous_silo_safe = sous_silo_base.replace("\\", "\\\\").replace("'", "\\'")
+    silo_safe = str(silo_name).replace("'", "''")
+    sous_silo_safe = sous_silo_base.replace("'", "''")
 
     # BUG CORRIGE LE 31/10/2026 (audit demande par l'operateur, voir
     # verifier_doublons_depuis_22_10.py) : le `LIMIT 15 ORDER BY date DESC`
@@ -5729,7 +5559,7 @@ def verifier_et_differencier_sujet(brief, silo_name, sous_silo, client_bq, confi
     date_limite_90j = (datetime.now() - timedelta(
         days=config['fenetre_anti_doublon_jours']
     )).strftime('%Y-%m-%d')
-    mot_cle_propose_safe = str(brief.get('mot_cle_principal', '')).strip().lower().replace("\\", "\\\\").replace("'", "\\'")
+    mot_cle_propose_safe = str(brief.get('mot_cle_principal', '')).strip().lower().replace("'", "''")
 
     exact_force = False
     exact_match_row = None
@@ -5885,14 +5715,7 @@ def verifier_et_differencier_sujet(brief, silo_name, sous_silo, client_bq, confi
     )
 
     try:
-        resp = requests.post(
-            "https://api.anthropic.com/v1/messages",
-            headers={"x-api-key": CONFIG['ANTHROPIC_API_KEY'], "anthropic-version": "2023-06-01", "content-type": "application/json"},
-            json={"model": CONFIG['MODEL'], "max_tokens": 300, "messages": [{"role": "user", "content": prompt}]},
-            timeout=30
-        )
-        resp.raise_for_status()
-        texte = resp.json()['content'][0]['text']
+        texte = call_llm(prompt, task="reasoning", max_tokens=400, timeout=45)
         match_chev = re.search(r'===CHEVAUCHEMENT===\s*\n(.*?)\n===TITRE===', texte, re.DOTALL)
         match_titre = re.search(r'===TITRE===\s*\n(.*?)\n===MOT_CLE===', texte, re.DOTALL)
         match_mot_cle = re.search(r'===MOT_CLE===\s*\n(.*?)\n===FIN===', texte, re.DOTALL)
@@ -6232,29 +6055,10 @@ H2 : "{h2_texte}"
 JSON : {{"titre":"titre 40 car","composants":[{{"nom":"Comp","desc":"rôle","icone":"⚡"}}]}}
 Max 5 composants. Noms 15 car."""
 
-    headers = {
-        "x-api-key": config['ANTHROPIC_API_KEY'],
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json"
-    }
     try:
-        # max_tokens specifique au type (19/11/2026) : le schema "comparatif"
-        # (jusqu'a 3 items x 5 criteres x 7 champs chacun) depassait
-        # systematiquement les 500 tokens communs aux 3 types -- JSON
-        # tronque en plein milieu (87% d'echec mesure en prod le 19/11),
-        # jamais sur flowchart/technique (0% d'echec, schema plus petit).
-        # flowchart/technique restent a 500, deja fiables a ce budget.
-        max_tokens_svg = 1000 if type_svg == 'comparatif' else 500
-        r = requests.post(
-            "https://api.anthropic.com/v1/messages",
-            headers=headers,
-            json={"model": config['MODEL'], "max_tokens": max_tokens_svg,
-                  "messages": [{"role": "user", "content": prompt}]},
-            timeout=30
-        )
-        contenu = r.json()['content'][0]['text'].strip()
-        contenu = contenu.replace("```json", "").replace("```", "").strip()
-        return json.loads(contenu)
+        max_tokens_svg = 1000 if type_svg == "comparatif" else 500
+        contenu = call_llm(prompt, task="reasoning", max_tokens=max_tokens_svg, json_mode=True, timeout=45)
+        return parse_json_response(contenu)
     except Exception as e:
         print(f"    ⚠️ Extraction SVG échouée : {e}")
         return None

@@ -1,50 +1,6 @@
 name: CME - Publication quotidienne
 
 on:
-  # Reactive le 01/12/2026 (demande operateur), apres une pause du
-  # 23/11/2026 au 01/12/2026 (voir CLAUDE.md, "Pause de la publication
-  # quotidienne depuis le 23/11/2026"). Le pipeline a de toute facon son
-  # propre garde-fou sur CONFIG["JOURS_PUBLICATION"] (pipeline/pipeline.py,
-  # est_jour_publication()) -- double securite coherente plutot qu'une
-  # seule source de verite.
-  #
-  # Minute decalee de 0 a 7 le 02/12/2026 (constat reel : aucun run,
-  # meme pas en file d'attente, cree pour le cron du 02/12 a '0 3' --
-  # meme phenomene que celui deja documente le 01/12/2026 sur
-  # audit-mensuel.yml, cron abandonne silencieusement par le scheduler
-  # GitHub sur un creneau rond UTC trop demande -- alors que 2 autres
-  # workflows de ce repo programmes pres de 3h UTC le meme jour ont bien
-  # tourne. Voir CLAUDE.md pour le diagnostic complet.
-  #
-  # Etendu de 5j/7 (Lundi-Vendredi) a 6j/7 (Lundi-Samedi) le 02/12/2026,
-  # PUIS REVENU a 5j/7 (Lundi-Vendredi) des le lendemain, 03/12/2026
-  # (demande operateur explicite le soir du 02/12 : priorite donnee au
-  # decoupage AUTORITE VS CONVERSION -- voir QUOTAS_SOUS_SILO dans
-  # pipeline.py et CLAUDE.md, "Synthese donnees reelles" + le changement
-  # de quota du 03/12 -- plutot qu'a l'alternance thematique par jour de
-  # la veille, avec un volume confirme de 20/jour).
-  #
-  # Heure deplacee a 6h du matin heure francaise le 03/12/2026 (demande
-  # operateur), ET le decalage de minute (0->7 le 02/12) s'est lui-meme
-  # revele insuffisant : toujours aucun run cree pour le cron du 03/12
-  # a '7 3' (constat reel, meme symptome que le 01/12 et le 02/12 --
-  # GitHub Actions abandonne silencieusement un creneau cron, pas
-  # seulement sur les minutes rondes). Minute re-decalee a 13 (toujours
-  # pas ronde) a tout hasard, mais le vrai filet de securite n'est plus
-  # le choix de l'heure -- voir le scheduled task "Audit quotidien
-  # ecosysteme CME", qui verifie desormais chaque jour ouvre qu'un run
-  # `schedule` a bien ete cree pour ce workflow et declenche lui-meme un
-  # rattrapage manuel (`workflow_dispatch`) sinon.
-  #
-  # 5h13 UTC = 6h13 heure de Paris en HIVER (UTC+1, cas actuel, decembre).
-  # Au changement d'heure d'ete (dernier dimanche de mars, Paris passe a
-  # UTC+2), ce cron fixe en UTC glissera a 7h13 heure de Paris jusqu'au
-  # changement d'heure d'hiver suivant -- meme limite deja acceptee
-  # ailleurs dans ce projet pour un cron a heure locale approximative
-  # (voir audit-ctr-hebdomadaire.yml, "7h heure de Paris en hiver"),
-  # GitHub Actions n'offrant pas de cron a fuseau horaire natif. A
-  # recaler de 1h si une heure pile a 6h00 Paris toute l'annee est
-  # jugee necessaire par l'operateur.
   schedule:
     - cron: '13 5 * * 1-5'
   workflow_dispatch:
@@ -52,17 +8,19 @@ on:
       force:
         description: 'Forcer la publication meme si ce n est pas un jour prevu'
         required: false
-        default: 'false'
+        default: 'true'
+      status:
+        description: 'Statut WordPress (draft pour tester, publish pour publier)'
+        required: false
+        default: 'draft'
+        type: choice
+        options:
+          - draft
+          - publish
 
 jobs:
   publier:
     runs-on: ubuntu-latest
-    # Porte a 120 min le 27/10/2026 (quota quotidien passe de 14 a 24
-    # articles/jour, ajout du Solaire recurrent -- voir QUOTAS_SOUS_SILO
-    # dans pipeline.py). Le run du 27/10 a 14 articles a pris 37m48s
-    # (~2m42/article) ; extrapole a 24 articles ca donnerait ~65 min, deja
-    # au-dessus de l'ancienne limite de 60 min -- marge ajoutee pour eviter
-    # un timeout qui couperait le run en plein milieu de publication.
     timeout-minutes: 120
     steps:
       - name: Recuperer le code
@@ -73,14 +31,6 @@ jobs:
         with:
           python-version: '3.11'
 
-      # Rend deterministe le rendu des schemas SVG (pipeline.py, CELLULE
-      # 11B) : sans cette police, cairosvg retombe sur DejaVu Sans (plus
-      # large qu'Arial) et les textes tronques par nombre de caracteres
-      # debordent de leur boite/cercle -- corrige le 11/11/2026. Copie
-      # DEPUIS LE REPO (pipeline/assets/fonts/, licence SIL-OFL-1.1) --
-      # pas d'apt-get : constate flaky sur ce runner (DNS/miroirs apt
-      # intermittents), parfois present parfois non pour le meme commit.
-      # Zero dependance reseau ici.
       - name: Installer la police Liberation Sans (schemas SVG, depuis le repo)
         run: |
           mkdir -p ~/.local/share/fonts
@@ -90,21 +40,19 @@ jobs:
       - name: Installer les dependances
         run: pip install -r pipeline/requirements.txt
 
-      - name: Configurer les identifiants GCP
-        env:
-          GCP_KEY_JSON: ${{ secrets.GCP_SA_KEY_CME }}
-        run: |
-          echo "$GCP_KEY_JSON" > /tmp/gcp-key.json
-          echo "GOOGLE_APPLICATION_CREDENTIALS=/tmp/gcp-key.json" >> $GITHUB_ENV
-
       - name: Lancer la publication
         working-directory: pipeline
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
+          CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
           SEARCH_API_KEY: ${{ secrets.SEARCH_API_KEY }}
           FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
           FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
+          WP_PUBLISH_STATUS: ${{ github.event.inputs.status || 'publish' }}
           PYTHONUNBUFFERED: '1'
         run: |
           if [ "${{ github.event.inputs.force }}" = "true" ]; then
