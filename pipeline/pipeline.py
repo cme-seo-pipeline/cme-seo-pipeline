@@ -1438,7 +1438,7 @@ Génère un brief en JSON STRICT :
   "sous_silo": "{sous_silo}",
   "angle_choisi": "prix | installation | comparatif | aides | fonctionnement | guide",
   "titre_seo": "titre SEO percutant, ENTRE 50 ET 60 CARACTERES pile (jamais plus, jamais moins de 50), phrase ou expression complete, ne JAMAIS couper un mot en cours de generation",
-  "meta_description": "Meta description ORIENTEE ACTION pour maximiser le taux de clic, ET fidele a ce que l'article tient reellement -- la promesse doit etre une vraie aide au lecteur, jamais un clickbait que le contenu ne delivre pas. Commence par un verbe d'action a l'imperatif (Decouvrez, Calculez, Comparez, Economisez, Profitez de, Obtenez...) ou une accroche chiffree concrete (montant, pourcentage, delai). Inclut un benefice clair et tangible pour le lecteur, REELLEMENT traite dans le corps de l'article (pas une simple description du contenu, et jamais un benefice exagere ou non couvert). ENTRE 140 ET 160 CARACTERES (viser le plus proche possible de 160, tolerance a partir de 140 -- jamais plus de 160), phrase complete se terminant par un point, ne JAMAIS couper un mot en cours de generation. Exemples de structure (a adapter, ne jamais copier tel quel) : 'Decouvrez [benefice concret] en [nombre] etapes simples.' ou 'Economisez jusqu'a [X] sur [sujet] : [benefice].'",
+  "meta_description": "Meta description COMMERCIALE et ORIENTÉE ACTION pour maximiser le clic et la demande de devis (ton commercial direct, JAMAIS pédagogique ni scolaire), tout en restant fidèle à l'article. INTERDIT : formulations scolaires ou passives ('Comprendre...', 'Tout savoir sur...', 'Guide complet...', 'Découvrez le fonctionnement...'). Commence par un verbe d'action orienté gain/décision (Estimez, Simulez, Réduisez, Économisez, Profitez de, Obtenez, Comparez, Demandez) ou un gain chiffré concret, puis mets en avant l'avantage financier (aides, primes, économies sur facture, reste à charge réduit) et termine par une incitation claire à passer à l'action (comparer les offres, vérifier son éligibilité, demander un devis gratuit). ENTRE 140 ET 160 CARACTÈRES (jamais plus de 160), phrase complète avec tous les accents français, terminée par un point. Exemples de ton (à adapter, ne jamais copier) : 'Réduisez votre facture avec les aides 2026 : montants, conditions et simulation rapide pour obtenir votre devis gratuit.' ou 'Profitez des primes PAC air-eau : comparez les prix, vérifiez votre éligibilité et demandez votre estimation gratuite.'",
   "slug_article": "slug-article-uniquement",
   "slug_complet": "/{slug_silo}/{slug_sous_silo}/[slug-article]/",
   "mot_cle_principal": "mot-clé principal",
@@ -1471,6 +1471,7 @@ Génère un brief en JSON STRICT :
 }}
 RÈGLES SUPPLÉMENTAIRES :
 - Dates : n'utilise JAMAIS d'année dans titre_seo ou meta_description sauf {annee_courante} ou {annee_courante + 1}. INTERDIT toute année antérieure, même si le contexte concurrent scrapé en mentionne une.
+- Orthographe française stricte : utilise OBLIGATOIREMENT tous les accents, cédilles et ligatures du français (é, è, ê, à, ç, ô, ù, î, œ, É, È, À, Ç) dans titre_seo, mot_cle_principal, meta_description, promesse_cta, tous les H2/H3 et la FAQ (jamais de français sans accents).
 - Apostrophes : utilise uniquement l'apostrophe droite simple (') — jamais d'entité HTML (&rsquo; interdit).
 JSON uniquement."""
 
@@ -7148,11 +7149,14 @@ def run_pipeline(force=False):
         print(f"  ⚠️ Erreur schemas SVG : {e} -- articles deja publies, on continue sans schemas")
 
     # ── FEATURED IMAGES ────────────────────────────────────
-    print("\n🖼️ FEATURED IMAGES (cartes titre)...")
-    try:
-        generer_featured_images(df_publications, client_bq, CONFIG, OPENAI_CONFIG, WP_CONFIG)
-    except Exception as e:
-        print(f"  ⚠️ Erreur images a la une : {e} -- articles deja publies, on continue sans ces images")
+    if CONFIG.get("FEATURED_IMAGES_ACTIF", False):
+        print("\n🖼️ FEATURED IMAGES (cartes titre)...")
+        try:
+            generer_featured_images(df_publications, client_bq, CONFIG, OPENAI_CONFIG, WP_CONFIG)
+        except Exception as e:
+            print(f"  ⚠️ Erreur images a la une : {e} -- articles deja publies, on continue sans ces images")
+    else:
+        print("\n⏭️ Images mises en avant (cartes titre au-dessus du H1) désactivées — schémas SVG du corps conservés")
     # ── PUBLICATION FACEBOOK ────────────────────────────────
     # 06/12/2026 : remplace publier_tous_facebook() (qui postait CHAQUE
     # article, jusqu'a 20+ fois/jour) par publier_facebook_selection_quotidienne()

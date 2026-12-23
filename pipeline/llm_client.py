@@ -9,6 +9,13 @@ _COOLDOWN_UNTIL = {}
 _LAST_CALL_TS = {}
 _LAST_ACTIVE_PROVIDER = None
 _GEMINI_RAW_MODELS = None
+_FRENCH_ORTHOGRAPHY_RULE = (
+    "RÈGLE D'ORTHOGRAPHE FRANÇAISE STRICTE : rédige systématiquement tout texte en français "
+    "avec tous les accents, cédilles et ligatures obligatoires (é, è, ê, ë, à, â, ç, î, ï, ô, ù, û, œ, É, È, À, Ç) — "
+    "y compris dans les titres SEO, H1, H2, H3, méta descriptions, mots-clés, FAQ, schémas et paragraphes "
+    "(ex. « chaudière », « système solaire combiné », « économies », « éligibilité », « étapes », « État »). "
+    "Ne supprime JAMAIS les accents par commodité, sauf dans les noms de clés JSON techniques ou les slugs d'URL."
+)
 
 
 def _respect_rate_limit(name: str, min_interval: float = 4.0):
@@ -266,10 +273,18 @@ def call_llm(prompt: str, task: str = "reasoning", max_tokens: int = 2000, json_
                     if json_mode and p["model"].lower().startswith("gemini-"):
                         gen_config["responseMimeType"] = "application/json"
 
-                    body = {
-                        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                        "generationConfig": gen_config,
-                    }
+                    if p["model"].lower().startswith("gemini-"):
+                        body = {
+                            "systemInstruction": {"parts": [{"text": _FRENCH_ORTHOGRAPHY_RULE}]},
+                            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                            "generationConfig": gen_config,
+                        }
+                    else:
+                        eff_prompt = f"{_FRENCH_ORTHOGRAPHY_RULE}\n\n{prompt}" if len(prompt) > 60 else prompt
+                        body = {
+                            "contents": [{"role": "user", "parts": [{"text": eff_prompt}]}],
+                            "generationConfig": gen_config,
+                        }
                     r = requests.post(p["url"], headers=headers, json=body, timeout=timeout)
                     if r.status_code == 400 and "responseMimeType" in gen_config:
                         gen_config.pop("responseMimeType", None)
@@ -321,7 +336,7 @@ def call_llm(prompt: str, task: str = "reasoning", max_tokens: int = 2000, json_
                         "model": p["model"],
                         "max_tokens": eff_max_tokens,
                         "temperature": 0.3 if json_mode else 0.6,
-                        "messages": [{"role": "user", "content": prompt}],
+                        "messages": [{"role": "system", "content": _FRENCH_ORTHOGRAPHY_RULE}, {"role": "user", "content": prompt}],
                     }
                     r = requests.post(p["url"], headers=headers, json=body, timeout=timeout)
                     if r.status_code == 429:
