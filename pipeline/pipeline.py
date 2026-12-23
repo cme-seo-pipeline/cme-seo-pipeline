@@ -7064,7 +7064,7 @@ def run_pipeline(force=False):
     # voir sa docstring. publier_tous_instagram() n'est plus appelee
     # (compte Instagram supprime par l'operateur), gardee definie au cas
     # ou un compte reviendrait un jour.
-    if CONFIG.get("FACEBOOK_INSTAGRAM_ACTIF", True):
+    if CONFIG.get("FACEBOOK_INSTAGRAM_ACTIF", True) and os.environ.get("WP_PUBLISH_STATUS", "publish") == "publish":
         publier_facebook_selection_quotidienne(df_publications, client_bq, CONFIG, FACEBOOK_CONFIG)
     else:
         print("⏭️  Facebook desactive temporairement (FACEBOOK_INSTAGRAM_ACTIF=False) -- a reactiver une fois le nouveau token Meta en place et teste")
