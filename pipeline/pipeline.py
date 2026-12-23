@@ -31,7 +31,7 @@ CONFIG = {
     "MODEL": "claude-haiku-4-5-20251001",
     "MAX_TOKENS": 1000,
     "MAX_CHARS_PAR_URL": 3000,
-    "JOURS_PUBLICATION": [0, 1, 2, 3, 4],  # 5j/7 (Lundi-Vendredi) -- revenu de 6j/7 (Lun-Sam) le 03/12/2026, 24h apres l'avoir etendu : l'operateur a priorise le decoupage autorite/conversion (voir QUOTAS_SOUS_SILO) plutot que l'alternance thematique par jour, et redemande explicitement Lun-Ven
+    "JOURS_PUBLICATION": [0, 1, 2, 3, 4, 5, 6],  # 5j/7 (Lundi-Vendredi) -- revenu de 6j/7 (Lun-Sam) le 03/12/2026, 24h apres l'avoir etendu : l'operateur a priorise le decoupage autorite/conversion (voir QUOTAS_SOUS_SILO) plutot que l'alternance thematique par jour, et redemande explicitement Lun-Ven
     "heure_publication": 8,
     "nb_articles_par_run": 15,  # 5 sous-silos cibles (Solaire + Aide Energetique)
     "fenetre_anti_doublon_jours": 90,
@@ -108,6 +108,8 @@ MAPPING_CATEGORIES_WP = {
     'Prime Énergie': 'prime-energie',
     'Prime énergie': 'prime-energie',
     'Aide pompe à chaleur': 'aide-pompe-a-chaleur',
+    'Pompe à chaleur air-eau': 'pompe-a-chaleur-air-eau',
+    'Pompe à chaleur 1 euro': 'pompe-a-chaleur-1-euro',
     'Aides chaudière': 'aides-chaudiere',
     'Aides combles perdus': 'aides-combles-perdus',
     'Aides rénovation toiture': 'aides-renovation-toiture',
@@ -203,6 +205,8 @@ MAPPING_REQUETES = {
     'rénovation globale': "rénovation globale maison aides financement 2026",
     'isolation': "isolation maison travaux aides maprimerenov 2026",
     'pompe a chaleur': "pompe à chaleur prix installation aides 2026",
+    'pompe a chaleur air eau': "pompe à chaleur air-eau prix installation aides 2026",
+    'pompe a chaleur 1 euro': "pompe à chaleur 1 euro conditions aides maprimerenov 2026",
     'poele': "poêle à bois granulés prix installation aides",
     'chaudiere': "chaudière condensation prix installation remplacement",
     'chauffe eau thermodynamique': "chauffe-eau thermodynamique prix aides installation",
@@ -506,11 +510,11 @@ def selectionner_silos_a_traiter(client_bq, config):
     ajustable si l'operateur voit les choses autrement une fois en prod).
     """
     QUOTAS_SOUS_SILO = [
-        ("4. Solaire", "Panneaux solaires", 4),
+        ("3. Aide Énergétique", "Aide pompe à chaleur", 2),
+        ("3. Aide Énergétique", "Pompe à chaleur air-eau", 2),
+        ("3. Aide Énergétique", "Pompe à chaleur 1 euro", 2),
         ("4. Solaire", "Chauffe-eau solaire", 2),
-        ("4. Solaire", "Système solaire combiné", 2),
-        ("3. Aide Énergétique", "Aide pompe à chaleur", 5),
-        ("3. Aide Énergétique", "Aides chaudière", 2),
+        ("4. Solaire", "Panneaux solaires", 2),
     ]
     total_vise = sum(q for _, _, q in QUOTAS_SOUS_SILO)
     print(f"📅 Run par sous-silo cible → {total_vise} articles vises sur {len(QUOTAS_SOUS_SILO)} sous-silos")

@@ -2,7 +2,7 @@ name: CME - Publication quotidienne
 
 on:
   schedule:
-    - cron: '13 5 * * 1-5'
+    - cron: '17 0 * * *'
   workflow_dispatch:
     inputs:
       force:
