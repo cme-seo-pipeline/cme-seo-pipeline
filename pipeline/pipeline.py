@@ -784,6 +784,44 @@ def generate_niche_query(silo, subcat):
         return f"{clean_silo} guide complet 2026"
 
 
+def _resoudre_urls_goto(organic_results, search_api_key):
+    """Tente de resoudre les liens Google /goto?url=CAES... en URLs directes."""
+    if not organic_results:
+        return organic_results
+
+    tokens = {}
+    for idx, r in enumerate(organic_results):
+        link = r.get("link", "")
+        tok = r.get("link_token") or r.get("redirect_link_token")
+        if "google.com/goto" in link and tok:
+            tokens[idx] = tok
+
+    if tokens:
+        try:
+            resp = requests.post(
+                "https://www.searchapi.io/api/v1/search",
+                params={"engine": "google_resolve", "api_key": search_api_key},
+                json={"tokens": list(tokens.values())},
+                timeout=30,
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                resolved_map = {}
+                for item in data.get("results", data.get("resolved_links", [])) or []:
+                    if isinstance(item, dict):
+                        t = item.get("token") or item.get("link_token")
+                        u = item.get("url") or item.get("link")
+                        if t and u and "google.com/goto" not in u:
+                            resolved_map[t] = u
+                for idx, tok in tokens.items():
+                    if tok in resolved_map:
+                        organic_results[idx]["link"] = resolved_map[tok]
+        except Exception:
+            pass
+
+    return organic_results
+
+
 def scraper_concurrents(silos_a_traiter, search_api_key):
     all_market_data = []
     print("🚀 SCRAPING CONCURRENTS...")
@@ -799,6 +837,9 @@ def scraper_concurrents(silos_a_traiter, search_api_key):
             "engine": "google",
             "q": search_query,
             "location": "France",
+            "gl": "fr",
+            "hl": "fr",
+            "num": 10,
             "api_key": search_api_key
         }
         organic_results = []
@@ -819,7 +860,7 @@ def scraper_concurrents(silos_a_traiter, search_api_key):
                     break
                 if response.status_code != 200 or "error" in donnees:
                     print(f"⚠️ SearchApi HTTP {response.status_code} : {str(donnees.get('error', ''))[:200]}")
-                organic_results = donnees.get("organic_results", [])
+                organic_results = _resoudre_urls_goto(donnees.get("organic_results", []), search_api_key)
                 break
             except Exception as e:
                 if tentative < 2:
@@ -834,15 +875,64 @@ def scraper_concurrents(silos_a_traiter, search_api_key):
         if not deja_demandee and organic_results:
             cache_requetes[search_query] = organic_results
 
-        count = 0
+        clean_rows = []
+        fallback_rows = []
+        seen_urls = set()
         for r in organic_results:
-            if count >= 5:
-                break
             link = r.get("link", "")
             title = r.get("title", "").lower()
-            if not any(d in link for d in BLACKLIST_DOMAINS) \
-               and not any(w in title for w in NEGATIVE_WORDS):
-                all_market_data.append({
+            if not link or link in seen_urls:
+                continue
+            if any(d in link for d in BLACKLIST_DOMAINS) or any(w in title for w in NEGATIVE_WORDS):
+                continue
+            item = {
+                "Requête_Niche": search_query,
+                "Silo": silo,
+                "Sous-Silo": subcat,
+                "Position": r.get("position"),
+                "Concurrent": r.get("title"),
+                "URL": link
+            }
+            if "google.com/goto" in link:
+                fallback_rows.append(item)
+            else:
+                clean_rows.append(item)
+                seen_urls.add(link)
+
+        if len(clean_rows) < 3:
+            bing_key = f"bing::{search_query}"
+            if bing_key in cache_requetes:
+                bing_results = cache_requetes[bing_key]
+            else:
+                bing_results = []
+                print("   ↪️ Liens Google /goto detectes, relais SearchApi Bing (FR)...")
+                try:
+                    rb = requests.get(
+                        "https://www.searchapi.io/api/v1/search",
+                        params={
+                            "engine": "bing",
+                            "q": search_query,
+                            "mkt": "fr-FR",
+                            "api_key": search_api_key
+                        },
+                        timeout=45
+                    )
+                    if rb.status_code == 200:
+                        bing_results = rb.json().get("organic_results", [])
+                except Exception as e:
+                    print(f"   ⚠️ Relais Bing echoue : {e}")
+                cache_requetes[bing_key] = bing_results
+
+            for r in bing_results:
+                if len(clean_rows) >= 5:
+                    break
+                link = r.get("link", "")
+                title = r.get("title", "").lower()
+                if not link or link in seen_urls or "google.com/goto" in link:
+                    continue
+                if any(d in link for d in BLACKLIST_DOMAINS) or any(w in title for w in NEGATIVE_WORDS):
+                    continue
+                clean_rows.append({
                     "Requête_Niche": search_query,
                     "Silo": silo,
                     "Sous-Silo": subcat,
@@ -850,7 +940,9 @@ def scraper_concurrents(silos_a_traiter, search_api_key):
                     "Concurrent": r.get("title"),
                     "URL": link
                 })
-                count += 1
+                seen_urls.add(link)
+
+        all_market_data.extend((clean_rows + fallback_rows)[:5])
 
     df_market = pd.DataFrame(all_market_data)
     if df_market.empty:
