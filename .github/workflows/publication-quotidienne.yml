@@ -1,8 +1,7 @@
 name: CME - Publication quotidienne
 
 on:
-  schedule:
-    - cron: '17 0 * * *'
+  # Planification geree par cron o2switch (~/cme_scheduler/trigger_gh.sh)
   workflow_dispatch:
     inputs:
       force:

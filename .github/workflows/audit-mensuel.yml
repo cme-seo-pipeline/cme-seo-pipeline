@@ -1,8 +1,7 @@
 name: CME - Audit reglementaire articles (4x/mois)
 
 on:
-  schedule:
-    - cron: '7 3 1,8,15,22 * *'
+  # Planification geree par cron o2switch (~/cme_scheduler/trigger_gh.sh)
   workflow_dispatch:
 
 jobs:

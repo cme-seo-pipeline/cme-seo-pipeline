@@ -1,8 +1,7 @@
 name: CME - Bilan CTR trimestre
 
 on:
-  schedule:
-    - cron: '40 6 1 1,4,7,10 *'
+  # Planification geree par cron o2switch (~/cme_scheduler/trigger_gh.sh)
   workflow_dispatch:
     inputs:
       top:

@@ -1,8 +1,7 @@
 name: CME - Sync indicateurs reglementaires
 
 on:
-  schedule:
-    - cron: '0 4 * * *'
+  # Planification geree par cron o2switch (~/cme_scheduler/trigger_gh.sh)
   workflow_dispatch:
 
 jobs:

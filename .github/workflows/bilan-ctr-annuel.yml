@@ -1,8 +1,7 @@
 name: CME - Bilan CTR annee
 
 on:
-  schedule:
-    - cron: '0 7 1 1 *'
+  # Planification geree par cron o2switch (~/cme_scheduler/trigger_gh.sh)
   workflow_dispatch:
     inputs:
       top:

@@ -21,8 +21,7 @@ name: CME - Rappel fraicheur prix marche comparateur
 # l'alerte, pas la cadence de verification.
 
 on:
-  schedule:
-    - cron: '0 7 1 * *'
+  # Planification geree par cron o2switch (~/cme_scheduler/trigger_gh.sh)
   workflow_dispatch:
     inputs:
       seuil_jours:

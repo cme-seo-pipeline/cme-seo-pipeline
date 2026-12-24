@@ -15,8 +15,7 @@ name: CME - Audit liens hebdomadaire
 # qu'ils ne s'accumulent, sans tourner inutilement tous les jours.
 
 on:
-  schedule:
-    - cron: '0 5 * * 1'
+  # Planification geree par cron o2switch (~/cme_scheduler/trigger_gh.sh)
   workflow_dispatch:
 
 jobs:

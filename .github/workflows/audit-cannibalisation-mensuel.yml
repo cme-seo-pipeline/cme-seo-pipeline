@@ -1,8 +1,7 @@
 name: CME - Audit cannibalisation mensuel
 
 on:
-  schedule:
-    - cron: '10 5 1 * *'
+  # Planification geree par cron o2switch (~/cme_scheduler/trigger_gh.sh)
   workflow_dispatch:
     inputs:
       jours:
