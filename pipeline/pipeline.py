@@ -1972,28 +1972,14 @@ def rafraichir_leads_app_authentifies(client_bq):
         return 0
 
     try:
-        from google.cloud import bigquery as bq_module
         table_ref = f"{PROJECT_ID}.04_pipeline_seo.leads_app_authentifies"
-        job_config = bq_module.LoadJobConfig(
-            write_disposition="WRITE_TRUNCATE",
-            schema=[
-                bq_module.SchemaField("lead_id", "STRING"),
-                bq_module.SchemaField("owner_uid", "STRING"),
-                bq_module.SchemaField("tool", "STRING"),
-                bq_module.SchemaField("statut", "STRING"),
-                bq_module.SchemaField("source_post_id", "STRING"),
-                bq_module.SchemaField("montant_estime", "FLOAT"),
-                bq_module.SchemaField("economie_estimee", "FLOAT"),
-                bq_module.SchemaField("details", "STRING"),
-                bq_module.SchemaField("derniere_maj", "TIMESTAMP"),
-                bq_module.SchemaField("synced_at", "TIMESTAMP"),
-            ],
+        load_job = client_bq.load_table_from_json(
+            lignes, table_ref, write_disposition="WRITE_TRUNCATE"
         )
-        load_job = client_bq.load_table_from_json(lignes, table_ref, job_config=job_config)
         load_job.result()
-        print(f"  ✅ {len(lignes)} leads app synchronises (remplacement complet)")
+        print(f"  ✅ {len(lignes)} leads app synchronises dans PostgreSQL (remplacement complet)")
     except Exception as e:
-        print(f"  ⚠️ Erreur ecriture BigQuery : {e}")
+        print(f"  ⚠️ Erreur ecriture PostgreSQL : {e}")
         return 0
 
     return len(lignes)
@@ -2038,15 +2024,19 @@ def rafraichir_clarity_insights(client_bq):
         })
 
     try:
+        client_bq.query(
+            'DELETE FROM "04_pipeline_seo"."clarity_insights_quotidien" WHERE date_sync = %s::date;',
+            params=[date_sync],
+        )
         errors = client_bq.insert_rows_json(
             f"{PROJECT_ID}.04_pipeline_seo.clarity_insights_quotidien", lignes
         )
         if errors:
-            print(f"  ⚠️ Erreurs insertion BQ : {errors}")
+            print(f"  ⚠️ Erreurs insertion PostgreSQL : {errors}")
             return 0
-        print(f"  ✅ {len(lignes)} metriques Clarity synchronisees")
+        print(f"  ✅ {len(lignes)} metriques Clarity synchronisees dans PostgreSQL")
     except Exception as e:
-        print(f"  ⚠️ Erreur ecriture BigQuery : {e}")
+        print(f"  ⚠️ Erreur ecriture PostgreSQL : {e}")
         return 0
 
     return len(lignes)
@@ -2101,15 +2091,19 @@ def rafraichir_clarity_par_page(client_bq):
         return 0
 
     try:
+        client_bq.query(
+            'DELETE FROM "04_pipeline_seo"."clarity_insights_par_page" WHERE date_sync = %s::date;',
+            params=[date_sync],
+        )
         errors = client_bq.insert_rows_json(
             f"{PROJECT_ID}.04_pipeline_seo.clarity_insights_par_page", lignes
         )
         if errors:
-            print(f"  ⚠️ Erreurs insertion BQ : {errors}")
+            print(f"  ⚠️ Erreurs insertion PostgreSQL : {errors}")
             return 0
-        print(f"  ✅ {len(lignes)} lignes Clarity par page synchronisees")
+        print(f"  ✅ {len(lignes)} lignes Clarity par page synchronisees dans PostgreSQL")
     except Exception as e:
-        print(f"  ⚠️ Erreur ecriture BigQuery : {e}")
+        print(f"  ⚠️ Erreur ecriture PostgreSQL : {e}")
         return 0
 
     return len(lignes)
@@ -4127,7 +4121,7 @@ def construire_brief_actualite(changement, client_bq):
         SELECT silo, sous_silo_strategique, pertinence
         FROM `{PROJECT_ID}.{DATASET_ID}.mapping_indicateur_sous_silo`
         WHERE indicateur = '{indicateur_safe}'
-        ORDER BY pertinence = 'directe' DESC
+        ORDER BY CASE WHEN pertinence = 'directe' THEN 1 ELSE 0 END DESC
         LIMIT 1
         """).to_dataframe()
     except Exception as e:
@@ -4273,10 +4267,11 @@ def publier_actualites_reglementaires(client_bq, config, wp_config, run_id):
             nettoyer_et_generer_schemas(df_publications, wp_config, config)
         except Exception as e:
             print(f"  ⚠️ Erreur schemas Mode Actualite : {e}")
-        try:
-            generer_featured_images(df_publications, client_bq, config, OPENAI_CONFIG, wp_config)
-        except Exception as e:
-            print(f"  ⚠️ Erreur images Mode Actualite : {e}")
+        if config.get("FEATURED_IMAGES_ACTIF", False):
+            try:
+                generer_featured_images(df_publications, client_bq, config, OPENAI_CONFIG, wp_config)
+            except Exception as e:
+                print(f"  ⚠️ Erreur images Mode Actualite : {e}")
         try:
             notifier_nouveaux_articles(df_publications, config)
         except Exception as e:

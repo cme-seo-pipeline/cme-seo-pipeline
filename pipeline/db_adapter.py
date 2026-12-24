@@ -148,13 +148,19 @@ class CMEBridgeClient:
             )
         return []
 
+    def _resolve_mode(self, write_disposition, kwargs):
+        job_cfg = kwargs.get("job_config")
+        if job_cfg is not None and getattr(job_cfg, "write_disposition", None):
+            write_disposition = job_cfg.write_disposition
+        return "truncate" if "TRUNCATE" in str(write_disposition).upper() else "append"
+
     def load_table_from_dataframe(self, df: pd.DataFrame, table_id: str, write_disposition="WRITE_APPEND", **kwargs):
-        mode = "truncate" if str(write_disposition).upper() == "WRITE_TRUNCATE" else "append"
+        mode = self._resolve_mode(write_disposition, kwargs)
         rows = df.to_dict(orient="records") if df is not None and not df.empty else []
         self.insert_rows_json(table_id, rows, mode=mode)
         return _QueryResult(rowcount=len(rows))
 
     def load_table_from_json(self, rows, table_id: str, write_disposition="WRITE_APPEND", **kwargs):
-        mode = "truncate" if str(write_disposition).upper() == "WRITE_TRUNCATE" else "append"
+        mode = self._resolve_mode(write_disposition, kwargs)
         self.insert_rows_json(table_id, rows, mode=mode)
         return _QueryResult(rowcount=len(rows or []))

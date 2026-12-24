@@ -18,14 +18,6 @@ jobs:
         with:
           python-version: '3.11'
 
-      # Rend deterministe le rendu des schemas SVG (pipeline.py, CELLULE
-      # 11B) : sans cette police, cairosvg retombe sur DejaVu Sans (plus
-      # large qu'Arial) et les textes tronques par nombre de caracteres
-      # debordent de leur boite/cercle -- corrige le 11/11/2026. Copie
-      # DEPUIS LE REPO (pipeline/assets/fonts/, licence SIL-OFL-1.1) --
-      # pas d'apt-get : constate flaky sur ce runner (DNS/miroirs apt
-      # intermittents), parfois present parfois non pour le meme commit.
-      # Zero dependance reseau ici.
       - name: Installer la police Liberation Sans (schemas SVG, depuis le repo)
         run: |
           mkdir -p ~/.local/share/fonts
@@ -35,16 +27,16 @@ jobs:
       - name: Installer les dependances
         run: pip install -r pipeline/requirements.txt
 
-      - name: Configurer les identifiants GCP
-        env:
-          GCP_KEY_JSON: ${{ secrets.GCP_SA_KEY_CME }}
-        run: |
-          echo "$GCP_KEY_JSON" > /tmp/gcp-key.json
-          echo "GOOGLE_APPLICATION_CREDENTIALS=/tmp/gcp-key.json" >> $GITHUB_ENV
-
       - name: Lancer la synchronisation
         working-directory: pipeline
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
+          CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+          SEARCH_API_KEY: ${{ secrets.SEARCH_API_KEY }}
+          FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+          FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
+          PYTHONUNBUFFERED: '1'
         run: python sync_indicateurs_action.py

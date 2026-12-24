@@ -19,15 +19,21 @@ jobs:
           python-version: '3.11'
 
       - name: Installer les dependances
-        run: pip install -r pipeline/requirements.txt
+        run: pip install -r pipeline/requirements.txt google-cloud-firestore
 
-      - name: Configurer les identifiants GCP
+      - name: Configurer les identifiants Firestore (lecture app)
         env:
           GCP_KEY_JSON: ${{ secrets.GCP_SA_KEY_CME }}
         run: |
-          echo "$GCP_KEY_JSON" > /tmp/gcp-key.json
-          echo "GOOGLE_APPLICATION_CREDENTIALS=/tmp/gcp-key.json" >> $GITHUB_ENV
+          if [ -n "$GCP_KEY_JSON" ]; then
+            echo "$GCP_KEY_JSON" > /tmp/gcp-key.json
+            echo "GOOGLE_APPLICATION_CREDENTIALS=/tmp/gcp-key.json" >> $GITHUB_ENV
+          fi
 
-      - name: Lancer la synchronisation
+      - name: Lancer la synchronisation vers PostgreSQL
         working-directory: pipeline
+        env:
+          CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
+          CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
+          PYTHONUNBUFFERED: '1'
         run: python sync_leads_app_action.py
