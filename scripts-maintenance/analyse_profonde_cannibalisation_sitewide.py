@@ -58,10 +58,10 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 
-try:
-    from google.cloud import bigquery
-except ImportError:
-    sys.exit("❌ google-cloud-bigquery manquant")
+from db_adapter import CMEBridgeClient
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO_ROOT, "pipeline"))
 
 PROJECT_ID = "seo-data-hub-cme"
 WP_URL = "https://www.comprendre-mon-energie.fr"
@@ -202,7 +202,7 @@ def construire_clusters(jours, impressions_min, limite_articles=None):
     qu'un appelant a besoin : clusters_urls, url_vers_ligne, les noms de
     colonnes historique_publications, et les donnees GSC brutes par URL.
     """
-    client = bigquery.Client(project=PROJECT_ID)
+    client = CMEBridgeClient()
 
     # --- 0. historique_publications, recupere EN PREMIER (avant le calcul
     #        de cannibalisation GSC) pour disposer du silo/sous-silo de
@@ -248,7 +248,7 @@ def construire_clusters(jours, impressions_min, limite_articles=None):
                    SUM(impressions) AS impressions, SUM(clics) AS clics,
                    AVG(position) AS position_moyenne
             FROM `{PROJECT_ID}.01_raw.gsc_queries`
-            WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL {jours} DAY)
+            WHERE date >= (CURRENT_DATE - INTERVAL '{jours} days')
             GROUP BY query, page
         ),
         par_requete AS (
@@ -264,7 +264,7 @@ def construire_clusters(jours, impressions_min, limite_articles=None):
     try:
         df_cannib = client.query(q_cannibalisation).to_dataframe()
     except Exception as e:
-        sys.exit(f"❌ Erreur BigQuery (cannibalisation) : {e}")
+        sys.exit(f"❌ Erreur PostgreSQL (cannibalisation) : {e}")
 
     requetes_par_url = defaultdict(list)  # url -> [(query, impressions, clics, position)]
     for _, row in df_cannib.iterrows():
@@ -364,13 +364,13 @@ def construire_clusters(jours, impressions_min, limite_articles=None):
                SUM(impressions) AS impressions, SUM(clics) AS clics,
                AVG(position) AS position_moyenne
         FROM `{PROJECT_ID}.01_raw.gsc_queries`
-        WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL {jours} DAY)
+        WHERE date >= (CURRENT_DATE - INTERVAL '{jours} days')
         GROUP BY page
     """
     try:
         df_totaux = client.query(q_totaux).to_dataframe()
     except Exception as e:
-        sys.exit(f"❌ Erreur BigQuery (totaux GSC) : {e}")
+        sys.exit(f"❌ Erreur PostgreSQL (totaux GSC) : {e}")
     totaux_par_url = {
         norm_url(row["page"]): {
             "impressions": int(row["impressions"]), "clics": int(row["clics"]),

@@ -1,20 +1,8 @@
 name: CME - Consolidation mensuelle cannibalisation
 
-# Chaque mois : diagnostic complet (analyse_profonde_cannibalisation_sitewide.py)
-# puis consolidation ADDITIVE du maillage (consolider_maillage_clusters_cannibalisation.py
-# --apply) -- ajoute un lien vers la page gagnante de chaque cluster de
-# quasi-doublons, jamais de suppression/modification d'un lien existant,
-# idempotent (un article deja consolide n'est jamais retouche). Decision
-# operateur du 06/12/2026 : ecriture automatique par defaut (meme principe
-# que audit-mensuel.yml, qui corrige deja automatiquement sans validation
-# humaine). Resultat du diagnostic dans les logs du run (meme convention que
-# audit-cannibalisation-mensuel.yml) ; le log de la consolidation est
-# commite dans le repo (scripts-maintenance/logs/), car c'est une ECRITURE --
-# meme convention que les autres scripts d'ecriture de ce projet.
-
 on:
   schedule:
-    - cron: '20 5 1 * *'     # 1er de chaque mois, 5h20 UTC
+    - cron: '20 5 1 * *'
   workflow_dispatch:
     inputs:
       appliquer:
@@ -44,16 +32,12 @@ jobs:
       - name: Installer les dependances
         run: pip install -r pipeline/requirements.txt beautifulsoup4
 
-      - name: Configurer les identifiants GCP
-        env:
-          GCP_KEY_JSON: ${{ secrets.GCP_SA_KEY_CME }}
-        run: |
-          echo "$GCP_KEY_JSON" > /tmp/gcp-key.json
-          echo "GOOGLE_APPLICATION_CREDENTIALS=/tmp/gcp-key.json" >> $GITHUB_ENV
-
       - name: Diagnostic (lecture seule)
         env:
+          CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
+          CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
           WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+          PYTHONUNBUFFERED: '1'
         run: >
           python3 scripts-maintenance/analyse_profonde_cannibalisation_sitewide.py
           --jours=${{ inputs.jours || '365' }}
@@ -61,7 +45,10 @@ jobs:
       - name: Consolidation du maillage (ajout de liens uniquement)
         if: ${{ inputs.appliquer != false }}
         env:
+          CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
+          CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
           WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+          PYTHONUNBUFFERED: '1'
         run: >
           python3 scripts-maintenance/consolider_maillage_clusters_cannibalisation.py
           --apply --jours=${{ inputs.jours || '365' }}

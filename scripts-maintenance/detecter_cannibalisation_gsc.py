@@ -21,12 +21,13 @@ USAGE :
 
 Necessite GOOGLE_APPLICATION_CREDENTIALS dans l'environnement.
 """
+import os
 import sys
 
-try:
-    from google.cloud import bigquery
-except ImportError:
-    sys.exit("❌ google-cloud-bigquery manquant")
+from db_adapter import CMEBridgeClient
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO_ROOT, "pipeline"))
 
 PROJECT_ID = "seo-data-hub-cme"
 
@@ -44,7 +45,7 @@ def parse_args():
 
 def main():
     jours, impressions_min = parse_args()
-    client = bigquery.Client(project=PROJECT_ID)
+    client = CMEBridgeClient()
 
     print(f"🔎 Fenetre d'analyse : {jours} derniers jours — seuil de bruit : "
           f"{impressions_min} impressions cumulees minimum par requete\n")
@@ -58,13 +59,13 @@ def main():
             SELECT
                 query,
                 page,
-                ANY_VALUE(silo) AS silo,
-                ANY_VALUE(sous_silo) AS sous_silo,
+                MAX(silo) AS silo,
+                MAX(sous_silo) AS sous_silo,
                 SUM(impressions) AS impressions,
                 SUM(clics) AS clics,
                 AVG(position) AS position_moyenne
             FROM `{PROJECT_ID}.01_raw.gsc_queries`
-            WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL {jours} DAY)
+            WHERE "date" >= (CURRENT_DATE - INTERVAL '{jours} days')
             GROUP BY query, page
         ),
         par_requete AS (
@@ -85,7 +86,7 @@ def main():
     try:
         df = client.query(query).to_dataframe()
     except Exception as e:
-        sys.exit(f"❌ Erreur BigQuery : {e}")
+        sys.exit(f"❌ Erreur PostgreSQL : {e}")
 
     if df.empty:
         print("✅ Aucune cannibalisation detectee sur cette fenetre / ce seuil.")
