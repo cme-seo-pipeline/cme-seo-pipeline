@@ -70,13 +70,12 @@ import sys
 import os
 from datetime import date, datetime, timedelta, timezone
 
-try:
-    from google.cloud import bigquery
-except ImportError:
-    sys.exit("❌ google-cloud-bigquery manquant")
+from db_adapter import CMEBridgeClient
 
 # Meme repertoire (scripts-maintenance/) -- import direct, aucune
 # duplication de la grille CTR attendu ni de sa fonction.
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO_ROOT, "pipeline"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from auditer_ctr_potentiel_perdu import ctr_attendu  # noqa: E402
 
@@ -134,11 +133,10 @@ def parse_args():
 
 
 def supprimer_lignes_existantes(client, table_ref, lundi):
-    query = f"DELETE FROM `{table_ref}` WHERE periode_debut = @lundi"
-    job_config = bigquery.QueryJobConfig(
-        query_parameters=[bigquery.ScalarQueryParameter("lundi", "DATE", lundi.isoformat())]
-    )
-    client.query(query, job_config=job_config).result()
+    parts = table_ref.split(".")
+    pg_table = f'"{parts[1]}"."{parts[2]}"' if len(parts) == 3 else f'"{table_ref}"'
+    query = f"DELETE FROM {pg_table} WHERE periode_debut = %s::date;"
+    client.query(query, params=[lundi.isoformat()]).result()
 
 
 def main():
@@ -157,32 +155,27 @@ def main():
           f"{dimanche.isoformat()} (dimanche) -- "
           f"GSC_LAG={GSC_LAG}j, date de reference={date_reference.isoformat()}\n")
 
-    client = bigquery.Client(project=PROJECT_ID)
+    client = CMEBridgeClient()
     date_calcul = datetime.now(timezone.utc).isoformat()
 
-    date_params = [
-        bigquery.ScalarQueryParameter("debut", "DATE", lundi.isoformat()),
-        bigquery.ScalarQueryParameter("fin", "DATE", dimanche.isoformat()),
-    ]
-
+    date_params = [lundi.isoformat(), dimanche.isoformat()]
     # --- 1) Bilan par silo, fenetre exacte (pas glissante).
     query_silo = f"""
         SELECT
             silo,
             SUM(clics) AS clics,
             SUM(impressions) AS impressions,
-            SAFE_DIVIDE(SUM(clics), SUM(impressions)) AS ctr_reel,
-            SAFE_DIVIDE(SUM(position * impressions), SUM(impressions)) AS position_moyenne
+            SUM(clics)::float / NULLIF(SUM(impressions), 0) AS ctr_reel,
+            SUM("position" * impressions)::float / NULLIF(SUM(impressions), 0) AS position_moyenne
         FROM `{PROJECT_ID}.01_raw.gsc_queries`
-        WHERE date BETWEEN @debut AND @fin
+        WHERE "date" BETWEEN %s::date AND %s::date
           AND silo IS NOT NULL AND silo != ''
         GROUP BY silo
     """
-    job_config = bigquery.QueryJobConfig(query_parameters=date_params)
     try:
-        df_silo = client.query(query_silo, job_config=job_config).to_dataframe()
+        df_silo = client.query(query_silo, params=date_params).to_dataframe()
     except Exception as e:
-        sys.exit(f"❌ Erreur BigQuery (bilan silo) : {e}")
+        sys.exit(f"❌ Erreur PostgreSQL (bilan silo) : {e}")
 
     lignes_silo = []
     print(f"{'='*90}\nBILAN CTR PAR SILO -- {lundi.isoformat()} / {dimanche.isoformat()}\n{'='*90}")
@@ -219,22 +212,21 @@ def main():
     query_pages = f"""
         SELECT
             page,
-            ANY_VALUE(silo) AS silo,
-            ANY_VALUE(sous_silo) AS sous_silo,
+            MAX(silo) AS silo,
+            MAX(sous_silo) AS sous_silo,
             SUM(clics) AS clics,
             SUM(impressions) AS impressions,
-            SAFE_DIVIDE(SUM(clics), SUM(impressions)) AS ctr_reel,
-            SAFE_DIVIDE(SUM(position * impressions), SUM(impressions)) AS position_moyenne
+            SUM(clics)::float / NULLIF(SUM(impressions), 0) AS ctr_reel,
+            SUM("position" * impressions)::float / NULLIF(SUM(impressions), 0) AS position_moyenne
         FROM `{PROJECT_ID}.01_raw.gsc_queries`
-        WHERE date BETWEEN @debut AND @fin
+        WHERE "date" BETWEEN %s::date AND %s::date
         GROUP BY page
         HAVING impressions >= {impressions_min}
     """
-    job_config = bigquery.QueryJobConfig(query_parameters=date_params)
     try:
-        df_pages = client.query(query_pages, job_config=job_config).to_dataframe()
+        df_pages = client.query(query_pages, params=date_params).to_dataframe()
     except Exception as e:
-        sys.exit(f"❌ Erreur BigQuery (pages) : {e}")
+        sys.exit(f"❌ Erreur PostgreSQL (pages) : {e}")
 
     lignes_articles = []
     print(f"\n{'='*90}\nTOP {top} ARTICLES A FORT POTENTIEL MAIS CTR FAIBLE "
@@ -292,7 +284,7 @@ def main():
         erreurs += client.insert_rows_json(TABLE_ARTICLES, lignes_articles)
 
     if erreurs:
-        sys.exit(f"❌ Erreur(s) d'insertion BigQuery : {erreurs}")
+        sys.exit(f"❌ Erreur(s) d'insertion PostgreSQL : {erreurs}")
 
     print(f"\n✅ Historisation ecrite : {len(lignes_silo)} ligne(s) silo + "
           f"{len(lignes_articles)} ligne(s) article pour la semaine "

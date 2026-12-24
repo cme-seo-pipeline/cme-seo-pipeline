@@ -1,29 +1,5 @@
 name: CME - Audit CTR hebdomadaire
 
-# Bilan du taux de clic (CTR) reel vs attendu par silo, et detection des
-# articles bien positionnes mais sous-cliques -- scripts-maintenance/
-# auditer_ctr_potentiel_perdu.py (fenetre glissante, ad-hoc, inchange).
-# Depuis le 21/11/2026, ce run ecrit AUSSI l'historisation hebdomadaire
-# exacte (scripts-maintenance/historiser_bilan_ctr_hebdo.py,
-# ECRITURE/DDL -- exception documentee, voir CLAUDE.md) dans les tables
-# BigQuery `bilan_ctr_historique_silo`/`bilan_ctr_historique_articles`,
-# pour permettre les comparaisons semaine/mois/trimestre/semestre/annee
-# (scripts-maintenance/comparer_bilan_ctr.py, lecture seule, workflows
-# separes bilan-ctr-{mensuel,trimestriel,semestriel,annuel}.yml). Les
-# deux scripts restent par ailleurs lecture-seule-par-nature vis-a-vis du
-# repo : rien n'est commite ici (meme logique que
-# audit-liens-hebdomadaire.yml et audit-cannibalisation-mensuel.yml).
-#
-# **Cadence deplacee du VENDREDI (14/11/2026) au MERCREDI (21/11/2026)**,
-# demande operateur directement liee a l'historisation : le mercredi est
-# le premier jour qui garantit une semaine lundi-dimanche entierement
-# fiable cote GSC (CFG.GSC_LAG=3 dans apps-scripts/cme-gsc-to-bq.gs --
-# un run du lundi ou du vendredi n'aurait pas encore 3 jours de marge sur
-# le dimanche de la semaine mesuree, voir historiser_bilan_ctr_hebdo.py
-# pour le detail du calcul). La fenetre glissante de l'audit ad-hoc
-# (90 jours par defaut) n'est pas affectee par ce changement de jour --
-# elle reste glissante, seule la cadence de repassage change.
-
 on:
   schedule:
     - cron: '0 6 * * 3'
@@ -71,14 +47,11 @@ jobs:
       - name: Installer les dependances
         run: pip install -r pipeline/requirements.txt
 
-      - name: Configurer les identifiants GCP
-        env:
-          GCP_KEY_JSON: ${{ secrets.GCP_SA_KEY_CME }}
-        run: |
-          echo "$GCP_KEY_JSON" > /tmp/gcp-key.json
-          echo "GOOGLE_APPLICATION_CREDENTIALS=/tmp/gcp-key.json" >> $GITHUB_ENV
-
       - name: Lancer le bilan CTR (ad-hoc, fenetre glissante)
+        env:
+          CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
+          CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
+          PYTHONUNBUFFERED: '1'
         run: >
           python3 scripts-maintenance/auditer_ctr_potentiel_perdu.py
           --jours=${{ inputs.jours || '90' }}
@@ -87,6 +60,10 @@ jobs:
           --top=${{ inputs.top || '15' }}
 
       - name: Historiser le bilan CTR hebdomadaire (semaine exacte, ECRITURE)
+        env:
+          CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
+          CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
+          PYTHONUNBUFFERED: '1'
         run: >
           python3 scripts-maintenance/historiser_bilan_ctr_hebdo.py
           --position-max=${{ inputs.position_max || '20' }}

@@ -63,11 +63,10 @@ import sys
 import os
 from datetime import date, timedelta
 
-try:
-    from google.cloud import bigquery
-except ImportError:
-    sys.exit("❌ google-cloud-bigquery manquant")
+from db_adapter import CMEBridgeClient
 
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO_ROOT, "pipeline"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from auditer_ctr_potentiel_perdu import ctr_attendu  # noqa: E402
 
@@ -132,17 +131,13 @@ def agreger_silo(client, debut, fin_exclusive):
             silo,
             SUM(clics) AS clics,
             SUM(impressions) AS impressions,
-            SAFE_DIVIDE(SUM(position_moyenne * impressions), SUM(impressions)) AS position_moyenne
+            SUM(position_moyenne * impressions)::float / NULLIF(SUM(impressions), 0) AS position_moyenne
         FROM `{TABLE_SILO}`
-        WHERE periode_debut >= @debut AND periode_debut < @fin
+        WHERE periode_debut >= %s::date AND periode_debut < %s::date
         GROUP BY silo
         ORDER BY clics DESC
     """
-    job_config = bigquery.QueryJobConfig(query_parameters=[
-        bigquery.ScalarQueryParameter("debut", "DATE", debut.isoformat()),
-        bigquery.ScalarQueryParameter("fin", "DATE", fin_exclusive.isoformat()),
-    ])
-    df = client.query(query, job_config=job_config).to_dataframe()
+    df = client.query(query, params=[debut.isoformat(), fin_exclusive.isoformat()]).to_dataframe()
     resultats = {}
     for _, row in df.iterrows():
         pos = row["position_moyenne"]
@@ -169,20 +164,16 @@ def top_articles_periode(client, debut, fin_exclusive, top):
     query = f"""
         SELECT
             url,
-            ANY_VALUE(silo) AS silo,
-            ANY_VALUE(sous_silo) AS sous_silo,
+            MAX(silo) AS silo,
+            MAX(sous_silo) AS sous_silo,
             SUM(clics_reels) AS clics,
             SUM(impressions) AS impressions,
-            SAFE_DIVIDE(SUM(position_moyenne * impressions), SUM(impressions)) AS position_moyenne
+            SUM(position_moyenne * impressions)::float / NULLIF(SUM(impressions), 0) AS position_moyenne
         FROM `{TABLE_ARTICLES}`
-        WHERE periode_debut >= @debut AND periode_debut < @fin
+        WHERE periode_debut >= %s::date AND periode_debut < %s::date
         GROUP BY url
     """
-    job_config = bigquery.QueryJobConfig(query_parameters=[
-        bigquery.ScalarQueryParameter("debut", "DATE", debut.isoformat()),
-        bigquery.ScalarQueryParameter("fin", "DATE", fin_exclusive.isoformat()),
-    ])
-    df = client.query(query, job_config=job_config).to_dataframe()
+    df = client.query(query, params=[debut.isoformat(), fin_exclusive.isoformat()]).to_dataframe()
     lignes = []
     for _, row in df.iterrows():
         pos = row["position_moyenne"]
@@ -273,7 +264,7 @@ def main():
           "(bilan_ctr_historique_silo/_articles) -- aucune nouvelle requete GSC "
           "a cette granularite.\n")
 
-    client = bigquery.Client(project=PROJECT_ID)
+    client = CMEBridgeClient()
 
     bilan_actuel = agreger_silo(client, debut, fin)
     bilan_precedent = agreger_silo(client, debut_prec, fin_prec)

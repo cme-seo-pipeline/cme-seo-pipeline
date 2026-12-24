@@ -1777,10 +1777,13 @@ def auditer_et_corriger_articles(client_bq, config, wp_config):
         WHERE m.pertinence = 'directe'
         """).to_dataframe()
         df_valeurs = client_bq.query(f"""
-        SELECT indicateur, valeur, unite,
-          ROW_NUMBER() OVER (PARTITION BY indicateur ORDER BY date_verification DESC) as rang
-        FROM `{PROJECT_ID}.{DATASET_ID}.indicateurs_reglementaires`
-        QUALIFY rang = 1
+        SELECT indicateur, valeur, unite, rang
+        FROM (
+          SELECT indicateur, valeur, unite,
+            ROW_NUMBER() OVER (PARTITION BY indicateur ORDER BY date_verification DESC) AS rang
+          FROM `{PROJECT_ID}.{DATASET_ID}.indicateurs_reglementaires`
+        ) ranked
+        WHERE rang = 1
         """).to_dataframe()
     except Exception as e:
         print(f"  ⚠️ Erreur chargement candidats : {e}")

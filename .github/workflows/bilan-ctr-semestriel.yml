@@ -1,13 +1,4 @@
-name: CME - Bilan CTR semestriel
-
-# Comparaison du bilan CTR par SEMESTRE, a partir de l'historique
-# hebdomadaire deja stocke par historiser_bilan_ctr_hebdo.py -- voir
-# bilan-ctr-mensuel.yml pour le detail du principe (agregation pure,
-# aucune nouvelle requete GSC). Lecture seule, rien commite dans le repo.
-#
-# Cadence : 1er jour de chaque semestre (1er janvier/juillet), decalee
-# des autres audits du 1er du mois pour eviter toute concurrence de
-# credentials/quota GCP au meme instant.
+name: CME - Bilan CTR semestre
 
 on:
   schedule:
@@ -36,14 +27,11 @@ jobs:
       - name: Installer les dependances
         run: pip install -r pipeline/requirements.txt
 
-      - name: Configurer les identifiants GCP
+      - name: Lancer le bilan CTR semestre
         env:
-          GCP_KEY_JSON: ${{ secrets.GCP_SA_KEY_CME }}
-        run: |
-          echo "$GCP_KEY_JSON" > /tmp/gcp-key.json
-          echo "GOOGLE_APPLICATION_CREDENTIALS=/tmp/gcp-key.json" >> $GITHUB_ENV
-
-      - name: Lancer le bilan CTR semestriel
+          CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
+          CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
+          PYTHONUNBUFFERED: '1'
         run: >
           python3 scripts-maintenance/comparer_bilan_ctr.py
           --periode=semestre

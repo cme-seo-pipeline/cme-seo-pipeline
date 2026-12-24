@@ -41,12 +41,10 @@ inchange) : bilan sur tout le site, identique a avant ce changement --
 utilise tel quel par le run recurrent `audit-ctr-hebdomadaire.yml`.
   python3 auditer_ctr_potentiel_perdu.py --sous-silo=facture-electricite,contrat-electricite,cheque-energie --jours=180 --top=30
 """
+import os
 import sys
 
-try:
-    from google.cloud import bigquery
-except ImportError:
-    sys.exit("❌ google-cloud-bigquery manquant")
+from db_adapter import CMEBridgeClient
 
 PROJECT_ID = "seo-data-hub-cme"
 
@@ -90,7 +88,7 @@ def parse_args():
 
 def main():
     jours, position_max, impressions_min, top, sous_silos = parse_args()
-    client = bigquery.Client(project=PROJECT_ID)
+    client = CMEBridgeClient()
 
     print(f"🔎 Bilan CTR — fenetre glissante : {jours} derniers jours — "
           f"'fort potentiel' = position moyenne <= {position_max} et "
@@ -107,10 +105,11 @@ def main():
     # precaution que la famille de bugs d'echappement d'apostrophe deja
     # documentee ailleurs dans ce projet pour des valeurs concatenees.
     filtre_sous_silo_sql = ""
-    query_params = []
+    query_params = None
     if sous_silos:
-        filtre_sous_silo_sql = "AND sous_silo IN UNNEST(@sous_silos)"
-        query_params.append(bigquery.ArrayQueryParameter("sous_silos", "STRING", sous_silos))
+        placeholders = ", ".join(["%s"] * len(sous_silos))
+        filtre_sous_silo_sql = f"AND sous_silo IN ({placeholders})"
+        query_params = list(sous_silos)
 
     # --- 1) Bilan global + par silo sur la fenetre.
     query_silo = f"""
@@ -118,20 +117,20 @@ def main():
             silo,
             SUM(clics) AS clics,
             SUM(impressions) AS impressions,
-            SAFE_DIVIDE(SUM(clics), SUM(impressions)) AS ctr_reel,
-            SAFE_DIVIDE(SUM(position * impressions), SUM(impressions)) AS position_moyenne
+            SUM(clics)::float / NULLIF(SUM(impressions), 0) AS ctr_reel,
+            SUM("position" * impressions)::float / NULLIF(SUM(impressions), 0) AS position_moyenne
         FROM `{PROJECT_ID}.01_raw.gsc_queries`
-        WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL {jours} DAY)
+        WHERE "date" >= (CURRENT_DATE - INTERVAL '{jours} days')
           AND silo IS NOT NULL AND silo != ''
           {filtre_sous_silo_sql}
         GROUP BY silo
         ORDER BY clics DESC
     """
-    job_config = bigquery.QueryJobConfig(query_parameters=query_params) if query_params else None
+    
     try:
-        df_silo = client.query(query_silo, job_config=job_config).to_dataframe()
+        df_silo = client.query(query_silo, params=query_params).to_dataframe()
     except Exception as e:
-        sys.exit(f"❌ Erreur BigQuery (bilan silo) : {e}")
+        sys.exit(f"❌ Erreur PostgreSQL (bilan silo) : {e}")
 
     print(f"{'='*90}")
     print(f"BILAN CTR PAR SILO{' (filtre sous-silo actif)' if sous_silos else ''}")
@@ -158,22 +157,22 @@ def main():
     query_pages = f"""
         SELECT
             page,
-            ANY_VALUE(silo) AS silo,
-            ANY_VALUE(sous_silo) AS sous_silo,
+            MAX(silo) AS silo,
+            MAX(sous_silo) AS sous_silo,
             SUM(clics) AS clics,
             SUM(impressions) AS impressions,
-            SAFE_DIVIDE(SUM(clics), SUM(impressions)) AS ctr_reel,
-            SAFE_DIVIDE(SUM(position * impressions), SUM(impressions)) AS position_moyenne
+            SUM(clics)::float / NULLIF(SUM(impressions), 0) AS ctr_reel,
+            SUM("position" * impressions)::float / NULLIF(SUM(impressions), 0) AS position_moyenne
         FROM `{PROJECT_ID}.01_raw.gsc_queries`
-        WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL {jours} DAY)
+        WHERE "date" >= (CURRENT_DATE - INTERVAL '{jours} days')
           {filtre_sous_silo_sql}
         GROUP BY page
         HAVING impressions >= {impressions_min}
     """
     try:
-        df_pages = client.query(query_pages, job_config=job_config).to_dataframe()
+        df_pages = client.query(query_pages, params=query_params).to_dataframe()
     except Exception as e:
-        sys.exit(f"❌ Erreur BigQuery (pages) : {e}")
+        sys.exit(f"❌ Erreur PostgreSQL (pages) : {e}")
 
     print(f"\n{'='*90}")
     print(f"ARTICLES A FORT POTENTIEL MAIS CTR FAIBLE (position <= {position_max}, "
