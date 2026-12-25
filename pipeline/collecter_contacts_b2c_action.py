@@ -1,13 +1,17 @@
 """
-Pipeline Industriel Quotidien Habitat B2C v8.1 (100 particuliers verifies / jour, 7j/7).
-Ameliorations v8.1 :
-  - Priorite 75% des credits aux listes municipales & habitants (S2 HTML, S2 PDF, S6, S3) pour maximiser les fiches M. / Mme Prenom Nom
-  - Detection exacte de la commune d'une mairie via URL + <title>/<footer> AVANT suppression des balises + resolution multi-communes par CP
-  - Extraction du nom civil (M./Mme Prenom Nom) dans /mentions-legales et /contact sur les sites personnels
-  - Exclusion stricte des studios, suites, spas, grands immeubles (>380 m2) et liens OTA (.com.es, syncbnb, innfr, keyfr, lodgify)
-  - Bonus de score pour les fiches avec identite civile (M./Mme / Proprietaire nomme) afin de les afficher en tete de feuille Google Sheets
+Pipeline Industriel Quotidien Habitat B2C v9 (100 particuliers verifies / jour, 7j/7).
+Architecture a 2 etages pour Diversite, Qualite (M./Mme + Tel + Mail) et Durabilite :
+  - Etage 1 (Collecte Multi-Sources vers Reservoir Tampon lot_date=NULL) :
+      * S7_opendata_gouv : Flux CSV officiels data.gouv.fr (curseur persistant, 0 credit SearchAPI)
+      * Rotation entrelacee (ROW_NUMBER PARTITION BY canal) sur 7 canaux Web & PDF :
+        S2_mairies_ot, S2_mairies_pdf, S2_interco, S8_chambre_habitant, S9_rando_accueil_rural, S6_terroir_habitant, S3_sites_perso
+      * S1_google_maps : Filet de completion active uniquement si le tampon ne suffit pas a atteindre 100
+  - Etage 2 (Allocateur Journalier Qualite & Diversite vers lot_date=CURRENT_DATE) :
+      * Priorise le Niveau Or (M./Mme + Mobile 06/07 + Email valide), puis M./Mme + Fixe + Email
+      * Applique un plafond de diversite geographique (max 4/CP, max 12/dept en Passe 1) sur chaque feuille de 100 contacts
 """
 import argparse
+import csv
 import hashlib
 import html
 import io
@@ -18,6 +22,8 @@ import time
 import unicodedata
 from urllib.parse import urljoin, urlparse
 import requests
+
+csv.field_size_limit(2_000_000)
 
 try:
     from pypdf import PdfReader
@@ -50,7 +56,7 @@ PERSO_EMAIL_DOMAINS = {
 }
 
 PHONE_RE = re.compile(
-    r"(?<![\d+])((?:\+33|0033)\s*[1-79](?:[\s.\-]?\d{2}){4}|0[1-79](?:[\s.\-]?\d{2}){4})(?!\d)"
+    r"(?<![\d+])((?:\+33|0033)\s*(?:\(\s*0\s*\)\s*)?[1-79](?:[\s.\-]?\d{2}){4}|0[1-79](?:[\s.\-]?\d{2}){4})(?!\d)"
 )
 EMAIL_RE = re.compile(r"(?<![a-zA-Z0-9._%+\-])([a-zA-Z0-9._%+\-]{2,45}@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,8})\b")
 CP_RE = re.compile(r"(?<!\d)(\d{5})(?!\d)")
@@ -60,10 +66,17 @@ ADDR_RE = re.compile(
     re.IGNORECASE,
 )
 CIV_RE = re.compile(
-    r"\b((?:M\.\s*(?:et|&)\s*Mme|Mme\s*(?:et|&)\s*M\.|Monsieur\s+et\s+Madame|Mme|M\.|Monsieur|Madame)\s+[A-ZÀ-Ÿ][A-Za-zÀ-ÿ'’\- ]{2,36})"
+    r"\b((?:M\.?\s*(?:et|&)\s*Mme|Mr\.?\s*(?:et|&)\s*Mme|Mme\s*(?:et|&)\s*M\.?|Monsieur\s+et\s+Madame|"
+    r"Mmes|Mme|Mlle\.?|Mr\.?|M\.|Monsieur|Madame)\s+[A-ZÀ-Ÿ][A-Za-zÀ-ÿ'’\- ]{2,38})"
 )
-OWNER_MENTION_RE = re.compile(
-    r"(?:propri[ée]taires?|éditeur|editeur|responsable\s+de\s+publication|chez)\s*[:\-]\s*((?:M\.|Mme|Monsieur|Madame)?\s*[A-ZÀ-Ÿ][a-zà-ÿ\-]+\s+[A-ZÀ-Ÿ][A-Za-zÀ-ÿ\-]{2,25})"
+LABELED_OWNER_RE = re.compile(
+    r"(?:propri[ée]taires?|contact|loueur|éditeur|editeur|responsable\s+de\s+publication|chez)\s*[:\-]\s*"
+    r"((?:M\.?|Mr\.?|Mme|Mlle|Monsieur|Madame)?\s*[A-ZÀ-Ÿ][A-Za-zÀ-ÿ'’\-]{2,22}(?:\s+[A-ZÀ-Ÿ][A-Za-zÀ-ÿ'’\-]{2,24}){1,2})"
+)
+CIV_TRAILING_STOP_RE = re.compile(
+    r"\s+\b(?:T[ée]l\.?|T[ée]l[ée]phone|Portable|Mobile|Fixe|Mail|E-?mail|Courriel|Adresse|Meubl[ée]s?|"
+    r"Chambres?|G[îi]tes?|Capacit[ée]|Classement|Tarifs?|Site|Web|Rue|Route|Avenue|Chemin|Place|Impasse|Lieu[- ]dit)\b.*$",
+    re.IGNORECASE,
 )
 HREF_RE = re.compile(r'href=["\']([^"\']+)["\']', re.IGNORECASE)
 
@@ -173,6 +186,23 @@ def norm_city_slug(name):
     return s
 
 
+def clean_civility_match(raw_civ):
+    s = re.sub(r"\s+", " ", str(raw_civ or "").splitlines()[0]).strip(" -–|,;:")
+    s = CIV_TRAILING_STOP_RE.sub("", s).strip(" -–|,;:")
+    s = re.sub(r"^Mr\.?\s+(?:et|&)\s+Mme\b", "M. et Mme", s, flags=re.I)
+    s = re.sub(r"^M\.?\s+(?:et|&)\s+Mme\b", "M. et Mme", s, flags=re.I)
+    s = re.sub(r"^Mr\.?\s+", "M. ", s, flags=re.I)
+    s = re.sub(r"^Mmes\s+", "Mme ", s, flags=re.I)
+    s = re.sub(r"^Mlle\.?\s+", "Mme ", s, flags=re.I)
+    tokens = s.split()
+    if len(tokens) > 6:
+        s = " ".join(tokens[:6])
+    name_part = re.sub(r"^(?:M\.\s*et\s*Mme|Mme\s*et\s*M\.|Monsieur\s+et\s+Madame|M\.|Mme|Monsieur|Madame)\s+", "", s, flags=re.I).strip()
+    if len(name_part) < 2 or re.search(r"\d", name_part):
+        return None
+    return s[:60]
+
+
 def make_name_key(nom):
     clean = re.sub(r"^(?:M\.\s*(?:et\s*Mme)?|Mme\s*(?:et\s*M\.)?|Monsieur|Madame|Propri[ée]taire\s*—)\s+", "", str(nom or ""), flags=re.I)
     clean = clean.replace("(Propriétaire)", "")
@@ -181,9 +211,7 @@ def make_name_key(nom):
 
 def has_civil_identity(nom):
     s = str(nom or "").strip()
-    if CIV_RE.search(s) or "(Propriétaire)" in s:
-        return True
-    if re.match(r"^[A-ZÀ-Ÿ][a-zà-ÿ\-]{2,}\s+[A-ZÀ-Ÿ][A-Za-zÀ-ÿ\-]{2,}\b", s) and not re.match(r"(?i)^(G[îi]te|Chambre|Maison|Domaine|Ferme|Moulin|La |Le |Les )", s):
+    if s.startswith(("M. ", "Mme ", "M. et Mme ", "Mme et M. ", "Monsieur ", "Madame ")) or "(Propriétaire)" in s:
         return True
     return False
 
@@ -197,9 +225,14 @@ def check_dns(email_addr):
 
 
 def normalize_phone(raw_p, dept_code=None):
-    digits = re.sub(r"\D", "", raw_p or "")
-    if digits.startswith("0033") and len(digits) == 13:
+    cleaned = re.sub(r"\(\s*0\s*\)", "", str(raw_p or ""))
+    digits = re.sub(r"\D", "", cleaned)
+    if digits.startswith("00330") and len(digits) == 14:
+        digits = "0" + digits[5:]
+    elif digits.startswith("0033") and len(digits) == 13:
         digits = "0" + digits[4:]
+    elif digits.startswith("330") and len(digits) == 12:
+        digits = "0" + digits[3:]
     elif digits.startswith("33") and len(digits) == 11:
         digits = "0" + digits[2:]
     if len(digits) != 10 or not digits.startswith("0"):
@@ -272,16 +305,36 @@ def derive_name_from_perso_email(prim_email):
         return None
     loc_clean = re.sub(r"\d+$", "", loc)
     parts = [p for p in re.split(r"[._\-]+", loc_clean) if p]
-    gen_em = {"gite", "gites", "contact", "info", "location", "maison", "chambre", "accueil", "famille", "reservation", "meuble"}
-    if len(parts) == 2 and all(p.isalpha() and len(p) >= 3 and p not in gen_em for p in parts):
-        return f"{parts[0].capitalize()} {parts[1].capitalize()} (Propriétaire)"[:60]
+    gen_em = {
+        "gite", "gites", "contact", "info", "infos", "location", "locations", "maison",
+        "chambre", "chambres", "accueil", "famille", "reservation", "reservations",
+        "meuble", "tourisme", "ferme", "moulin", "chalet", "villa", "clos", "domaine", "logis",
+    }
+    if len(parts) == 2 and all(p.isalpha() and p not in gen_em for p in parts):
+        p0, p1 = parts[0], parts[1]
+        if len(p0) >= 3 and len(p1) >= 3:
+            return f"{p0.capitalize()} {p1.capitalize()} (Propriétaire)"[:60]
+        if 1 <= len(p0) <= 2 and len(p1) >= 4:
+            return f"{p0.upper()}. {p1.capitalize()} (Propriétaire)"[:60]
+        if len(p0) >= 4 and 1 <= len(p1) <= 2:
+            return f"{p1.upper()}. {p0.capitalize()} (Propriétaire)"[:60]
     return None
 
 
 def extract_clean_contact_name(blk, page_title, addr_street, commune, prim_email):
     civ_m = CIV_RE.search(blk or "")
     if civ_m:
-        return civ_m.group(1).strip()[:60]
+        cleaned_c = clean_civility_match(civ_m.group(1))
+        if cleaned_c:
+            return cleaned_c
+
+    lab_m = LABELED_OWNER_RE.search(blk or "")
+    if lab_m:
+        cand_l = clean_civility_match(lab_m.group(1)) or lab_m.group(1).strip()[:55]
+        if cand_l and not any(g in strip_accents(cand_l).lower() for g in ("gite", "chambre", "mairie", "office", "tourisme")):
+            if not cand_l.startswith(("M.", "Mme", "Monsieur", "Madame")):
+                cand_l = f"{cand_l} (Propriétaire)"
+            return cand_l[:60]
 
     em_name = derive_name_from_perso_email(prim_email)
     if em_name:
@@ -291,11 +344,13 @@ def extract_clean_contact_name(blk, page_title, addr_street, commune, prim_email
         ln = re.sub(r"\s+", " ", raw_ln).strip(" -–|:•\t")
         if not (4 <= len(ln) <= 56):
             continue
-        if PHONE_RE.search(ln) or "@" in ln or "http" in ln.lower():
+        if PHONE_RE.search(ln) or "@" in ln or "http" in ln.lower() or CP_RE.search(ln):
             continue
         if METADATA_LINE_RE.search(strip_accents(ln)) or METADATA_LINE_RE.search(ln):
             continue
-        if re.match(r"^\d{1,4}\s*(?:bis|ter)?\s+(?:rue|route|avenue|place|chemin|impasse|boulevard)\b", strip_accents(ln), re.I):
+        if re.search(r"(?:–|-|,)\s*\d{1,4}\s+", ln):
+            continue
+        if re.match(r"^\d{1,4}\s*(?:bis|ter)?\s+(?:le|la|les|rue|route|avenue|place|chemin|impasse|boulevard)\b", strip_accents(ln), re.I):
             continue
         low = strip_accents(ln).lower()
         if any(g in low for g in GENERIC_TITLES):
@@ -307,7 +362,6 @@ def extract_clean_contact_name(blk, page_title, addr_street, commune, prim_email
 
 
 def resolve_cp_and_commune_in_text(text, cp_to_communes, default_commune_row=None):
-    """Cherche d'abord un couple 'CP + Nom Commune reel' (ex: 13360 Roquevaire ou 71310 La Chapelle St Sauveur)."""
     for m in CP_CITY_PAIR_RE.finditer(text or ""):
         cp_cand = m.group(1)
         if cp_cand not in cp_to_communes:
@@ -318,7 +372,6 @@ def resolve_cp_and_commune_in_text(text, cp_to_communes, default_commune_row=Non
             if after_slug.startswith(c_slug) or c_slug.startswith(after_slug[:max(5, len(c_slug))]):
                 return c_row
 
-    # Sinon, chercher un CP du meme departement que la page (si page municipale/departementale connue)
     for m in CP_RE.finditer(text or ""):
         cp_cand = m.group(1)
         if cp_cand not in cp_to_communes:
@@ -331,7 +384,6 @@ def resolve_cp_and_commune_in_text(text, cp_to_communes, default_commune_row=Non
 
 
 def detect_page_commune(url, raw_html_or_text, title, cp_to_communes, slug_to_commune):
-    """Identifie la commune exacte d'un site municipal (ex: ville-de-roquevaire.fr -> 13360 Roquevaire) AVANT suppression du footer/head."""
     host = urlparse(url or "").netloc.lower().replace("www.", "")
     dom_base = host.split(".")[0]
     for pref in ("ville-de-", "ville-", "mairie-de-", "mairie-", "commune-de-", "commune-", "ot-", "tourisme-"):
@@ -342,10 +394,8 @@ def detect_page_commune(url, raw_html_or_text, title, cp_to_communes, slug_to_co
     if dom_slug in slug_to_commune:
         return slug_to_commune[dom_slug]
 
-    # Tester les couples explicites "CP + Commune" dans <title>, <header> et <footer> de la page brute
     plain_full = html.unescape(re.sub(r"<[^>]+>", " ", (title or "") + " " + (raw_html_or_text or "")[:180000]))
-    hit = resolve_cp_and_commune_in_text(plain_full, cp_to_communes, None)
-    return hit
+    return resolve_cp_and_commune_in_text(plain_full, cp_to_communes, None)
 
 
 def extract_blocks_from_pdf_bytes(raw_bytes):
@@ -386,7 +436,6 @@ def extract_blocks_from_pdf_bytes(raw_bytes):
 
 
 def fetch_structured_blocks(url):
-    """Renvoie (blocks, raw_header_footer_context) pour identifier la commune exacte avant decoupage."""
     low_u = (url or "").lower()
     if not url or low_u.endswith((".doc", ".docx", ".xls", ".xlsx", ".zip")):
         return [], ""
@@ -416,7 +465,6 @@ def fetch_structured_blocks(url):
         return [], ""
 
     full_raw_html = raw_bytes.decode("utf-8", errors="replace")
-    # Conserver un extrait head + footer pour identifier le CP officiel de la mairie (ex: 13360 Roquevaire)
     raw_ctx = full_raw_html[:15000] + " " + full_raw_html[-15000:]
 
     raw = re.sub(r"(?is)<(script|style|noscript|svg|head|footer|nav)\b.*?</\1>", " ", full_raw_html)
@@ -481,7 +529,6 @@ def fetch_structured_blocks(url):
 
 
 def deep_find_site_owner_contacts(url, dept_code):
-    """Extrait telephones, emails ET identite civile (M./Mme) depuis le site personnel (/contact, /mentions-legales)."""
     low_u = (url or "").lower()
     if not url or any(b in low_u for b in BLOCKED_SITE_DOMAINS):
         return [], [], None, False
@@ -524,11 +571,11 @@ def deep_find_site_owner_contacts(url, dept_code):
             if not owner_name:
                 cm = CIV_RE.search(plain)
                 if cm:
-                    owner_name = cm.group(1).strip()
-                else:
-                    om = OWNER_MENTION_RE.search(plain)
+                    owner_name = clean_civility_match(cm.group(1))
+                if not owner_name:
+                    om = LABELED_OWNER_RE.search(plain)
                     if om:
-                        owner_name = om.group(1).strip()
+                        owner_name = clean_civility_match(om.group(1))
     except Exception:
         pass
     return found_phones[:4], found_emails[:3], owner_name, False
@@ -544,7 +591,7 @@ def qualify_strict_b2c(nom, addr, cp, context_txt):
 
     num_m = re.match(r"^(\d+)", str(addr or "").strip())
     num_exact = num_m.group(1) if num_m else ""
-    clean_nom = re.sub(r"^(?:M\.\s*(?:et\s*Mme)?|Mme|Monsieur|Madame|Propri[ée]taire\s*—)\s+", "", nom, flags=re.I).replace("(Propriétaire)", "").strip()
+    clean_nom = re.sub(r"^(?:M\.\s*(?:et\s*Mme)?|Mme\s*(?:et\s*M\.)?|Monsieur|Madame|Propri[ée]taire\s*—)\s+", "", nom, flags=re.I).replace("(Propriétaire)", "").strip()
     queries = []
     if clean_nom and len(clean_nom) >= 4:
         queries.append(f"{clean_nom[:40]} {cp}")
@@ -636,18 +683,18 @@ def enrich_ban_ademe(addr_or_commune, cp, citycode_hint=None):
 
 
 def compute_offre_and_score(zone_clim, default_offre, ptype, email_ok, hit, mode_m, pct_efg, is_named_person):
-    sc = 48.0 + (15.0 if ptype == "mobile" else 4.0) + (15.0 if email_ok else 0.0)
+    sc = 48.0 + (15.0 if ptype == "mobile" else 4.0) + (16.0 if email_ok else 0.0)
     if is_named_person:
-        sc += 9.0
+        sc += 10.0
     offre = default_offre or ("PAC_ET_SSC_H1" if zone_clim == "H1" else ("PAC_ET_SOLAIRE" if zone_clim == "H2" else "SOLAIRE_AUTOCONSO"))
 
     if hit:
-        sc += 9.0 if mode_m == "exact_ban" else 4.0
+        sc += 8.0 if mode_m == "exact_ban" else 4.0
         dpe = str(hit.get("etiquette_dpe") or "").upper()
         en = strip_accents(str(hit.get("type_energie_principale_chauffage") or "")).lower()
         is_foss_or_elec = any(k in en for k in ("fioul", "gaz", "gpl", "propane", "electric"))
         if dpe in ("E", "F", "G"):
-            sc += 12.0
+            sc += 11.0
             if zone_clim in ("H1", "H2") and is_foss_or_elec:
                 offre = "PAC_AIR_EAU_PRIORITAIRE"
         else:
@@ -660,20 +707,113 @@ def compute_offre_and_score(zone_clim, default_offre, ptype, email_ok, hit, mode
     return offre, min(100.0, round(sc, 1))
 
 
-def log_daily_observability(added_run, merged_run, credits_used, t0):
+def allocate_daily_lot(target_contacts):
+    """Selectionne les meilleurs contacts du tampon (lot_date IS NULL) avec priorite M./Mme + Tel + Mail et diversite geographique."""
+    today_rows = db_query("""
+        SELECT code_dept, code_postal, COALESCE(NULLIF(SPLIT_PART(source_matching, ':', 2), ''), source_matching) AS canal
+        FROM "06_habitat_b2c"."poc_matching_contacts"
+        WHERE lot_date = CURRENT_DATE
+          AND statut_cible IN ('PARTICULIER_PUR', 'PARTICULIER_LMNP')
+          AND source_matching LIKE 'piste_b_%'
+          AND telephone_e164 IS NOT NULL;
+    """)
+    cur_n = len(today_rows)
+    needed = max(0, target_contacts - cur_n)
+    if needed == 0:
+        return cur_n, 0
+
+    cp_counts, dept_counts, canal_counts = {}, {}, {}
+    for r in today_rows:
+        cp_counts[r["code_postal"]] = cp_counts.get(r["code_postal"], 0) + 1
+        dept_counts[r["code_dept"]] = dept_counts.get(r["code_dept"], 0) + 1
+        canal_counts[r["canal"]] = canal_counts.get(r["canal"], 0) + 1
+
+    buf_rows = db_query("""
+        SELECT id_ban, code_dept, code_postal, nom_trouve, type_telephone, email_trouve,
+               zone_climatique, score_confiance,
+               COALESCE(NULLIF(SPLIT_PART(source_matching, ':', 2), ''), source_matching) AS canal
+        FROM "06_habitat_b2c"."poc_matching_contacts"
+        WHERE lot_date IS NULL
+          AND statut_cible IN ('PARTICULIER_PUR', 'PARTICULIER_LMNP')
+          AND source_matching LIKE 'piste_b_%'
+          AND telephone_e164 IS NOT NULL;
+    """)
+    if not buf_rows:
+        return cur_n, 0
+
+    def rank_key(r):
+        civ = 1 if has_civil_identity(r.get("nom_trouve")) else 0
+        em = 1 if r.get("email_trouve") else 0
+        mob = 1 if r.get("type_telephone") == "mobile" else 0
+        if civ and em and mob:
+            tier = 5
+        elif civ and em:
+            tier = 4
+        elif (em and mob) or (civ and mob):
+            tier = 3
+        elif civ or em or mob:
+            tier = 2
+        else:
+            tier = 1
+        z_rank = 3 if r.get("zone_climatique") == "H1" else (2 if r.get("zone_climatique") == "H2" else 1)
+        return (tier, z_rank, float(r.get("score_confiance") or 0))
+
+    buf_rows.sort(key=rank_key, reverse=True)
+    chosen_ids = []
+    chosen_set = set()
+
+    # 3 passes progressives : diversite stricte (max 4/CP, 12/dept, 40/canal) -> moderee -> completion
+    for max_cp, max_dept, max_canal in [(4, 12, 40), (8, 22, 65), (999, 999, 999)]:
+        for r in buf_rows:
+            if len(chosen_ids) >= needed:
+                break
+            rid = r["id_ban"]
+            if rid in chosen_set:
+                continue
+            cp_k, dp_k, ch_k = r["code_postal"], r["code_dept"], r["canal"]
+            if cp_counts.get(cp_k, 0) >= max_cp or dept_counts.get(dp_k, 0) >= max_dept or canal_counts.get(ch_k, 0) >= max_canal:
+                continue
+            chosen_ids.append(rid)
+            chosen_set.add(rid)
+            cp_counts[cp_k] = cp_counts.get(cp_k, 0) + 1
+            dept_counts[dp_k] = dept_counts.get(dp_k, 0) + 1
+            canal_counts[ch_k] = canal_counts.get(ch_k, 0) + 1
+        if len(chosen_ids) >= needed:
+            break
+
+    if chosen_ids:
+        ph = ", ".join(["%s"] * len(chosen_ids))
+        db_query(
+            f'UPDATE "06_habitat_b2c"."poc_matching_contacts" SET lot_date = CURRENT_DATE WHERE id_ban IN ({ph});',
+            params=chosen_ids,
+        )
+    return cur_n + len(chosen_ids), len(chosen_ids)
+
+
+def log_daily_observability(added_buffer, merged_run, credits_used, t0):
     dur = round(time.time() - t0, 1)
-    summary = db_query("""
+    summary = db_query(r"""
         SELECT
             COUNT(*) AS tot,
             SUM(CASE WHEN type_telephone = 'mobile' THEN 1 ELSE 0 END) AS mob,
             SUM(CASE WHEN email_trouve IS NOT NULL THEN 1 ELSE 0 END) AS em,
-            SUM(CASE WHEN notes_audit ~ 'DPE [EFG]' THEN 1 ELSE 0 END) AS efg
+            SUM(CASE WHEN notes_audit ~ 'DPE [EFG]' THEN 1 ELSE 0 END) AS efg,
+            COUNT(DISTINCT code_dept) AS nb_depts
         FROM "06_habitat_b2c"."poc_matching_contacts"
         WHERE lot_date = CURRENT_DATE
           AND statut_cible IN ('PARTICULIER_PUR', 'PARTICULIER_LMNP')
           AND source_matching LIKE 'piste_b_%'
           AND telephone_e164 IS NOT NULL;
     """)[0]
+
+    buf_rem = int(db_query("""
+        SELECT COUNT(*) AS n
+        FROM "06_habitat_b2c"."poc_matching_contacts"
+        WHERE lot_date IS NULL
+          AND statut_cible IN ('PARTICULIER_PUR', 'PARTICULIER_LMNP')
+          AND source_matching LIKE 'piste_b_%'
+          AND telephone_e164 IS NOT NULL;
+    """)[0]["n"])
 
     by_src = db_query("""
         SELECT COALESCE(NULLIF(SPLIT_PART(source_matching, ':', 2), ''), source_matching) AS src, COUNT(*) AS n
@@ -684,7 +824,7 @@ def log_daily_observability(added_run, merged_run, credits_used, t0):
           AND telephone_e164 IS NOT NULL
         GROUP BY 1 ORDER BY 2 DESC;
     """)
-    src_str = ", ".join(f"{r['src']}:{r['n']}" for r in by_src)
+    src_str = ", ".join(f"{r['src']}:{r['n']}" for r in by_src) + f" | Depts:{summary['nb_depts']} | Tampon:{buf_rem}"
 
     rem_web = int(db_query("SELECT COUNT(*) AS n FROM \"06_habitat_b2c\".\"file_requetes_s2_s3\" WHERE statut='a_faire';")[0]["n"])
     rem_cp = int(db_query("SELECT COUNT(*) AS n FROM \"06_habitat_b2c\".\"file_exploration_cp\" WHERE statut='a_faire';")[0]["n"])
@@ -715,18 +855,19 @@ def log_daily_observability(added_run, merged_run, credits_used, t0):
             updated_at = CURRENT_TIMESTAMP;
         """,
         params=[
-            int(summary["tot"] or 0), added_run, merged_run,
+            int(summary["tot"] or 0), added_buffer, merged_run,
             int(summary["mob"] or 0), int(summary["em"] or 0), int(summary["efg"] or 0), credits_used,
             src_str[:240], rem_web, rem_cp, dur,
         ],
     )
-    print(f"[OBSERVABILITE] Lot={summary['tot']} | Mobiles={summary['mob']} | Emails={summary['em']} | DPE_EFG={summary['efg']} | Sources=({src_str})")
+    print(f"[OBSERVABILITE] Lot_Jour={summary['tot']} ({summary['nb_depts']} depts) | Mobiles={summary['mob']} | Emails={summary['em']} | Tampon_Reserve={buf_rem} | Web_Restant={rem_web}")
 
 
 def main():
     t0 = time.time()
     parser = argparse.ArgumentParser()
     parser.add_argument("--target", type=int, default=int(os.environ.get("TARGET_CONTACTS", "100")))
+    parser.add_argument("--prefetch-buffer", type=int, default=int(os.environ.get("PREFETCH_BUFFER", "50")))
     parser.add_argument("--max-credits", type=int, default=int(os.environ.get("MAX_CREDITS", "110")))
     args = parser.parse_args()
 
@@ -742,16 +883,23 @@ def main():
           AND telephone_e164 IS NOT NULL;
     """)[0]["n"])
 
-    print(f"=== COLLECTEUR INDUSTRIEL B2C V8.1 : {cur_today}/{args.target} particuliers sur lot_date=CURRENT_DATE ===")
-    if cur_today >= args.target:
-        log_daily_observability(0, 0, 0, t0)
-        print("Quota journalier deja atteint, aucun credit consomme.")
-        return
+    cur_buffer = int(db_query("""
+        SELECT COUNT(*) AS n
+        FROM "06_habitat_b2c"."poc_matching_contacts"
+        WHERE lot_date IS NULL
+          AND statut_cible IN ('PARTICULIER_PUR', 'PARTICULIER_LMNP')
+          AND source_matching LIKE 'piste_b_%'
+          AND telephone_e164 IS NOT NULL;
+    """)[0]["n"])
+
+    needed_today = max(0, args.target - cur_today)
+    pool_goal = needed_today + max(0, args.prefetch_buffer)
+
+    print(f"=== COLLECTEUR INDUSTRIEL B2C V9 : Lot_Jour={cur_today}/{args.target} | Tampon_Reserve={cur_buffer} (cible tampon avant allocation={pool_goal}) ===")
 
     insee_stats = {}
     cp_to_communes = {}
-    slug_counts = {}
-    slug_first = {}
+    slug_counts, slug_first = {}, {}
 
     for r in db_query("""
         SELECT z.code_insee, z.code_postal, z.code_dept, r.zone_climatique, r.offre_prioritaire,
@@ -772,14 +920,12 @@ def main():
             slug_counts[c_slug] = slug_counts.get(c_slug, 0) + 1
             slug_first.setdefault(c_slug, r)
 
-    # Slug unique en France (ex: 'roquevaire', 'montsoreau', 'velanne') -> commune exacte directe
     slug_to_unique_commune = {s: slug_first[s] for s, cnt in slug_counts.items() if cnt == 1 and slug_first[s].get("code_postal")}
 
     b2c_records = {}
-    phone_to_id = {}
-    email_to_id = {}
-    namecp_to_id = {}
+    phone_to_id, email_to_id, namecp_to_id = {}, {}, {}
     blacklisted_phones = set()
+    seen_det_ids = set()
 
     for r in db_query("""
         SELECT id_ban, code_dept, code_postal, nom_trouve, telephone_brut, telephone_e164,
@@ -787,6 +933,7 @@ def main():
                statut_cible, source_matching
         FROM "06_habitat_b2c"."poc_matching_contacts";
     """):
+        seen_det_ids.add(r["id_ban"])
         dept_r = r.get("code_dept")
         p_list = []
         if r.get("telephone_e164"):
@@ -813,7 +960,7 @@ def main():
             continue
 
         rid = r["id_ban"]
-        b2c_records[rid] = {"phones": p_list, "emails": e_list, "dept": dept_r}
+        b2c_records[rid] = {"phones": p_list, "emails": e_list, "dept": dept_r, "nom": r.get("nom_trouve") or ""}
         for _, e164, _ in p_list:
             phone_to_id[e164] = rid
         for em in e_list:
@@ -848,17 +995,20 @@ def main():
         old_ems = set(rec["emails"])
         has_new_p = any(x[1] not in old_e164s for x in cand_phones)
         has_new_e = any(e not in old_ems for e in cand_emails)
+        upgrade_name = (not has_civil_identity(rec["nom"])) and has_civil_identity(nom_fiche)
 
-        if has_new_p or has_new_e:
+        if has_new_p or has_new_e or upgrade_name:
             combined_p = rec["phones"] + cand_phones
             combined_e = rec["emails"] + cand_emails
             prim_p, prim_e164, prim_pt, sec_p = organize_phones(combined_p)
             prim_em, sec_em = organize_emails(combined_e)
             mx_ok = check_dns(prim_em) if prim_em else None
+            new_nom = nom_fiche[:60] if upgrade_name else rec["nom"][:60]
             db_query(
                 """
                 UPDATE "06_habitat_b2c"."poc_matching_contacts"
-                SET telephone_brut = %s,
+                SET nom_trouve = %s,
+                    telephone_brut = %s,
                     telephone_e164 = %s,
                     type_telephone = %s,
                     telephones_secondaires = %s,
@@ -867,198 +1017,376 @@ def main():
                     emails_secondaires = %s
                 WHERE id_ban = %s;
                 """,
-                params=[prim_p, prim_e164, prim_pt, sec_p, prim_em, mx_ok, sec_em, match_id],
+                params=[new_nom, prim_p, prim_e164, prim_pt, sec_p, prim_em, mx_ok, sec_em, match_id],
             )
-            rec["phones"] = combined_p
-            rec["emails"] = combined_e
+            rec["phones"], rec["emails"], rec["nom"] = combined_p, combined_e, new_nom
             for _, e164, _ in cand_phones:
                 phone_to_id[e164] = match_id
             for em in cand_emails:
                 email_to_id[em] = match_id
-            print(f"    [+] Fiche enrichie ({cp} {nom_fiche[:22]}) -> Tel={prim_p} (supp: {sec_p or '-'}) | Email={prim_em or '-'}")
+            print(f"    [+] Fiche enrichie ({cp} {new_nom[:24]}) -> Tel={prim_p} (supp: {sec_p or '-'}) | Mail={prim_em or '-'}")
         return "merged", match_id
 
-    seen_urls = {r["url_hash"] for r in db_query('SELECT url_hash FROM "06_habitat_b2c"."urls_explorees_b2c";')}
+    def save_to_buffer(canal_tag, c_info, addr_street, nom_fiche, cand_phones, cand_emails, link_ref):
+        nonlocal cur_buffer, added_buffer
+        cp = c_info["code_postal"]
+        dept = c_info["code_dept"]
+        prim_p, prim_e164, prim_pt, sec_p = organize_phones(cand_phones)
+        prim_em, sec_em = organize_emails(cand_emails)
+        det_id = f"B2C_{dept}_" + hashlib.md5(f"{prim_e164}|{cp}".encode("utf-8")).hexdigest()[:10]
+        if det_id in seen_det_ids:
+            return False
+
+        geo, hit, mode_m = enrich_ban_ademe(addr_street or c_info["nom_commune"], cp, citycode_hint=c_info.get("code_insee"))
+        if hit and isinstance(hit.get("surface_habitable_logement"), (int, float)) and hit["surface_habitable_logement"] > 380:
+            return False
+
+        st_b2c = qualify_strict_b2c(nom_fiche, addr_street, cp, f"{addr_street} {link_ref}")
+        if not st_b2c:
+            for _, pe164, _ in cand_phones:
+                blacklisted_phones.add(pe164)
+            return False
+
+        mx_ok = check_dns(prim_em) if prim_em else None
+        if geo and geo.get("citycode") in insee_stats:
+            exact_c = insee_stats[geo["citycode"]]
+            comm_name, pct_comm = exact_c["nom_commune"], float(exact_c["pct_dpe_efg"] or 0)
+        else:
+            comm_name, pct_comm = c_info["nom_commune"], float(c_info["pct_dpe_efg"] or 0)
+        comm_ctx = f"{comm_name[:18]} ({pct_comm:.1f}%)"
+
+        if hit:
+            dpe = str(hit.get("etiquette_dpe") or "?").upper()
+            en = str(hit.get("type_energie_principale_chauffage") or "?")[:16]
+            sf = hit.get("surface_habitable_logement")
+            sf_txt = f"{int(round(sf))}m2" if isinstance(sf, (int, float)) else "?"
+            ademe_str = f"[{mode_m}] DPE {dpe} | {en} | {sf_txt}"
+        else:
+            ademe_str = mode_m
+
+        offre, score = compute_offre_and_score(
+            c_info["zone_climatique"], c_info["offre_prioritaire"],
+            prim_pt, bool(prim_em and mx_ok), hit, mode_m, pct_comm, has_civil_identity(nom_fiche),
+        )
+        addr_full = f"{addr_street}, {cp} {comm_name}".strip(", ")
+        notes = f"Gite/Maison | BAN={geo['id_ban'] if geo else 'NA'} | ADEME={ademe_str} | {comm_ctx}"
+        if link_ref:
+            notes += f" | {link_ref[:110]}"
+
+        db_query(
+            """
+            INSERT INTO "06_habitat_b2c"."poc_matching_contacts" (
+                id_ban, code_dept, code_postal, adresse_complete, nom_trouve,
+                telephone_brut, telephone_e164, type_telephone, telephones_secondaires,
+                email_trouve, email_mx_valide, emails_secondaires,
+                source_matching, score_confiance, notes_audit,
+                zone_climatique, statut_cible, offre_prioritaire, lot_date, tested_at
+            ) VALUES (
+                %s, %s, %s, %s, %s,
+                %s, %s, %s, %s,
+                %s, %s, %s,
+                %s, %s, %s,
+                %s, %s, %s, NULL, CURRENT_TIMESTAMP
+            )
+            ON CONFLICT (id_ban) DO NOTHING;
+            """,
+            params=[
+                det_id, dept, cp, addr_full[:160], nom_fiche[:60],
+                prim_p, prim_e164, prim_pt, sec_p,
+                prim_em, mx_ok, sec_em,
+                f"piste_b_v9:{canal_tag}", score, notes,
+                c_info["zone_climatique"], st_b2c, offre,
+            ],
+        )
+
+        seen_det_ids.add(det_id)
+        b2c_records[det_id] = {"phones": cand_phones, "emails": cand_emails, "dept": dept, "nom": nom_fiche}
+        for _, pe164, _ in cand_phones:
+            phone_to_id[pe164] = det_id
+        for em in cand_emails:
+            email_to_id[em] = det_id
+        nk = make_name_key(nom_fiche)
+        if len(nk) >= 7 and nk not in GENERIC_NAME_KEYS:
+            namecp_to_id[(cp, nk)] = det_id
+
+        cur_buffer += 1
+        added_buffer += 1
+        sec_tag = f" (+{sec_p})" if sec_p else ""
+        print(f"  [Tampon {cur_buffer:>3}] {canal_tag:<21} | {c_info['zone_climatique']} {cp} | {nom_fiche[:26]:<26} | {prim_p}{sec_tag} | {prim_em or '-'}")
+        return True
+
     credits_used = 0
-    added_run = 0
+    added_buffer = 0
     merged_run = 0
 
     # ==========================================================================
-    # PHASE 1 (PRIORITE 75% DES CREDITS) : S2 HTML/PDF + S6 + S3 -> CIVILITES M./MME
+    # ETAGE 1A : S7 OPEN DATA DATA.GOUV.FR (0 CREDIT SEARCHAPI — PRIORITE TEL+MAIL)
     # ==========================================================================
-    s2_cap = max(12, min(82, (args.max_credits * 3) // 4))
-    s2_queue = db_query("""
-        SELECT req_id, canal, code_dept, zone_climatique, query_str
-        FROM "06_habitat_b2c"."file_requetes_s2_s3"
-        WHERE statut = 'a_faire'
-        ORDER BY priorite DESC, req_id ASC
-        LIMIT %s;
-    """, params=[s2_cap])
-
-    for q_row in s2_queue:
-        if cur_today >= args.target or credits_used >= s2_cap:
-            break
-        raw_q = q_row["query_str"]
-        page_num = 2 if raw_q.endswith("||PAGE2") else 1
-        clean_q = raw_q.replace("||PAGE2", "").strip()
-
-        r_serp = requests.get(
-            "https://www.searchapi.io/api/v1/search",
-            params={"engine": "google", "q": clean_q, "gl": "fr", "hl": "fr", "num": 10, "page": page_num, "api_key": SEARCH_KEY},
-            timeout=25,
-        )
-        credits_used += 1
-        found_for_req = 0
-
-        if r_serp.status_code == 200:
-            for item in (r_serp.json().get("organic_results") or [])[:10]:
-                if cur_today >= args.target:
-                    break
-                link = str(item.get("link") or "").split("#")[0].strip()
-                if not link or any(b in link.lower() for b in BLOCKED_SITE_DOMAINS):
+    if cur_buffer < pool_goal:
+        s7_feeds = db_query("""
+            SELECT resource_id, dataset_title, resource_url, curseur_ligne, nb_contacts_extraits
+            FROM "06_habitat_b2c"."file_opendata_s7"
+            WHERE statut = 'a_faire'
+            ORDER BY last_run_at ASC NULLS FIRST, resource_id ASC
+            LIMIT 3;
+        """)
+        s7_added_total = 0
+        for feed in s7_feeds:
+            if cur_buffer >= pool_goal or s7_added_total >= 30:
+                break
+            rurl = feed["resource_url"]
+            start_idx = int(feed["curseur_ligne"] or 0)
+            try:
+                resp = requests.get(rurl, headers=HEADERS_WEB, timeout=25, stream=True)
+                if resp.status_code != 200 or "text/html" in (resp.headers.get("Content-Type") or "").lower():
+                    resp.close()
+                    db_query("UPDATE \"06_habitat_b2c\".\"file_opendata_s7\" SET statut='invalide', last_run_at=CURRENT_TIMESTAMP WHERE resource_id=%s;", params=[feed["resource_id"]])
                     continue
-                uhash = hashlib.md5(link.lower().encode("utf-8")).hexdigest()
-                if uhash in seen_urls:
-                    continue
-                seen_urls.add(uhash)
-
-                title = str(item.get("title") or "").strip()
-                blocks, raw_ctx = fetch_structured_blocks(link)
-                if not blocks:
-                    db_query(
-                        'INSERT INTO "06_habitat_b2c"."urls_explorees_b2c" (url_hash, url_brute, canal, nb_contacts) VALUES (%s,%s,%s,0) ON CONFLICT DO NOTHING;',
-                        params=[uhash, link[:300], q_row["canal"]],
-                    )
-                    continue
-
-                page_commune = detect_page_commune(link, raw_ctx, title + " " + str(item.get("snippet") or ""), cp_to_communes, slug_to_unique_commune)
-
-                found_on_url = 0
-                for blk in blocks:
-                    if cur_today >= args.target:
+                chunks, sz = [], 0
+                truncated = False
+                for ch in resp.iter_content(chunk_size=65536):
+                    chunks.append(ch)
+                    sz += len(ch)
+                    if sz >= 22_000_000:
+                        truncated = True
                         break
-                    c_info = resolve_cp_and_commune_in_text(blk, cp_to_communes, page_commune)
-                    if not c_info or not c_info.get("code_postal"):
-                        continue
-                    cp = c_info["code_postal"]
-                    dept = c_info["code_dept"]
+                resp.close()
+                raw_b = b"".join(chunks)
+                if truncated and b"\n" in raw_b:
+                    raw_b = raw_b[:raw_b.rfind(b"\n")]
+                try:
+                    txt_csv = raw_b.decode("utf-8-sig")
+                except UnicodeDecodeError:
+                    txt_csv = raw_b.decode("cp1252", errors="replace")
+            except Exception:
+                continue
 
-                    blk_phones = []
-                    for pm in PHONE_RE.finditer(blk):
-                        pr, e164, pt = normalize_phone(pm.group(1), dept)
+            first_nl = txt_csv.find("\n")
+            hdr_line = txt_csv[:first_nl] if first_nl != -1 else txt_csv[:1000]
+            delim = ";" if hdr_line.count(";") >= hdr_line.count(",") else ","
+            reader = csv.DictReader(io.StringIO(txt_csv), delimiter=delim)
+            fnames = reader.fieldnames or []
+
+            cp_cols = [c for c in fnames if re.search(r"(?i)(code[_\s\-]*postal|codepostal|\bcp\b|postcode)", strip_accents(c))]
+            addr_cols = [c for c in fnames if re.search(r"(?i)(adresse|voie|rue|lieu[_\s\-]*dit)", strip_accents(c)) and not re.search(r"(?i)(mail|courriel|web|site)", c)]
+            type_cols = [c for c in fnames if re.search(r"(?i)(type|categ|nature|filiere|classem)", strip_accents(c))]
+            civ_cols = [c for c in fnames if re.search(r"(?i)(civilite)", strip_accents(c))]
+            owner_cols = [c for c in fnames if re.search(r"(?i)(proprietaire|nom[_\s\-]*contact|prenom[_\s\-]*contact|loueur|exploitant)", strip_accents(c))]
+            name_cols = [c for c in fnames if re.search(r"(?i)(^(nom|intitule|titre|libelle)$|nom[_\s\-]*offre|syndicobjectname|raison[_\s\-]*sociale)", strip_accents(c))]
+            tel_cols = [c for c in fnames if re.search(r"(?i)(tel|phone|mobile|portable|communication)", strip_accents(c))]
+
+            cur_idx = 0
+            scanned_new = 0
+            added_feed = 0
+            eof_reached = True
+
+            for row in reader:
+                cur_idx += 1
+                if cur_idx <= start_idx:
+                    continue
+                scanned_new += 1
+                if scanned_new > 450 or added_feed >= 14 or s7_added_total >= 30 or cur_buffer >= pool_goal:
+                    eof_reached = False
+                    break
+
+                # Filtre categorie hebergement
+                t_val = strip_accents(" ".join(str(row.get(c) or "") for c in type_cols)).lower()
+                if any(bad in t_val for bad in ("hotel", "camping", "residence de tourisme", "village vacances", "auberge de jeunesse", "aire de")):
+                    continue
+
+                # Extraction CP (avec restauration du 0 initial sur les depts 01..09)
+                cp_found = None
+                for c in cp_cols:
+                    v = re.sub(r"\.0$", "", str(row.get(c) or "").strip())
+                    if re.fullmatch(r"\d{4}", v):
+                        v = "0" + v
+                    if v in cp_to_communes:
+                        cp_found = v
+                        break
+                if not cp_found:
+                    row_blob_cp = " ".join(str(v or "") for v in row.values())
+                    for m in CP_RE.finditer(row_blob_cp):
+                        if m.group(1) in cp_to_communes:
+                            cp_found = m.group(1)
+                            break
+                if not cp_found:
+                    continue
+
+                c_info = cp_to_communes[cp_found][0]
+                dept = c_info["code_dept"]
+
+                # Extraction telephones & emails sur la ligne CSV
+                row_blob = " | ".join(str(v or "") for v in row.values() if v)
+                row_phones = []
+                for pm in PHONE_RE.finditer(row_blob):
+                    pr, e164, pt = normalize_phone(pm.group(1), dept)
+                    if e164:
+                        row_phones.append((pr, e164, pt))
+                for tc in tel_cols:
+                    for chunk_p in re.split(r"[;/|#,\n]+", str(row.get(tc) or "")):
+                        pr, e164, pt = normalize_phone(chunk_p, dept)
                         if e164:
-                            blk_phones.append((pr, e164, pt))
-                    if not blk_phones:
-                        continue
+                            row_phones.append((pr, e164, pt))
+                if not row_phones:
+                    continue
 
-                    blk_emails = clean_emails(blk)
-                    prim_em, sec_em = organize_emails(blk_emails)
-                    addr_m = ADDR_RE.search(blk)
-                    addr_street = addr_m.group(1).strip() if addr_m else ""
+                row_emails = clean_emails(row_blob)
+                prim_em, _ = organize_emails(row_emails)
 
-                    nom_fiche = extract_clean_contact_name(blk, title, addr_street, c_info["nom_commune"], prim_em)
+                # Nom du proprietaire M. / Mme
+                civ_str = " ".join(str(row.get(c) or "").strip() for c in civ_cols if row.get(c)).strip()
+                own_str = " ".join(str(row.get(c) or "").strip() for c in owner_cols if row.get(c)).strip()
+                offer_str = next((str(row.get(c)).strip() for c in name_cols if row.get(c) and str(row.get(c)).strip()), "")
 
-                    status_m, _ = try_merge_or_check_blacklist(blk_phones, blk_emails, cp, nom_fiche)
-                    if status_m == "blacklisted":
-                        continue
+                nom_fiche = None
+                if own_str:
+                    raw_comb = f"{civ_str} {own_str}".strip() if civ_str else own_str
+                    nom_fiche = clean_civility_match(raw_comb) or (f"{raw_comb[:45]} (Propriétaire)" if not re.search(r"\d", raw_comb) else None)
+                if not nom_fiche:
+                    cm = CIV_RE.search(row_blob)
+                    if cm:
+                        nom_fiche = clean_civility_match(cm.group(1))
+                if not nom_fiche:
+                    nom_fiche = derive_name_from_perso_email(prim_em)
+                if not nom_fiche:
+                    nom_fiche = offer_str[:58] if offer_str else f"Propriétaire — {c_info['nom_commune']}"
+
+                # Sur S7 (gratuit), exiger au moins un email OU une identite civile M./Mme pour maintenir un haut standard
+                if not prim_em and not has_civil_identity(nom_fiche):
+                    continue
+
+                status_m, _ = try_merge_or_check_blacklist(row_phones, row_emails, cp_found, nom_fiche)
+                if status_m in ("blacklisted", "merged"):
                     if status_m == "merged":
                         merged_run += 1
+                    continue
+
+                addr_street = " ".join(str(row.get(c) or "").strip() for c in addr_cols if row.get(c)).strip()[:80]
+                if save_to_buffer("S7_opendata_gouv", c_info, addr_street, nom_fiche, row_phones, row_emails, rurl):
+                    added_feed += 1
+                    s7_added_total += 1
+
+            new_statut = "termine" if (eof_reached and cur_idx > start_idx) or cur_idx == 0 else "a_faire"
+            db_query(
+                """
+                UPDATE "06_habitat_b2c"."file_opendata_s7"
+                SET curseur_ligne = %s,
+                    nb_contacts_extraits = nb_contacts_extraits + %s,
+                    statut = %s,
+                    last_run_at = CURRENT_TIMESTAMP
+                WHERE resource_id = %s;
+                """,
+                params=[cur_idx, added_feed, new_statut, feed["resource_id"]],
+            )
+
+    # ==========================================================================
+    # ETAGE 1B : ROTATION ENTRELACEE SUR LES 7 CANAUX WEB & PDF (M./MME + TEL/MAIL)
+    # ==========================================================================
+    seen_urls = {r["url_hash"] for r in db_query('SELECT url_hash FROM "06_habitat_b2c"."urls_explorees_b2c";')}
+    s2_cap = max(6, min(85, (args.max_credits * 4) // 5))
+
+    if cur_buffer < pool_goal and credits_used < s2_cap:
+        s2_queue = db_query("""
+            SELECT req_id, canal, code_dept, zone_climatique, query_str
+            FROM (
+                SELECT req_id, canal, code_dept, zone_climatique, query_str, priorite,
+                       ROW_NUMBER() OVER (PARTITION BY canal ORDER BY priorite DESC, req_id ASC) AS rn
+                FROM "06_habitat_b2c"."file_requetes_s2_s3"
+                WHERE statut = 'a_faire'
+            ) sub
+            ORDER BY rn ASC, priorite DESC
+            LIMIT %s;
+        """, params=[s2_cap])
+
+        for q_row in s2_queue:
+            if cur_buffer >= pool_goal or credits_used >= s2_cap:
+                break
+            raw_q = q_row["query_str"]
+            page_num = 2 if raw_q.endswith("||PAGE2") else 1
+            clean_q = raw_q.replace("||PAGE2", "").strip()
+
+            r_serp = requests.get(
+                "https://www.searchapi.io/api/v1/search",
+                params={"engine": "google", "q": clean_q, "gl": "fr", "hl": "fr", "num": 10, "page": page_num, "api_key": SEARCH_KEY},
+                timeout=25,
+            )
+            credits_used += 1
+            found_for_req = 0
+
+            if r_serp.status_code == 200:
+                for item in (r_serp.json().get("organic_results") or [])[:10]:
+                    link = str(item.get("link") or "").split("#")[0].strip()
+                    if not link or any(b in link.lower() for b in BLOCKED_SITE_DOMAINS):
+                        continue
+                    uhash = hashlib.md5(link.lower().encode("utf-8")).hexdigest()
+                    if uhash in seen_urls:
+                        continue
+                    seen_urls.add(uhash)
+
+                    title = str(item.get("title") or "").strip()
+                    blocks, raw_ctx = fetch_structured_blocks(link)
+                    if not blocks:
+                        db_query(
+                            'INSERT INTO "06_habitat_b2c"."urls_explorees_b2c" (url_hash, url_brute, canal, nb_contacts) VALUES (%s,%s,%s,0) ON CONFLICT DO NOTHING;',
+                            params=[uhash, link[:300], q_row["canal"]],
+                        )
                         continue
 
-                    st_b2c = qualify_strict_b2c(nom_fiche, addr_street, cp, f"{blk} {link}")
-                    if not st_b2c:
-                        for _, e164, _ in blk_phones:
-                            blacklisted_phones.add(e164)
-                        continue
+                    page_commune = detect_page_commune(link, raw_ctx, title + " " + str(item.get("snippet") or ""), cp_to_communes, slug_to_unique_commune)
+                    found_on_url = 0
 
-                    prim_p, prim_e164, prim_pt, sec_p = organize_phones(blk_phones)
-                    geo, hit, mode_m = enrich_ban_ademe(addr_street or c_info["nom_commune"], cp, citycode_hint=c_info.get("code_insee"))
-                    if hit and isinstance(hit.get("surface_habitable_logement"), (int, float)) and hit["surface_habitable_logement"] > 380:
-                        continue
+                    # On extrait jusqu'a 25 proprietaires valides d'une meme liste vers le tampon (sans inonder la feuille du jour !)
+                    for blk in blocks:
+                        if found_on_url >= 25:
+                            break
+                        c_info = resolve_cp_and_commune_in_text(blk, cp_to_communes, page_commune)
+                        if not c_info or not c_info.get("code_postal"):
+                            continue
+                        cp = c_info["code_postal"]
+                        dept = c_info["code_dept"]
 
-                    mx_ok = check_dns(prim_em) if prim_em else None
-                    if geo and geo.get("citycode") in insee_stats:
-                        exact_c = insee_stats[geo["citycode"]]
-                        comm_name, pct_comm = exact_c["nom_commune"], float(exact_c["pct_dpe_efg"] or 0)
-                    else:
-                        comm_name, pct_comm = c_info["nom_commune"], float(c_info["pct_dpe_efg"] or 0)
-                    comm_ctx = f"{comm_name[:18]} ({pct_comm:.1f}%)"
+                        blk_phones = []
+                        for pm in PHONE_RE.finditer(blk):
+                            pr, e164, pt = normalize_phone(pm.group(1), dept)
+                            if e164:
+                                blk_phones.append((pr, e164, pt))
+                        if not blk_phones:
+                            continue
 
-                    if hit:
-                        dpe = str(hit.get("etiquette_dpe") or "?").upper()
-                        en = str(hit.get("type_energie_principale_chauffage") or "?")[:16]
-                        sf = hit.get("surface_habitable_logement")
-                        sf_txt = f"{int(round(sf))}m2" if isinstance(sf, (int, float)) else "?"
-                        ademe_str = f"[{mode_m}] DPE {dpe} | {en} | {sf_txt}"
-                    else:
-                        ademe_str = mode_m
+                        blk_emails = clean_emails(blk)
+                        prim_em, _ = organize_emails(blk_emails)
+                        addr_m = ADDR_RE.search(blk)
+                        addr_street = addr_m.group(1).strip() if addr_m else ""
+                        nom_fiche = extract_clean_contact_name(blk, title, addr_street, c_info["nom_commune"], prim_em)
 
-                    offre, score = compute_offre_and_score(
-                        c_info["zone_climatique"], c_info["offre_prioritaire"],
-                        prim_pt, bool(prim_em and mx_ok), hit, mode_m, pct_comm, has_civil_identity(nom_fiche),
-                    )
-                    addr_full = f"{addr_street}, {cp} {comm_name}".strip(", ")
-                    notes = f"Gite/Maison | BAN={geo['id_ban'] if geo else 'NA'} | ADEME={ademe_str} | {comm_ctx} | {link[:110]}"
-                    det_id = f"B2C_{dept}_" + hashlib.md5(f"{prim_e164}|{cp}".encode("utf-8")).hexdigest()[:10]
+                        status_m, _ = try_merge_or_check_blacklist(blk_phones, blk_emails, cp, nom_fiche)
+                        if status_m in ("blacklisted", "merged"):
+                            if status_m == "merged":
+                                merged_run += 1
+                            continue
+
+                        if save_to_buffer(q_row["canal"], c_info, addr_street, nom_fiche, blk_phones, blk_emails, link):
+                            found_for_req += 1
+                            found_on_url += 1
 
                     db_query(
-                        """
-                        INSERT INTO "06_habitat_b2c"."poc_matching_contacts" (
-                            id_ban, code_dept, code_postal, adresse_complete, nom_trouve,
-                            telephone_brut, telephone_e164, type_telephone, telephones_secondaires,
-                            email_trouve, email_mx_valide, emails_secondaires,
-                            source_matching, score_confiance, notes_audit,
-                            zone_climatique, statut_cible, offre_prioritaire, lot_date, tested_at
-                        ) VALUES (
-                            %s, %s, %s, %s, %s,
-                            %s, %s, %s, %s,
-                            %s, %s, %s,
-                            %s, %s, %s,
-                            %s, %s, %s, CURRENT_DATE, CURRENT_TIMESTAMP
-                        )
-                        ON CONFLICT (id_ban) DO NOTHING;
-                        """,
-                        params=[
-                            det_id, dept, cp, addr_full[:160], nom_fiche[:60],
-                            prim_p, prim_e164, prim_pt, sec_p,
-                            prim_em, mx_ok, sec_em,
-                            f"piste_b_v81:{q_row['canal']}", score, notes,
-                            c_info["zone_climatique"], st_b2c, offre,
-                        ],
+                        'INSERT INTO "06_habitat_b2c"."urls_explorees_b2c" (url_hash, url_brute, canal, nb_contacts) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING;',
+                        params=[uhash, link[:300], q_row["canal"], found_on_url],
                     )
+                    if cur_buffer >= pool_goal + 15:
+                        break
 
-                    b2c_records[det_id] = {"phones": blk_phones, "emails": blk_emails, "dept": dept}
-                    for _, e164, _ in blk_phones:
-                        phone_to_id[e164] = det_id
-                    for em in blk_emails:
-                        email_to_id[em] = det_id
-                    nk = make_name_key(nom_fiche)
-                    if len(nk) >= 7 and nk not in GENERIC_NAME_KEYS:
-                        namecp_to_id[(cp, nk)] = det_id
-
-                    cur_today += 1
-                    added_run += 1
-                    found_for_req += 1
-                    found_on_url += 1
-                    sec_tag = f" (+{sec_p})" if sec_p else ""
-                    print(f"  [{cur_today:>3}/{args.target}] {q_row['canal']:<19} | {c_info['zone_climatique']} {cp} | {nom_fiche[:26]:<26} | {prim_p}{sec_tag} | {prim_em or '-'}")
-
-                db_query(
-                    'INSERT INTO "06_habitat_b2c"."urls_explorees_b2c" (url_hash, url_brute, canal, nb_contacts) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING;',
-                    params=[uhash, link[:300], q_row["canal"], found_on_url],
-                )
-
-        db_query(
-            'UPDATE "06_habitat_b2c"."file_requetes_s2_s3" SET statut=\'termine\', nb_contacts_trouves=%s, explored_at=CURRENT_TIMESTAMP WHERE req_id=%s;',
-            params=[found_for_req, q_row["req_id"]],
-        )
-        time.sleep(0.22)
+            db_query(
+                'UPDATE "06_habitat_b2c"."file_requetes_s2_s3" SET statut=\'termine\', nb_contacts_trouves=%s, explored_at=CURRENT_TIMESTAMP WHERE req_id=%s;',
+                params=[found_for_req, q_row["req_id"]],
+            )
+            time.sleep(0.22)
 
     # ==========================================================================
-    # PHASE 2 (COMPLETION SI < 100) : S1 GOOGLE MAPS + EXTRACTION NOM PROPRIETAIRE
+    # ETAGE 1C (FILET DE SECURITE UNIQUEMENT SI TAMPON < BESOIN DU JOUR) : S1 MAPS
     # ==========================================================================
     rem_credits = max(0, args.max_credits - credits_used)
-    if cur_today < args.target and rem_credits > 0:
+    if (cur_today + cur_buffer) < args.target and rem_credits > 0:
         cp_queue = db_query("""
             SELECT code_postal, requete_type, code_dept, zone_climatique, offre_prioritaire, commune_principale, pct_efg
             FROM "06_habitat_b2c"."file_exploration_cp"
@@ -1069,7 +1397,7 @@ def main():
         """, params=[rem_credits])
 
         for cp_row in cp_queue:
-            if cur_today >= args.target or credits_used >= args.max_credits:
+            if (cur_today + cur_buffer) >= args.target or credits_used >= args.max_credits:
                 break
             cp = cp_row["code_postal"]
             cd = cp_row["code_dept"]
@@ -1093,7 +1421,7 @@ def main():
 
             if r_gm.status_code == 200:
                 for loc in (r_gm.json().get("local_results") or []):
-                    if cur_today >= args.target:
+                    if (cur_today + cur_buffer) >= args.target + 5:
                         break
                     title = str(loc.get("title") or "").strip()
                     addr = str(loc.get("address") or "").strip()
@@ -1103,13 +1431,9 @@ def main():
                     g_type_low = strip_accents(g_type).lower()
                     type_and_title = strip_accents(f"{title} {g_type}").lower()
 
-                    if not title:
+                    if not title or (website and any(b in website.lower() for b in BLOCKED_SITE_DOMAINS)):
                         continue
-                    if website and any(b in website.lower() for b in BLOCKED_SITE_DOMAINS):
-                        continue
-                    if any(bt in g_type_low for bt in BAD_GMAPS_TYPES):
-                        continue
-                    if not any(al in type_and_title for al in ALLOWED_GMAPS_LODGING):
+                    if any(bt in g_type_low for bt in BAD_GMAPS_TYPES) or not any(al in type_and_title for al in ALLOWED_GMAPS_LODGING):
                         continue
 
                     cp_m = CP_RE.search(addr)
@@ -1126,7 +1450,7 @@ def main():
                         blacklisted_phones.add(e164)
                         continue
                     cand_phones = [(pretty, e164, ptype)] + site_phones
-                    prim_em, sec_em = organize_emails(site_emails)
+                    prim_em, _ = organize_emails(site_emails)
 
                     display_name = title
                     if owner_civ:
@@ -1134,95 +1458,18 @@ def main():
                     else:
                         em_nm = derive_name_from_perso_email(prim_em)
                         if em_nm:
-                            display_name = f"{em_nm.replace(' (Propriétaire)', '')} ({title})"[:60]
+                            display_name = em_nm
 
                     status_m, _ = try_merge_or_check_blacklist(cand_phones, site_emails, cp_found, display_name)
-                    if status_m == "blacklisted":
-                        continue
-                    if status_m == "merged":
-                        merged_run += 1
+                    if status_m in ("blacklisted", "merged"):
+                        if status_m == "merged":
+                            merged_run += 1
                         continue
 
                     addr_street = addr.split(",")[0].strip()
-                    st_b2c = qualify_strict_b2c(title, addr_street, cp_found, f"{addr} {g_type} {website}")
-                    if not st_b2c:
-                        for _, pe164, _ in cand_phones:
-                            blacklisted_phones.add(pe164)
-                        continue
-
-                    prim_p, prim_e164, prim_pt, sec_p = organize_phones(cand_phones)
-                    geo, hit, mode_m = enrich_ban_ademe(addr, cp_found)
-                    if hit and isinstance(hit.get("surface_habitable_logement"), (int, float)) and hit["surface_habitable_logement"] > 380:
-                        continue
-
-                    mx_ok = check_dns(prim_em) if prim_em else None
-                    if geo and geo.get("citycode") in insee_stats:
-                        exact_c = insee_stats[geo["citycode"]]
-                        comm_name, pct_comm = exact_c["nom_commune"], float(exact_c["pct_dpe_efg"] or 0)
-                    else:
-                        c0 = cp_to_communes[cp_found][0]
-                        comm_name, pct_comm = c0["nom_commune"], float(c0["pct_dpe_efg"] or 0)
-                    comm_ctx = f"{comm_name[:18]} ({pct_comm:.1f}%)"
-
-                    if hit:
-                        dpe = str(hit.get("etiquette_dpe") or "?").upper()
-                        en = str(hit.get("type_energie_principale_chauffage") or "?")[:16]
-                        sf = hit.get("surface_habitable_logement")
-                        sf_txt = f"{int(round(sf))}m2" if isinstance(sf, (int, float)) else "?"
-                        ademe_str = f"[{mode_m}] DPE {dpe} | {en} | {sf_txt}"
-                    else:
-                        ademe_str = mode_m
-
-                    zc = cp_row["zone_climatique"] or "H1"
-                    offre, score = compute_offre_and_score(
-                        zc, cp_row["offre_prioritaire"],
-                        prim_pt, bool(prim_em and mx_ok), hit, mode_m, pct_comm, has_civil_identity(display_name),
-                    )
-                    notes = f"Gite/Maison | BAN={geo['id_ban'] if geo else 'NA'} | ADEME={ademe_str} | {comm_ctx}"
-                    if website:
-                        notes += f" | {website[:110]}"
-                    det_id = f"GM_{cd}_" + hashlib.md5(f"{prim_e164}|{cp_found}".encode("utf-8")).hexdigest()[:10]
-
-                    db_query(
-                        """
-                        INSERT INTO "06_habitat_b2c"."poc_matching_contacts" (
-                            id_ban, code_dept, code_postal, adresse_complete, nom_trouve,
-                            telephone_brut, telephone_e164, type_telephone, telephones_secondaires,
-                            email_trouve, email_mx_valide, emails_secondaires,
-                            source_matching, score_confiance, notes_audit,
-                            zone_climatique, statut_cible, offre_prioritaire, lot_date, tested_at
-                        ) VALUES (
-                            %s, %s, %s, %s, %s,
-                            %s, %s, %s, %s,
-                            %s, %s, %s,
-                            'piste_b_v81:S1_google_maps', %s, %s,
-                            %s, %s, %s, CURRENT_DATE, CURRENT_TIMESTAMP
-                        )
-                        ON CONFLICT (id_ban) DO NOTHING;
-                        """,
-                        params=[
-                            det_id, cd, cp_found, addr[:160], display_name[:60],
-                            prim_p, prim_e164, prim_pt, sec_p,
-                            prim_em, mx_ok, sec_em,
-                            score, notes,
-                            zc, st_b2c, offre,
-                        ],
-                    )
-
-                    b2c_records[det_id] = {"phones": cand_phones, "emails": site_emails, "dept": cd}
-                    for _, pe164, _ in cand_phones:
-                        phone_to_id[pe164] = det_id
-                    for em in site_emails:
-                        email_to_id[em] = det_id
-                    nk = make_name_key(display_name)
-                    if len(nk) >= 7 and nk not in GENERIC_NAME_KEYS:
-                        namecp_to_id[(cp_found, nk)] = det_id
-
-                    cur_today += 1
-                    added_run += 1
-                    found_cp += 1
-                    sec_tag = f" (+{sec_p})" if sec_p else ""
-                    print(f"  [{cur_today:>3}/{args.target}] {'S1_google_maps':<19} | {zc} {cp_found} | {display_name[:26]:<26} | {prim_p}{sec_tag} | {prim_em or '-'}")
+                    c_info = cp_to_communes[cp_found][0]
+                    if save_to_buffer("S1_google_maps", c_info, addr_street, display_name, cand_phones, site_emails, website):
+                        found_cp += 1
 
             db_query(
                 'UPDATE "06_habitat_b2c"."file_exploration_cp" SET statut=\'termine\', nb_contacts_trouves=%s, derniere_exploration_at=CURRENT_TIMESTAMP WHERE code_postal=%s AND requete_type=%s;',
@@ -1230,8 +1477,12 @@ def main():
             )
             time.sleep(0.22)
 
-    log_daily_observability(added_run, merged_run, credits_used, t0)
-    print(f"\n=== FIN COLLECTE V8.1 : total_jour={cur_today}/{args.target} (+{added_run} nouveaux, {merged_run} enrichis) | credits={credits_used} ===")
+    # ==========================================================================
+    # ETAGE 2 : ALLOCATION JOURNALIERE (QUALITE M./MME+TEL+MAIL & DIVERSITE DEPTS)
+    # ==========================================================================
+    final_today, newly_allocated = allocate_daily_lot(args.target)
+    log_daily_observability(added_buffer, merged_run, credits_used, t0)
+    print(f"\n=== FIN COLLECTE V9 : Lot_Jour={final_today}/{args.target} (+{newly_allocated} alloues aujourd'hui) | +{added_buffer} verses au tampon | {merged_run} enrichis | credits={credits_used} ===")
 
 
 if __name__ == "__main__":

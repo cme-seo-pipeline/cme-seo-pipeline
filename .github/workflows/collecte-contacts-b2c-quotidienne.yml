@@ -5,9 +5,13 @@ on:
   workflow_dispatch:
     inputs:
       target_contacts:
-        description: 'Nombre de particuliers B2C qualifies a atteindre sur la feuille du jour'
+        description: 'Nombre de particuliers B2C qualifies a livrer sur la feuille du jour'
         required: false
         default: '100'
+      prefetch_buffer:
+        description: 'Reserve tampon pre-qualifiee maintenue pour optimiser la diversite M./Mme'
+        required: false
+        default: '50'
       max_credits:
         description: 'Plafond maximal de credits SearchAPI pour ce run'
         required: false
@@ -29,13 +33,14 @@ jobs:
       - name: Installer requests et pypdf
         run: pip install requests==2.32.3 pypdf==5.1.0
 
-      - name: Lancer la collecte industrielle 100 particuliers B2C (v8)
+      - name: Lancer la collecte industrielle 100 particuliers B2C (v9)
         working-directory: pipeline
         env:
           CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
           CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
           SEARCH_API_KEY: ${{ secrets.SEARCH_API_KEY }}
           TARGET_CONTACTS: ${{ github.event.inputs.target_contacts || '100' }}
+          PREFETCH_BUFFER: ${{ github.event.inputs.prefetch_buffer || '50' }}
           MAX_CREDITS: ${{ github.event.inputs.max_credits || '110' }}
           PYTHONUNBUFFERED: '1'
         run: python collecter_contacts_b2c_action.py
