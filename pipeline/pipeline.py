@@ -4329,6 +4329,83 @@ def recuperer_donnees_officielles(silo, sous_silo, client_bq):
         return ""
 
 
+_CACHE_HABITAT_H1 = None
+
+
+def recuperer_donnees_habitat_h1(silo, sous_silo, client_bq):
+    """Recupere une synthese factuelle ADEME DPE de la Zone climatique H1
+    depuis PostgreSQL ("06_habitat_b2c"."zones_scoring_communes") pour enrichir
+    les articles PAC / Solaire / Aides / Renovation avec des chiffres terrain
+    verifies. Mis en cache en RAM pour ne faire qu'une seule requete par run."""
+    global _CACHE_HABITAT_H1
+    silo_low = str(silo or "").lower()
+    ss_low = str(sous_silo or "").lower()
+    mots_eligibles = (
+        "aide", "solaire", "renov", "pac", "pompe", "chaleur",
+        "chaudi", "chauffage", "fioul", "dpe", "isolation",
+    )
+    if not any(m in silo_low or m in ss_low for m in mots_eligibles):
+        return ""
+
+    if _CACHE_HABITAT_H1 is not None:
+        return _CACHE_HABITAT_H1
+
+    try:
+        df_glob = client_bq.query("""
+            SELECT
+                COUNT(DISTINCT code_dept) AS nb_depts,
+                COUNT(*) AS nb_communes,
+                SUM(nb_dpe_maisons) AS total_maisons,
+                SUM(nb_dpe_efg) AS total_efg,
+                SUM(nb_chauffage_fossile) AS total_fossile
+            FROM "06_habitat_b2c"."zones_scoring_communes";
+        """).to_dataframe()
+        if df_glob.empty:
+            _CACHE_HABITAT_H1 = ""
+            return ""
+        g = df_glob.iloc[0]
+        tot_m = int(g["total_maisons"] or 0)
+        tot_efg = int(g["total_efg"] or 0)
+        tot_foss = int(g["total_fossile"] or 0)
+        nb_depts = int(g["nb_depts"] or 0)
+        if tot_m <= 0:
+            _CACHE_HABITAT_H1 = ""
+            return ""
+
+        pct_efg = round(tot_efg * 100.0 / tot_m, 1)
+        pct_foss = round(tot_foss * 100.0 / tot_m, 1)
+
+        df_top = client_bq.query("""
+            SELECT
+                r.code_dept,
+                r.nom_dept,
+                SUM(z.nb_dpe_efg) AS efg,
+                ROUND((SUM(z.nb_dpe_efg) * 100.0 / NULLIF(SUM(z.nb_dpe_maisons), 0))::numeric, 1) AS pct_efg
+            FROM "06_habitat_b2c"."zones_scoring_communes" z
+            JOIN "06_habitat_b2c"."ref_departements_h1" r ON r.code_dept = z.code_dept
+            GROUP BY r.code_dept, r.nom_dept
+            ORDER BY SUM(z.nb_dpe_efg) DESC
+            LIMIT 5;
+        """).to_dataframe()
+
+        top_items = [
+            f"{row['nom_dept']} ({row['code_dept']} : {int(row['efg']):,} maisons E/F/G, soit {row['pct_efg']}%)".replace(",", " ")
+            for _, row in df_top.iterrows()
+        ]
+        bloc = (
+            f"- Parc maisons individuelles diagnostiquees en Zone climatique H1 ({nb_depts} departements pavillonnaires, source ADEME DPE) : "
+            f"{tot_m:,} maisons dont {tot_efg:,} classees DPE E, F ou G ({pct_efg}%) et {tot_foss:,} chauffees au fioul, gaz ou GPL ({pct_foss}%).
+"
+            f"- Departements H1 les plus exposes en volume de passoires individuelles : " + " ; ".join(top_items) + ".
+"
+            "- Rappel climatique : en Zone H1 (hivers rigoureux, nord/est/centre-est), les besoins de chauffage sont les plus eleves et les forfaits CEE sont majores par rapport aux zones H2 et H3."
+        ).replace(",", " ")
+        _CACHE_HABITAT_H1 = bloc
+        return bloc
+    except Exception:
+        return ""
+
+
 def rediger_article(brief, config, articles_silo=None, client_bq=None):
     annee_courante = datetime.now().year
     annee_suivante = annee_courante + 1
@@ -4351,6 +4428,10 @@ def rediger_article(brief, config, articles_silo=None, client_bq=None):
         print(f"  🔎 Donnees officielles pour {brief.get('silo')} | {brief.get('sous_silo')} : {'TROUVEES' if donnees else 'aucune'}")
         if donnees:
             donnees_officielles_str = f"\nDONNÉES OFFICIELLES ACTUELLES (source : CRE/ANAH, vérifiées — utilise IMPÉRATIVEMENT ces valeurs exactes dans au moins un exemple chiffré concret) :\n{donnees}\n"
+        donnees_h1 = recuperer_donnees_habitat_h1(brief.get('silo', ''), brief.get('sous_silo', ''), client_bq)
+        if donnees_h1:
+            print(f"  🏠 Statistiques Habitat Zone H1 injectees ({len(donnees_h1)} car.)")
+            donnees_officielles_str += f"\nDONNÉES TERRAIN PARC MAISONS ZONE H1 (source : ADEME DPE Open Data — appuie-toi sur 1 ou 2 de ces chiffres reels pour contextualiser les enjeux sans transformer un guide national en article local) :\n{donnees_h1}\n"
 
     consigne_compteur_str = consigne_disambiguation_compteur(brief.get('sous_silo', ''))
     consigne_pro_str = consigne_cible_professionnelle(brief.get('sous_silo', ''))
