@@ -1,14 +1,20 @@
 """
-Collecteur quotidien automatise Habitat B2C v7 (objectif : 100 particuliers/jour, 7j/7).
-- Sources combinees : S2 HTML (Mairies/OT) + S2 PDF (annuaires PDF municipaux) + S3 (Sites perso) + S1 (Google Maps filtre)
-- Fusion intelligente des coordonnees multiples : conserve tous les numeros (mobile en principal + secondaires)
-  et tous les e-mails d'un meme foyer/contact (intra-page et inter-sources) sans creer de doublon.
-- Filtre strict Anti-B2B (API SIRENE) + Anti-Hotel / Insolite / Bailleur / Commerce.
+Pipeline Industriel Quotidien Habitat B2C v8 (Objectif : 100 particuliers verifies / jour, 7j/7).
+Orchestration transversale :
+  - Phase 1 (Web & PDF) : S2_mairies_ot (HTML) + S2_mairies_pdf (PDF pypdf) + S3_sites_perso (8 hebergeurs) + S6_terroir_habitant
+  - Phase 2 (Maps)      : S1_google_maps (3 vagues residentielles sans ambiguite 'meuble' + crawl /contact & /mentions-legales)
+Qualification :
+  - Anti-magasins de meubles / franchises / bailleurs sociaux / instituts spa / federations hors-sujet
+  - Verification SIRENE en cache RAM (exclusivement PARTICULIER_PUR ou PARTICULIER_LMNP code 1000)
+  - Fusion multi-numeros & multi-emails sur le meme contact (mobile 06/07 et email perso promus en principal)
+  - Geocodage BAN avec code_insee exact en RAM + croisement ADEME dpe03existant + routage offre energetique
+  - Journalisation automatique dans "06_habitat_b2c"."journal_collecte_quotidienne"
 """
 import argparse
 import hashlib
 import html
 import io
+import json
 import os
 import re
 import socket
@@ -61,31 +67,44 @@ CIV_RE = re.compile(
 )
 HREF_RE = re.compile(r'href=["\']([^"\']+)["\']', re.IGNORECASE)
 
+METADATA_LINE_RE = re.compile(
+    r"(?i)^(classement|meubl[ée]\s*\d|logements?\s*\d|\d+\s*[ée]toiles|capacit[ée]|tarifs?|prix|surface|"
+    r"nombre\s+de|r[ée]sidence\s+secondaire|appartement|studio|semaine|nuit[ée]e|week-end|ouvert|"
+    r"toute\s+l'ann[ée]e|description|contact|adresse|t[ée]l|mail|courriel|site\s+web|personnes|"
+    r"chambre\s+\d|\d+\s+personnes|\d+\s+chambres|\d{5}\b)"
+)
+
 INSOLITE_OR_PRO = (
     "cabane", "roulotte", "yourte", "bulle", "tiny", "insolite", "tipi", "glamping",
     "camping", "mobil-home", "mobilhome", "hotel", "hôtel", "chateau", "château",
-    "manoir", "abbaye", "spa privatif", "love room", "suite & spa", "conciergerie",
+    "manoir", "abbaye", "spa privatif", "zen spa", "love room", "suite & spa", "conciergerie",
     "village vacances", "resort", "auberge", "relais", "peniche", "seminaire",
     "premiere classe", "formule 1", "campanile", "ibis", "kyriad", "b&b hotel",
     "aparthotel", "apparthotel", "adagio", "residhome", "pierre & vacances", "belambra",
-    "maisons & cites", "maisons et cites", "maisonsetcites", "antenne ", "bailleur",
-    "hlm", "logement social", "office public", "habitat ", "debarras", "demenagement",
-    "nettoyage", "brocante", "cite des ", "citedeselectriciens", "musee", "mediatheque",
+    "maisons & cites", "maisons et cites", "maisonsetcites", "plurial", "novilia",
+    "antenne ", "bailleur", "hlm", "logement social", "office public", "habitat ",
+    "magasin", "ameublement", "mobilier", "literie", "canape", "cuisine", "interieurs sur-mesure",
+    "maisons du monde", "poltronesof", "l'incroyable", "but ", "conforama", "ikea", "quadro ",
+    "centre commercial", "zone commerciale", "salle des ventes", "depot-vente", "enchere",
+    "debarras", "demenagement", "nettoyage", "brocante", "cite des ", "citedeselectriciens",
+    "musee", "mediatheque", "institut de beaute", "salon de ", "coiffure", "esthetique",
     "agence immobiliere", "mandataire", "honoraires", "orpi", "century 21", "iad ", "safti",
     "mairie de", "secretariat de mairie", "office de tourisme", "horaires d'ouverture",
-    "accueil touristique", "communaute de communes", "syndicat d'initiative",
-    "ehpad", "foyer ", "ccas", "centre social", "clinique", "hopital",
+    "accueil touristique", "communaute de communes", "syndicat d'initiative", "federation",
+    "fedepeche", "aappma", "ehpad", "foyer ", "ccas", "centre social", "clinique", "hopital",
 )
 BAD_GMAPS_TYPES = (
     "hotel", "motel", "auberge", "camping", "parc de vacances", "agence", "association",
     "administration", "mairie", "musee", "attraction", "organisme", "logement social",
-    "entrepreneur", "service", "magasin", "boutique", "restaurant", "cafe", "bar",
-    "ecole", "sante", "medecin", "clinique", "syndic", "immobilier",
+    "entrepreneur", "service", "magasin", "meuble", "ameublement", "mobilier", "decoration",
+    "maison", "article", "boutique", "centre commercial", "restaurant", "cafe", "bar",
+    "institut", "beaute", "bien-etre", "spa", "massage", "ecole", "sante", "medecin",
+    "clinique", "syndic", "immobilier", "enchere", "brocante",
 )
 ALLOWED_GMAPS_LODGING = (
-    "gite", "chambre", "hote", "meuble", "vacances", "hebergement", "chalet",
-    "villa", "ferme", "moulin", "grange", "longere", "demeure", "chez ", "b&b",
-    "bed ", "lodging", "guest", "holiday", "maison d",
+    "gite", "chambre d'hote", "chambres d'hote", "maison d'hote", "maisons d'hote",
+    "maison de vacances", "location de vacances", "hebergement", "chalet",
+    "bed & breakfast", "b&b", "guest house", "cottage", "lodging", "ferme", "moulin", "longere",
 )
 CORP_WORDS = ("sarl", "sas", "sasu", "eurl", "sci ", "earl", "gaec", "scea", "syndic", "cabinet")
 GENERIC_TITLES = ("donnez nous votre avis", "livre d'or", "accueil", "contact", "bienvenue", "hebergements etape")
@@ -93,6 +112,7 @@ GENERIC_NAME_KEYS = {
     "gite", "gites", "chambredhotes", "chambresdhotes", "meubledetourisme",
     "meublesdetourisme", "location", "maisondevacances", "hebergement",
     "giterural", "chambredhote", "gitesetchambresdhotes", "sejourhebergement",
+    "proprietaireparticulier",
 }
 ALLOWED_EI_NAF = ("55.20", "55.90", "68.20")
 
@@ -100,14 +120,26 @@ BLOCKED_SITE_DOMAINS = (
     "airbnb.", "booking.com", "abritel.fr", "tripadvisor.", "gites-de-france",
     "clevacances.com", "cybevasion.fr", "facebook.com", "instagram.com",
     "pagesjaunes.fr", "118000.fr", "118712.fr", "google.com", "google.fr", "leboncoin.fr",
+    "fedepeche", "federation", "chasse", "maisonsdumonde", "poltronesofa", "lincroyable",
+    "quadro.fr", "magasin", "store.", "shop.", "plurial", "novilia", "maisonsetcites",
+    "citedeselectriciens", "societe.com", "pappers.fr", "seloger.com", "bienici.com",
+    ".co.uk", ".de/", ".nl/",
 )
 BAD_EMAIL_DOMAINS = (
     "example.com", "sentry.io", "wixpress.com", "wix.com", "wordpress.com",
-    "gites-de-france.com", "airbnb.com", "booking.com", "ovh.net", "jimdo.com",
+    "gites-de-france", "clevacances", "airbnb.com", "booking.com", "ovh.net", "jimdo.com",
     "solocal.com", "pagesjaunes.fr", "118000.fr", "118712.fr", "mairie", "tourisme",
     "agglo", "cc-", "departement", "gouv.fr", "wanadoo.com", "ville-", "ot-",
-    "maisonsetcites.fr", "citedeselectriciens.fr",
+    "maisonsetcites", "citedeselectriciens", "magasin", "quadro", "plurial",
+    "maisonsdumonde", "poltronesofa", "lincroyable", "fedepeche", ".co.uk",
 )
+BAD_EMAIL_PREFIXES = (
+    "mairie", "contact@mairie", "accueil@ot", "office", "urbanisme", "dpo@", "webmaster@",
+    "secretariat@", "service.client@", "serviceclient@", "sav@", "magasin@", "boutique@",
+    "clients@", "commercial@", "presse@", "recrutement@", "rh@",
+)
+
+_SIRENE_CACHE = {}
 
 
 def db_query(sql, params=None):
@@ -115,7 +147,7 @@ def db_query(sql, params=None):
     if params is not None:
         payload["params"] = params
     for attempt in range(3):
-        r = requests.post(f"{BASE_URL}/api/db/query", headers=HEADERS_DB, json=payload, timeout=50)
+        r = requests.post(f"{BASE_URL}/api/db/query", headers=HEADERS_DB, json=payload, timeout=55)
         if r.status_code >= 500 and attempt < 2:
             time.sleep(2 * (attempt + 1))
             continue
@@ -132,7 +164,8 @@ def strip_accents(s):
 
 
 def make_name_key(nom):
-    clean = re.sub(r"^(?:M\.\s*(?:et\s*Mme)?|Mme\s*(?:et\s*M\.)?|Monsieur|Madame)\s+", "", str(nom or ""), flags=re.I)
+    clean = re.sub(r"^(?:M\.\s*(?:et\s*Mme)?|Mme\s*(?:et\s*M\.)?|Monsieur|Madame|Propri[ée]taire\s*—)\s+", "", str(nom or ""), flags=re.I)
+    clean = clean.replace("(Propriétaire)", "")
     return re.sub(r"[^a-z]", "", strip_accents(clean).lower())[:26]
 
 
@@ -204,12 +237,47 @@ def clean_emails(text):
         dom = cand.split("@", 1)[1]
         if any(b in dom for b in BAD_EMAIL_DOMAINS) or cand.endswith((".png", ".jpg", ".jpeg", ".webp", ".svg", ".pdf")):
             continue
-        if cand.startswith(("mairie", "contact@mairie", "accueil@ot", "office", "urbanisme", "dpo@", "webmaster@", "secretariat@")):
+        if any(cand.startswith(pref) for pref in BAD_EMAIL_PREFIXES):
             continue
         if cand not in seen:
             seen.add(cand)
             out.append(cand)
     return out
+
+
+def extract_clean_contact_name(blk, page_title, addr_street, commune, prim_email):
+    """Extrait un vrai nom de proprietaire ou de maison (rejette 'Classement : 4 etoiles', 'Logements 2-4 pers.', etc.)."""
+    civ_m = CIV_RE.search(blk or "")
+    if civ_m:
+        return civ_m.group(1).strip()[:60]
+
+    for raw_ln in (blk or "").splitlines():
+        ln = re.sub(r"\s+", " ", raw_ln).strip(" -–|:•\t")
+        if not (4 <= len(ln) <= 56):
+            continue
+        if PHONE_RE.search(ln) or "@" in ln or "http" in ln.lower():
+            continue
+        if METADATA_LINE_RE.search(strip_accents(ln)) or METADATA_LINE_RE.search(ln):
+            continue
+        # Ignorer une ligne qui n'est qu'une adresse postale brute
+        if re.match(r"^\d{1,4}\s*(?:bis|ter)?\s+(?:rue|route|avenue|place|chemin|impasse|boulevard)\b", strip_accents(ln), re.I):
+            continue
+        low = strip_accents(ln).lower()
+        if any(g in low for g in GENERIC_TITLES):
+            continue
+        return ln[:60]
+
+    # Repli intelligent 1 : prenom.nom@ sur messagerie personnelle
+    if prim_email and "@" in prim_email:
+        loc, dom = prim_email.lower().split("@", 1)
+        parts = [p for p in re.split(r"[._\-]+", loc) if p]
+        gen_em = {"gite", "gites", "contact", "info", "location", "maison", "chambre", "accueil", "famille", "reservation"}
+        if dom in PERSO_EMAIL_DOMAINS and len(parts) == 2 and all(p.isalpha() and len(p) >= 3 and p not in gen_em for p in parts):
+            return f"{parts[0].capitalize()} {parts[1].capitalize()} (Propriétaire)"[:60]
+
+    # Repli intelligent 2 : Proprietaire + rue ou commune
+    loc_label = (addr_street or commune or "Maison individuelle").strip()
+    return f"Propriétaire — {loc_label}"[:60]
 
 
 def extract_blocks_from_pdf_bytes(raw_bytes):
@@ -236,7 +304,7 @@ def extract_blocks_from_pdf_bytes(raw_bytes):
                     cur_lines, cur_phones = [], 0
                 continue
             ln_phones = len(PHONE_RE.findall(ln))
-            is_new_hdr = bool(CIV_RE.search(ln)) or bool(re.match(r"^(?:meubl[ée]|g[îi]te|chambre|chez\s)", ln, re.I))
+            is_new_hdr = bool(CIV_RE.search(ln)) or bool(re.match(r"^(?:g[îi]te|chambre|maison|chez\s)", ln, re.I))
             if cur_phones > 0 and (is_new_hdr or (cur_phones + ln_phones > 2)):
                 blocks.append("\n".join(cur_lines))
                 cur_lines, cur_phones = [ln], ln_phones
@@ -249,17 +317,20 @@ def extract_blocks_from_pdf_bytes(raw_bytes):
 
 
 def fetch_structured_blocks(url):
-    if not url or url.lower().endswith((".doc", ".docx", ".xls", ".xlsx", ".zip")):
+    low_u = (url or "").lower()
+    if not url or low_u.endswith((".doc", ".docx", ".xls", ".xlsx", ".zip")):
         return []
-    if any(b in url.lower() for b in BLOCKED_SITE_DOMAINS):
+    if any(b in low_u for b in BLOCKED_SITE_DOMAINS):
         return []
     try:
         r = requests.get(url, headers=HEADERS_WEB, timeout=10, allow_redirects=True, stream=True)
         if r.status_code != 200:
             return []
+        if any(b in r.url.lower() for b in BLOCKED_SITE_DOMAINS):
+            return []
         ctype = (r.headers.get("Content-Type") or "").lower()
         chunks, size = [], 0
-        max_bytes = 2400000 if ("application/pdf" in ctype or url.lower().endswith(".pdf")) else 220000
+        max_bytes = 2400000 if ("application/pdf" in ctype or low_u.endswith(".pdf")) else 220000
         for ch in r.iter_content(chunk_size=32768):
             chunks.append(ch)
             size += len(ch)
@@ -269,7 +340,7 @@ def fetch_structured_blocks(url):
     except Exception:
         return []
 
-    if "application/pdf" in ctype or url.lower().endswith(".pdf"):
+    if "application/pdf" in ctype or low_u.endswith(".pdf"):
         return extract_blocks_from_pdf_bytes(raw_bytes)
     if "text/html" not in ctype:
         return []
@@ -321,7 +392,7 @@ def fetch_structured_blocks(url):
             else:
                 cur_lines, cur_has_phone = [], False
                 for ln in [l.strip() for l in cand.splitlines() if l.strip()]:
-                    is_new_owner = bool(CIV_RE.search(ln)) or bool(re.match(r"^(?:meubl[ée]|g[îi]te|chambre)", ln, re.I))
+                    is_new_owner = bool(CIV_RE.search(ln)) or bool(re.match(r"^(?:g[îi]te|chambre|maison\s+d)", ln, re.I))
                     if cur_has_phone and is_new_owner:
                         final_blocks.append("\n".join(cur_lines))
                         cur_lines = [ln]
@@ -337,15 +408,22 @@ def fetch_structured_blocks(url):
 
 
 def deep_find_emails_and_phones_site(url, dept_code):
-    """Explore le site personnel rattache a une fiche Google Maps pour extraire tous les emails et mobiles."""
-    if not url or any(b in url.lower() for b in BLOCKED_SITE_DOMAINS):
-        return [], []
+    low_u = (url or "").lower()
+    if not url or any(b in low_u for b in BLOCKED_SITE_DOMAINS):
+        return [], [], False
     found_emails, found_phones = [], []
     try:
         r = requests.get(url, headers=HEADERS_WEB, timeout=7, allow_redirects=True)
         if r.status_code != 200 or "text/html" not in (r.headers.get("Content-Type") or "").lower():
-            return [], []
+            return [], [], False
+        if any(b in r.url.lower() for b in BLOCKED_SITE_DOMAINS):
+            return [], [], True
         pages_html = [r.text[:100000]]
+        # Detecter sur le contenu du site s'il s'agit d'un magasin ou d'une franchise commerciale
+        home_sample = strip_accents(re.sub(r"<[^>]+>", " ", r.text[:25000])).lower()
+        if any(bad in home_sample for bad in ("panier d'achat", "ajouter au panier", "nos magasins", "trouver un magasin", "bailleur social")):
+            return [], [], True
+
         base_host = urlparse(r.url).netloc.lower()
         sub_urls = []
         for href in HREF_RE.findall(r.text[:60000]):
@@ -370,7 +448,7 @@ def deep_find_emails_and_phones_site(url, dept_code):
                     found_phones.append((pr, e164, pt))
     except Exception:
         pass
-    return found_phones[:4], found_emails[:3]
+    return found_phones[:4], found_emails[:3], False
 
 
 def qualify_strict_b2c(nom, addr, cp, context_txt):
@@ -383,7 +461,7 @@ def qualify_strict_b2c(nom, addr, cp, context_txt):
 
     num_m = re.match(r"^(\d+)", str(addr or "").strip())
     num_exact = num_m.group(1) if num_m else ""
-    clean_nom = re.sub(r"^(?:M\.\s*(?:et\s*Mme)?|Mme|Monsieur|Madame)\s+", "", nom, flags=re.I).strip()
+    clean_nom = re.sub(r"^(?:M\.\s*(?:et\s*Mme)?|Mme|Monsieur|Madame|Propri[ée]taire\s*—)\s+", "", nom, flags=re.I).replace("(Propriétaire)", "").strip()
     queries = []
     if clean_nom and len(clean_nom) >= 4:
         queries.append(f"{clean_nom[:40]} {cp}")
@@ -391,33 +469,40 @@ def qualify_strict_b2c(nom, addr, cp, context_txt):
         queries.append(f"{addr[:45]} {cp}")
 
     for q_str in queries[:2]:
-        try:
-            r = requests.get(
-                "https://recherche-entreprises.api.gouv.fr/search",
-                params={"q": q_str, "code_postal": cp, "per_page": 3},
-                timeout=8,
-            )
-            if r.status_code != 200:
+        cache_k = (cp, q_str.lower())
+        if cache_k in _SIRENE_CACHE:
+            ents = _SIRENE_CACHE[cache_k]
+        else:
+            ents = []
+            try:
+                r = requests.get(
+                    "https://recherche-entreprises.api.gouv.fr/search",
+                    params={"q": q_str, "code_postal": cp, "per_page": 3},
+                    timeout=8,
+                )
+                if r.status_code == 200:
+                    ents = r.json().get("results", [])
+            except Exception:
+                pass
+            _SIRENE_CACHE[cache_k] = ents
+
+        for ent in ents:
+            siege = ent.get("siege") or {}
+            if str(siege.get("code_postal") or "") != str(cp) or str(ent.get("etat_administratif") or "") != "A":
                 continue
-            for ent in r.json().get("results", []):
-                siege = ent.get("siege") or {}
-                if str(siege.get("code_postal") or "") != str(cp) or str(ent.get("etat_administratif") or "") != "A":
-                    continue
-                num_s = str(siege.get("numero_voie") or "").strip()
-                ent_norm = strip_accents(ent.get("nom_complet") or "").lower()
-                mots = [
-                    w for w in re.findall(r"[a-z]{4,}", strip_accents(clean_nom).lower())
-                    if w not in ("gite", "gites", "chambre", "chambres", "hote", "hotes", "maison", "meuble", "location", "tourisme")
-                    and w in ent_norm
-                ]
-                if (num_exact and num_s == num_exact) or len(mots) >= 1:
-                    nj = str(ent.get("nature_juridique") or "")
-                    naf = str(ent.get("activite_principale") or "")
-                    if nj == "1000" and naf.startswith(ALLOWED_EI_NAF):
-                        return "PARTICULIER_LMNP"
-                    return None
-        except Exception:
-            pass
+            num_s = str(siege.get("numero_voie") or "").strip()
+            ent_norm = strip_accents(ent.get("nom_complet") or "").lower()
+            mots = [
+                w for w in re.findall(r"[a-z]{4,}", strip_accents(clean_nom).lower())
+                if w not in ("gite", "gites", "chambre", "chambres", "hote", "hotes", "maison", "meuble", "location", "tourisme", "rue", "place", "route")
+                and w in ent_norm
+            ]
+            if (num_exact and num_s == num_exact) or len(mots) >= 1:
+                nj = str(ent.get("nature_juridique") or "")
+                naf = str(ent.get("activite_principale") or "")
+                if nj == "1000" and naf.startswith(ALLOWED_EI_NAF):
+                    return "PARTICULIER_LMNP"
+                return None
     return "PARTICULIER_PUR"
 
 
@@ -431,7 +516,13 @@ def enrich_ban_ademe(addr_or_commune, cp):
             f = feats[0]
             props = f.get("properties") or {}
             coords = (f.get("geometry") or {}).get("coordinates") or [None, None]
-            geo = {"id_ban": props.get("id"), "type": props.get("type"), "lon": coords[0], "lat": coords[1]}
+            geo = {
+                "id_ban": props.get("id"),
+                "citycode": props.get("citycode"),
+                "type": props.get("type"),
+                "lon": coords[0],
+                "lat": coords[1],
+            }
     except Exception:
         pass
 
@@ -456,21 +547,97 @@ def enrich_ban_ademe(addr_or_commune, cp):
     return geo, None, "pas_de_dpe_adresse"
 
 
-def compute_score(ptype, email_ok, hit, mode_m, pct_efg):
+def compute_offre_and_score(zone_clim, default_offre, ptype, email_ok, hit, mode_m, pct_efg):
     sc = 52.0 + (15.0 if ptype == "mobile" else 5.0) + (15.0 if email_ok else 0.0)
+    offre = default_offre or ("PAC_ET_SSC_H1" if zone_clim == "H1" else ("PAC_ET_SOLAIRE" if zone_clim == "H2" else "SOLAIRE_AUTOCONSO"))
+
     if hit:
         sc += 10.0 if mode_m == "exact_ban" else 5.0
         dpe = str(hit.get("etiquette_dpe") or "").upper()
-        sc += 12.0 if dpe in ("E", "F", "G") else 4.0
+        en = strip_accents(str(hit.get("type_energie_principale_chauffage") or "")).lower()
+        is_foss_or_elec = any(k in en for k in ("fioul", "gaz", "gpl", "propane", "electric"))
+        if dpe in ("E", "F", "G"):
+            sc += 13.0
+            if zone_clim in ("H1", "H2") and is_foss_or_elec:
+                offre = "PAC_AIR_EAU_PRIORITAIRE"
+        else:
+            sc += 4.0
+            if zone_clim in ("H2", "H3") and dpe in ("A", "B", "C"):
+                offre = "SOLAIRE_AUTOCONSO"
     elif pct_efg >= 45.0:
         sc += 4.0
-    return min(100.0, round(sc, 1))
+
+    return offre, min(100.0, round(sc, 1))
+
+
+def log_daily_observability(added_run, merged_run, credits_used, t0):
+    dur = round(time.time() - t0, 1)
+    summary = db_query("""
+        SELECT
+            COUNT(*) AS tot,
+            SUM(CASE WHEN type_telephone = 'mobile' THEN 1 ELSE 0 END) AS mob,
+            SUM(CASE WHEN email_trouve IS NOT NULL THEN 1 ELSE 0 END) AS em,
+            SUM(CASE WHEN notes_audit ~ 'DPE [EFG]' THEN 1 ELSE 0 END) AS efg
+        FROM "06_habitat_b2c"."poc_matching_contacts"
+        WHERE lot_date = CURRENT_DATE
+          AND statut_cible IN ('PARTICULIER_PUR', 'PARTICULIER_LMNP')
+          AND source_matching LIKE 'piste_b_%'
+          AND telephone_e164 IS NOT NULL;
+    """)[0]
+
+    by_src = db_query("""
+        SELECT COALESCE(NULLIF(SPLIT_PART(source_matching, ':', 2), ''), source_matching) AS src, COUNT(*) AS n
+        FROM "06_habitat_b2c"."poc_matching_contacts"
+        WHERE lot_date = CURRENT_DATE
+          AND statut_cible IN ('PARTICULIER_PUR', 'PARTICULIER_LMNP')
+          AND source_matching LIKE 'piste_b_%'
+          AND telephone_e164 IS NOT NULL
+        GROUP BY 1 ORDER BY 2 DESC;
+    """)
+    src_str = ", ".join(f"{r['src']}:{r['n']}" for r in by_src)
+
+    rem_web = int(db_query("SELECT COUNT(*) AS n FROM \"06_habitat_b2c\".\"file_requetes_s2_s3\" WHERE statut='a_faire';")[0]["n"])
+    rem_cp = int(db_query("SELECT COUNT(*) AS n FROM \"06_habitat_b2c\".\"file_exploration_cp\" WHERE statut='a_faire';")[0]["n"])
+
+    db_query(
+        """
+        INSERT INTO "06_habitat_b2c"."journal_collecte_quotidienne" (
+            run_date, total_jour, ajoutes_dernier_run, enrichis_dernier_run,
+            nb_mobiles, nb_emails, nb_dpe_efg, credits_searchapi,
+            repartition_sources, restant_web_queries, restant_cp_maps, duree_sec, updated_at
+        ) VALUES (
+            CURRENT_DATE, %s, %s, %s,
+            %s, %s, %s, %s,
+            %s, %s, %s, %s, CURRENT_TIMESTAMP
+        )
+        ON CONFLICT (run_date) DO UPDATE SET
+            total_jour = EXCLUDED.total_jour,
+            ajoutes_dernier_run = EXCLUDED.ajoutes_dernier_run,
+            enrichis_dernier_run = EXCLUDED.enrichis_dernier_run,
+            nb_mobiles = EXCLUDED.nb_mobiles,
+            nb_emails = EXCLUDED.nb_emails,
+            nb_dpe_efg = EXCLUDED.nb_dpe_efg,
+            credits_searchapi = COALESCE("06_habitat_b2c"."journal_collecte_quotidienne".credits_searchapi, 0) + EXCLUDED.credits_searchapi,
+            repartition_sources = EXCLUDED.repartition_sources,
+            restant_web_queries = EXCLUDED.restant_web_queries,
+            restant_cp_maps = EXCLUDED.restant_cp_maps,
+            duree_sec = COALESCE("06_habitat_b2c"."journal_collecte_quotidienne".duree_sec, 0) + EXCLUDED.duree_sec,
+            updated_at = CURRENT_TIMESTAMP;
+        """,
+        params=[
+            int(summary["tot"] or 0), added_run, merged_run,
+            int(summary["mob"] or 0), int(summary["em"] or 0), int(summary["efg"] or 0), credits_used,
+            src_str[:240], rem_web, rem_cp, dur,
+        ],
+    )
+    print(f"[OBSERVABILITE] Lot={summary['tot']} | Mobiles={summary['mob']} | Emails={summary['em']} | DPE_EFG={summary['efg']} | Sources=({src_str}) | Restant Web={rem_web}, Maps_CP={rem_cp}")
 
 
 def main():
+    t0 = time.time()
     parser = argparse.ArgumentParser()
     parser.add_argument("--target", type=int, default=int(os.environ.get("TARGET_CONTACTS", "100")))
-    parser.add_argument("--max-credits", type=int, default=int(os.environ.get("MAX_CREDITS", "85")))
+    parser.add_argument("--max-credits", type=int, default=int(os.environ.get("MAX_CREDITS", "110")))
     args = parser.parse_args()
 
     if not DB_TOKEN or not SEARCH_KEY:
@@ -485,23 +652,30 @@ def main():
           AND telephone_e164 IS NOT NULL;
     """)[0]["n"])
 
-    print(f"=== COLLECTE B2C V7 : deja {cur_today}/{args.target} particuliers sur lot_date=CURRENT_DATE ===")
+    print(f"=== COLLECTEUR INDUSTRIEL B2C V8 : {cur_today}/{args.target} particuliers sur lot_date=CURRENT_DATE ===")
     if cur_today >= args.target:
-        print("Objectif journalier deja atteint, aucun credit consomme.")
+        log_daily_observability(0, 0, 0, t0)
+        print("Quota journalier deja atteint, aucun credit consomme.")
         return
 
+    # Chargement unique en RAM des 34 623 communes (code_insee exact + code_postal)
+    insee_stats = {}
     valid_cps = {}
     for r in db_query("""
-        SELECT DISTINCT ON (z.code_postal)
-            z.code_postal, z.code_dept, r.zone_climatique, r.offre_prioritaire, z.nom_commune, z.pct_dpe_efg
+        SELECT z.code_insee, z.code_postal, z.code_dept, r.zone_climatique, r.offre_prioritaire,
+               z.nom_commune, z.pct_dpe_efg, z.population
         FROM "06_habitat_b2c"."zones_scoring_communes" z
         JOIN "06_habitat_b2c"."ref_departements_france" r ON r.code_dept = z.code_dept
-        WHERE z.code_postal IS NOT NULL AND r.urbain_dense = FALSE
-        ORDER BY z.code_postal, z.population DESC;
+        WHERE r.urbain_dense = FALSE
+        ORDER BY z.population DESC NULLS LAST;
     """):
-        valid_cps[r["code_postal"]] = r
+        if r.get("code_insee"):
+            insee_stats[r["code_insee"]] = (r["nom_commune"], float(r["pct_dpe_efg"] or 0))
+        cp_k = r.get("code_postal")
+        if cp_k and cp_k not in valid_cps:
+            valid_cps[cp_k] = r
 
-    # Indexation en RAM pour fusionner les numeros / emails supplementaires sur un contact existant
+    # Indexation RAM anti-doublon et fusion multi-numeros / multi-emails
     b2c_records = {}
     phone_to_id = {}
     email_to_id = {}
@@ -550,7 +724,6 @@ def main():
             namecp_to_id[(r["code_postal"], nk)] = rid
 
     def try_merge_or_check_blacklist(cand_phones, cand_emails, cp, nom_fiche):
-        """Retourne ('blacklisted', None), ('merged', id_ban) ou ('new', None)."""
         if any(e164 in blacklisted_phones for _, e164, _ in cand_phones):
             return "blacklisted", None
         match_id = None
@@ -603,7 +776,7 @@ def main():
                 phone_to_id[e164] = match_id
             for em in cand_emails:
                 email_to_id[em] = match_id
-            print(f"    [+] Contact existant enrichi ({cp} {nom_fiche[:22]}) -> Tel={prim_p} (supp: {sec_p or '-'}) | Email={prim_em or '-'} (supp: {sec_em or '-'})")
+            print(f"    [+] Fiche enrichie ({cp} {nom_fiche[:22]}) -> Tel={prim_p} (supp: {sec_p or '-'}) | Email={prim_em or '-'}")
         return "merged", match_id
 
     seen_urls = {r["url_hash"] for r in db_query('SELECT url_hash FROM "06_habitat_b2c"."urls_explorees_b2c";')}
@@ -612,9 +785,9 @@ def main():
     merged_run = 0
 
     # ==========================================================================
-    # PHASE 1 : S2 (HTML & PDF MAIRIES/OT) + S3 (SITES PERSO)
+    # PHASE 1 : S2 (HTML & PDF) + S3 (8 HEBERGEURS PERSO) + S6 (TERROIR HABITANT)
     # ==========================================================================
-    s2_cap = max(4, min(25, (args.max_credits * 2) // 5))
+    s2_cap = max(6, min(32, (args.max_credits * 2) // 5))
     s2_queue = db_query("""
         SELECT req_id, canal, code_dept, zone_climatique, query_str
         FROM "06_habitat_b2c"."file_requetes_s2_s3"
@@ -643,7 +816,7 @@ def main():
                 if cur_today >= args.target:
                     break
                 link = str(item.get("link") or "").split("#")[0].strip()
-                if not link:
+                if not link or any(b in link.lower() for b in BLOCKED_SITE_DOMAINS):
                     continue
                 uhash = hashlib.md5(link.lower().encode("utf-8")).hexdigest()
                 if uhash in seen_urls:
@@ -683,15 +856,11 @@ def main():
                         continue
 
                     blk_emails = clean_emails(blk)
-                    civ_m = CIV_RE.search(blk)
-                    if civ_m:
-                        nom_fiche = civ_m.group(1).strip()
-                    else:
-                        first_lines = [
-                            ln.strip(" -–|:") for ln in blk.splitlines()
-                            if 4 <= len(ln.strip()) <= 58 and not PHONE_RE.search(ln) and "@" not in ln
-                        ]
-                        nom_fiche = first_lines[0] if first_lines else title[:55]
+                    prim_em, sec_em = organize_emails(blk_emails)
+                    addr_m = ADDR_RE.search(blk)
+                    addr_street = addr_m.group(1).strip() if addr_m else ""
+
+                    nom_fiche = extract_clean_contact_name(blk, title, addr_street, cp_info["nom_commune"], prim_em)
 
                     status_m, _ = try_merge_or_check_blacklist(blk_phones, blk_emails, cp, nom_fiche)
                     if status_m == "blacklisted":
@@ -700,21 +869,22 @@ def main():
                         merged_run += 1
                         continue
 
-                    addr_m = ADDR_RE.search(blk)
-                    addr_street = addr_m.group(1).strip() if addr_m else ""
-                    st_b2c = qualify_strict_b2c(nom_fiche, addr_street, cp, blk)
+                    st_b2c = qualify_strict_b2c(nom_fiche, addr_street, cp, f"{blk} {link}")
                     if not st_b2c:
                         for _, e164, _ in blk_phones:
                             blacklisted_phones.add(e164)
                         continue
 
                     prim_p, prim_e164, prim_pt, sec_p = organize_phones(blk_phones)
-                    prim_em, sec_em = organize_emails(blk_emails)
-
                     geo, hit, mode_m = enrich_ban_ademe(addr_street or cp_info["nom_commune"], cp)
                     mx_ok = check_dns(prim_em) if prim_em else None
-                    pct_comm = float(cp_info["pct_dpe_efg"] or 0)
-                    comm_ctx = f"{cp_info['nom_commune'][:18]} ({pct_comm:.1f}%)"
+
+                    # Commune exacte via code_insee BAN si disponible
+                    if geo and geo.get("citycode") in insee_stats:
+                        comm_name, pct_comm = insee_stats[geo["citycode"]]
+                    else:
+                        comm_name, pct_comm = cp_info["nom_commune"], float(cp_info["pct_dpe_efg"] or 0)
+                    comm_ctx = f"{comm_name[:18]} ({pct_comm:.1f}%)"
 
                     if hit:
                         dpe = str(hit.get("etiquette_dpe") or "?").upper()
@@ -725,8 +895,11 @@ def main():
                     else:
                         ademe_str = mode_m
 
-                    score = compute_score(prim_pt, bool(prim_em and mx_ok), hit, mode_m, pct_comm)
-                    addr_full = f"{addr_street}, {cp} {cp_info['nom_commune']}".strip(", ")
+                    offre, score = compute_offre_and_score(
+                        cp_info["zone_climatique"], cp_info["offre_prioritaire"],
+                        prim_pt, bool(prim_em and mx_ok), hit, mode_m, pct_comm,
+                    )
+                    addr_full = f"{addr_street}, {cp} {comm_name}".strip(", ")
                     notes = f"Gite/Maison | BAN={geo['id_ban'] if geo else 'NA'} | ADEME={ademe_str} | {comm_ctx} | {link[:110]}"
                     det_id = f"B2C_{dept}_" + hashlib.md5(f"{prim_e164}|{cp}".encode("utf-8")).hexdigest()[:10]
 
@@ -751,8 +924,8 @@ def main():
                             det_id, dept, cp, addr_full[:160], nom_fiche[:60],
                             prim_p, prim_e164, prim_pt, sec_p,
                             prim_em, mx_ok, sec_em,
-                            f"piste_b_v7:{q_row['canal']}", score, notes,
-                            cp_info["zone_climatique"], st_b2c, cp_info["offre_prioritaire"],
+                            f"piste_b_v8:{q_row['canal']}", score, notes,
+                            cp_info["zone_climatique"], st_b2c, offre,
                         ],
                     )
 
@@ -770,7 +943,7 @@ def main():
                     found_for_req += 1
                     found_on_url += 1
                     sec_tag = f" (+{sec_p})" if sec_p else ""
-                    print(f"  [{cur_today:>3}/{args.target}] {q_row['canal']:<14} | {cp_info['zone_climatique']} {cp} | {nom_fiche[:24]:<24} | {prim_p}{sec_tag} | {prim_em or '-'}")
+                    print(f"  [{cur_today:>3}/{args.target}] {q_row['canal']:<19} | {cp_info['zone_climatique']} {cp} | {nom_fiche[:24]:<24} | {prim_p}{sec_tag} | {prim_em or '-'}")
 
                 db_query(
                     'INSERT INTO "06_habitat_b2c"."urls_explorees_b2c" (url_hash, url_brute, canal, nb_contacts) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING;',
@@ -781,10 +954,10 @@ def main():
             'UPDATE "06_habitat_b2c"."file_requetes_s2_s3" SET statut=\'termine\', nb_contacts_trouves=%s, explored_at=CURRENT_TIMESTAMP WHERE req_id=%s;',
             params=[found_for_req, q_row["req_id"]],
         )
-        time.sleep(0.25)
+        time.sleep(0.22)
 
     # ==========================================================================
-    # PHASE 2 : S1 (GOOGLE MAPS VERROUILLE PAR CATEGORIE + CRAWL MULTI-CONTACTS)
+    # PHASE 2 : S1 (GOOGLE MAPS 3 VAGUES SANS MOT 'MEUBLE' + CRAWL MULTI-CONTACTS)
     # ==========================================================================
     rem_credits = max(0, args.max_credits - credits_used)
     if cur_today < args.target and rem_credits > 0:
@@ -803,11 +976,16 @@ def main():
             cp = cp_row["code_postal"]
             cd = cp_row["code_dept"]
             comm = cp_row["commune_principale"] or ""
-            q_gm = (
-                f"gite chambre d'hotes {cp} {comm}"
-                if cp_row["requete_type"] == "gite_chambre_hotes"
-                else f'"meublé de tourisme" OR "maison de vacances" {cp} {comm}'
-            )
+            rtype = cp_row["requete_type"]
+
+            # Aucune occurrence du mot ambigu 'meuble' sans contexte strict -> zero magasin de meubles
+            if rtype == "gite_chambre_hotes":
+                q_gm = f'"gîte" OR "chambre d\'hôtes" {cp} {comm}'
+            elif rtype == "maison_vacances_meuble":
+                q_gm = f'"maison d\'hôtes" OR "location de vacances" {cp} {comm}'
+            else:
+                q_gm = f'"chambres d\'hôtes" OR "gîte rural" {cp}'
+
             r_gm = requests.get(
                 "https://www.searchapi.io/api/v1/search",
                 params={"engine": "google_maps", "q": q_gm, "hl": "fr", "gl": "fr", "api_key": SEARCH_KEY},
@@ -825,26 +1003,31 @@ def main():
                     phone_raw = str(loc.get("phone") or "").strip()
                     website = str(loc.get("website") or "").strip()
                     g_type = str(loc.get("type") or "") + " " + " ".join(loc.get("types") or [])
+                    g_type_low = strip_accents(g_type).lower()
                     type_and_title = strip_accents(f"{title} {g_type}").lower()
 
                     if not title:
                         continue
-                    # Verrou categorie Google Maps : exclure hotels, bailleurs, services, commerces
-                    if any(bt in strip_accents(g_type).lower() for bt in BAD_GMAPS_TYPES):
+                    if website and any(b in website.lower() for b in BLOCKED_SITE_DOMAINS):
+                        continue
+                    if any(bt in g_type_low for bt in BAD_GMAPS_TYPES):
                         continue
                     if not any(al in type_and_title for al in ALLOWED_GMAPS_LODGING):
                         continue
 
                     cp_m = CP_RE.search(addr)
                     cp_found = cp_m.group(1) if cp_m else cp
-                    if not cp_found.startswith(cd):
+                    if not cp_found.startswith(cd) or cp_found not in valid_cps:
                         continue
 
                     pretty, e164, ptype = normalize_phone(phone_raw, cd)
                     if not e164:
                         continue
 
-                    site_phones, site_emails = deep_find_emails_and_phones_site(website, cd)
+                    site_phones, site_emails, is_commercial_site = deep_find_emails_and_phones_site(website, cd)
+                    if is_commercial_site:
+                        blacklisted_phones.add(e164)
+                        continue
                     cand_phones = [(pretty, e164, ptype)] + site_phones
 
                     status_m, _ = try_merge_or_check_blacklist(cand_phones, site_emails, cp_found, title)
@@ -866,8 +1049,14 @@ def main():
 
                     geo, hit, mode_m = enrich_ban_ademe(addr, cp_found)
                     mx_ok = check_dns(prim_em) if prim_em else None
-                    pct_comm = float(cp_row["pct_efg"] or 0)
-                    comm_ctx = f"{comm[:18]} ({pct_comm:.1f}%)"
+
+                    if geo and geo.get("citycode") in insee_stats:
+                        comm_name, pct_comm = insee_stats[geo["citycode"]]
+                    else:
+                        cp_inf = valid_cps.get(cp_found, {})
+                        comm_name = cp_inf.get("nom_commune") or comm
+                        pct_comm = float(cp_inf.get("pct_dpe_efg") or cp_row["pct_efg"] or 0)
+                    comm_ctx = f"{comm_name[:18]} ({pct_comm:.1f}%)"
 
                     if hit:
                         dpe = str(hit.get("etiquette_dpe") or "?").upper()
@@ -878,7 +1067,11 @@ def main():
                     else:
                         ademe_str = mode_m
 
-                    score = compute_score(prim_pt, bool(prim_em and mx_ok), hit, mode_m, pct_comm)
+                    zc = cp_row["zone_climatique"] or "H1"
+                    offre, score = compute_offre_and_score(
+                        zc, cp_row["offre_prioritaire"],
+                        prim_pt, bool(prim_em and mx_ok), hit, mode_m, pct_comm,
+                    )
                     notes = f"Gite/Maison | BAN={geo['id_ban'] if geo else 'NA'} | ADEME={ademe_str} | {comm_ctx}"
                     if website:
                         notes += f" | {website[:110]}"
@@ -896,7 +1089,7 @@ def main():
                             %s, %s, %s, %s, %s,
                             %s, %s, %s, %s,
                             %s, %s, %s,
-                            'piste_b_v7:S1_google_maps', %s, %s,
+                            'piste_b_v8:S1_google_maps', %s, %s,
                             %s, %s, %s, CURRENT_DATE, CURRENT_TIMESTAMP
                         )
                         ON CONFLICT (id_ban) DO NOTHING;
@@ -906,7 +1099,7 @@ def main():
                             prim_p, prim_e164, prim_pt, sec_p,
                             prim_em, mx_ok, sec_em,
                             score, notes,
-                            cp_row["zone_climatique"] or "H1", st_b2c, cp_row["offre_prioritaire"] or "PAC_ET_SSC_H1",
+                            zc, st_b2c, offre,
                         ],
                     )
 
@@ -923,15 +1116,16 @@ def main():
                     added_run += 1
                     found_cp += 1
                     sec_tag = f" (+{sec_p})" if sec_p else ""
-                    print(f"  [{cur_today:>3}/{args.target}] S1_google_maps | {cp_row['zone_climatique']} {cp_found} | {title[:24]:<24} | {prim_p}{sec_tag} | {prim_em or '-'}")
+                    print(f"  [{cur_today:>3}/{args.target}] {'S1_google_maps':<19} | {zc} {cp_found} | {title[:24]:<24} | {prim_p}{sec_tag} | {prim_em or '-'}")
 
             db_query(
                 'UPDATE "06_habitat_b2c"."file_exploration_cp" SET statut=\'termine\', nb_contacts_trouves=%s, derniere_exploration_at=CURRENT_TIMESTAMP WHERE code_postal=%s AND requete_type=%s;',
-                params=[found_cp, cp, cp_row["requete_type"]],
+                params=[found_cp, cp, rtype],
             )
-            time.sleep(0.25)
+            time.sleep(0.22)
 
-    print(f"\n=== FIN COLLECTE V7 : total_jour={cur_today}/{args.target} (+{added_run} nouveaux, {merged_run} enrichis) | credits={credits_used} ===")
+    log_daily_observability(added_run, merged_run, credits_used, t0)
+    print(f"\n=== FIN COLLECTE V8 : total_jour={cur_today}/{args.target} (+{added_run} nouveaux, {merged_run} enrichis) | credits={credits_used} ===")
 
 
 if __name__ == "__main__":

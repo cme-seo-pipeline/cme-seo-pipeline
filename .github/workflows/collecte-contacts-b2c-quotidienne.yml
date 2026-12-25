@@ -11,7 +11,7 @@ on:
       max_credits:
         description: 'Plafond maximal de credits SearchAPI pour ce run'
         required: false
-        default: '85'
+        default: '110'
 
 jobs:
   collecter_b2c:
@@ -26,16 +26,16 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Installer requests
+      - name: Installer requests et pypdf
         run: pip install requests==2.32.3 pypdf==5.1.0
 
-      - name: Lancer la collecte quotidienne 100 particuliers B2C
+      - name: Lancer la collecte industrielle 100 particuliers B2C (v8)
         working-directory: pipeline
         env:
           CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
           CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
           SEARCH_API_KEY: ${{ secrets.SEARCH_API_KEY }}
           TARGET_CONTACTS: ${{ github.event.inputs.target_contacts || '100' }}
-          MAX_CREDITS: ${{ github.event.inputs.max_credits || '85' }}
+          MAX_CREDITS: ${{ github.event.inputs.max_credits || '110' }}
           PYTHONUNBUFFERED: '1'
         run: python collecter_contacts_b2c_action.py
