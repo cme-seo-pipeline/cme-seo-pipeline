@@ -4358,7 +4358,8 @@ def recuperer_donnees_habitat_h1(silo, sous_silo, client_bq):
                 SUM(nb_dpe_maisons) AS total_maisons,
                 SUM(nb_dpe_efg) AS total_efg,
                 SUM(nb_chauffage_fossile) AS total_fossile
-            FROM "06_habitat_b2c"."zones_scoring_communes";
+            FROM "06_habitat_b2c"."zones_scoring_communes"
+            WHERE sous_zone_h1 LIKE 'H1%';
         """).to_dataframe()
         if df_glob.empty:
             _CACHE_HABITAT_H1 = ""
