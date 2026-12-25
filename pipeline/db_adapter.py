@@ -91,7 +91,11 @@ class CMEBridgeClient:
                 if r.status_code >= 500 and attempt < 2:
                     time.sleep(2 * (attempt + 1))
                     continue
-                data = r.json()
+                try:
+                    data = r.json()
+                except ValueError:
+                    snip = r.text.strip().replace("\n", " ")[:220]
+                    raise RuntimeError(f"HTTP {r.status_code} ({path}) reponse non-JSON: {snip}")
                 if r.status_code != 200 or data.get("status") != "ok":
                     raise RuntimeError(f"HTTP {r.status_code} ({path}): {data.get('detail', r.text[:300])}")
                 return data

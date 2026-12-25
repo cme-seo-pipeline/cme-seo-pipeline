@@ -4060,11 +4060,19 @@ def rafraichir_indicateurs_reglementaires(client_bq):
             headers=headers_cre, timeout=30
         )
         df_gaz = pd.read_excel(io.BytesIO(r.content), sheet_name="Historique PRVG moyen")
-        derniere_ligne = df_gaz.iloc[-1]
+        df_gaz["_dt"] = pd.to_datetime(df_gaz["Date"], errors="coerce")
+        df_gaz["_val"] = pd.to_numeric(
+            df_gaz["Prix repère moyen TTC (€/MWh)"].astype(str).str.replace(",", ".", regex=False),
+            errors="coerce",
+        )
+        df_gaz_valide = df_gaz.dropna(subset=["_dt", "_val"]).sort_values("_dt")
+        if df_gaz_valide.empty:
+            raise ValueError("Aucune ligne datee valide dans Historique PRVG moyen")
+        derniere_ligne = df_gaz_valide.iloc[-1]
         lignes.append({
             "domaine": "Gaz", "indicateur": "PRVG_moyen_TTC", "sous_categorie": None,
-            "valeur": float(derniere_ligne['Prix repère moyen TTC (€/MWh)']), "unite": "€/MWh",
-            "date_debut_validite": pd.to_datetime(derniere_ligne['Date']).date().isoformat(),
+            "valeur": float(derniere_ligne["_val"]), "unite": "€/MWh",
+            "date_debut_validite": derniere_ligne["_dt"].date().isoformat(),
             "date_verification": dt.now().isoformat(), "run_id": run_id,
             "source_url": "https://www.cre.fr/fileadmin/Documents/Open_data/Marches_de_detail/OPEN_DATA_GRDF.xlsx",
         })
