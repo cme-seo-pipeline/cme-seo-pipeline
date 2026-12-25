@@ -1,0 +1,41 @@
+name: CME - Collecte quotidienne 100 contacts Habitat B2C
+
+on:
+  # Planification 7j/7 a 03h30 CET geree par cron o2switch (~/cme_scheduler/trigger_gh.sh)
+  workflow_dispatch:
+    inputs:
+      target_contacts:
+        description: 'Nombre de particuliers B2C qualifies a atteindre sur la feuille du jour'
+        required: false
+        default: '100'
+      max_credits:
+        description: 'Plafond maximal de credits SearchAPI pour ce run'
+        required: false
+        default: '85'
+
+jobs:
+  collecter_b2c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Configurer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Installer requests
+        run: pip install requests==2.32.3
+
+      - name: Lancer la collecte quotidienne 100 particuliers B2C
+        working-directory: pipeline
+        env:
+          CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
+          CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
+          SEARCH_API_KEY: ${{ secrets.SEARCH_API_KEY }}
+          TARGET_CONTACTS: ${{ github.event.inputs.target_contacts || '100' }}
+          MAX_CREDITS: ${{ github.event.inputs.max_credits || '85' }}
+          PYTHONUNBUFFERED: '1'
+        run: python collecter_contacts_b2c_action.py
