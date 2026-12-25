@@ -27,7 +27,7 @@ jobs:
           python-version: '3.11'
 
       - name: Installer requests
-        run: pip install requests==2.32.3
+        run: pip install requests==2.32.3 pypdf==5.1.0
 
       - name: Lancer la collecte quotidienne 100 particuliers B2C
         working-directory: pipeline
