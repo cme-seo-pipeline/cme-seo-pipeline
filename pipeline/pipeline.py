@@ -4334,9 +4334,7 @@ _CACHE_HABITAT_H1 = None
 
 def recuperer_donnees_habitat_h1(silo, sous_silo, client_bq):
     """Recupere une synthese factuelle ADEME DPE de la Zone climatique H1
-    depuis PostgreSQL ("06_habitat_b2c"."zones_scoring_communes") pour enrichir
-    les articles PAC / Solaire / Aides / Renovation avec des chiffres terrain
-    verifies. Mis en cache en RAM pour ne faire qu'une seule requete par run."""
+    depuis PostgreSQL ("06_habitat_b2c"."zones_scoring_communes")."""
     global _CACHE_HABITAT_H1
     silo_low = str(silo or "").lower()
     ss_low = str(sous_silo or "").lower()
@@ -4393,14 +4391,13 @@ def recuperer_donnees_habitat_h1(silo, sous_silo, client_bq):
             f"{row['nom_dept']} ({row['code_dept']} : {int(row['efg']):,} maisons E/F/G, soit {row['pct_efg']}%)".replace(",", " ")
             for _, row in df_top.iterrows()
         ]
-        bloc = (
+        nl = chr(10)
+        bloc = nl.join([
             f"- Parc maisons individuelles diagnostiquees en Zone climatique H1 ({nb_depts} departements pavillonnaires, source ADEME DPE) : "
-            f"{tot_m:,} maisons dont {tot_efg:,} classees DPE E, F ou G ({pct_efg}%) et {tot_foss:,} chauffees au fioul, gaz ou GPL ({pct_foss}%).
-"
-            f"- Departements H1 les plus exposes en volume de passoires individuelles : " + " ; ".join(top_items) + ".
-"
-            "- Rappel climatique : en Zone H1 (hivers rigoureux, nord/est/centre-est), les besoins de chauffage sont les plus eleves et les forfaits CEE sont majores par rapport aux zones H2 et H3."
-        ).replace(",", " ")
+            f"{tot_m:,} maisons dont {tot_efg:,} classees DPE E, F ou G ({pct_efg}%) et {tot_foss:,} chauffees au fioul, gaz ou GPL ({pct_foss}%).",
+            "- Departements H1 les plus exposes en volume de passoires individuelles : " + " ; ".join(top_items) + ".",
+            "- Rappel climatique : en Zone H1 (hivers rigoureux, nord/est/centre-est), les besoins de chauffage sont les plus eleves et les forfaits CEE sont majores par rapport aux zones H2 et H3.",
+        ]).replace(",", " ")
         _CACHE_HABITAT_H1 = bloc
         return bloc
     except Exception:
@@ -4432,7 +4429,7 @@ def rediger_article(brief, config, articles_silo=None, client_bq=None):
         donnees_h1 = recuperer_donnees_habitat_h1(brief.get('silo', ''), brief.get('sous_silo', ''), client_bq)
         if donnees_h1:
             print(f"  🏠 Statistiques Habitat Zone H1 injectees ({len(donnees_h1)} car.)")
-            donnees_officielles_str += f"\nDONNÉES TERRAIN PARC MAISONS ZONE H1 (source : ADEME DPE Open Data — appuie-toi sur 1 ou 2 de ces chiffres reels pour contextualiser les enjeux sans transformer un guide national en article local) :\n{donnees_h1}\n"
+            donnees_officielles_str += ("\nDONNÉES TERRAIN PARC MAISONS ZONE H1 (source : ADEME DPE Open Data — appuie-toi sur 1 ou 2 de ces chiffres reels pour contextualiser les enjeux sans transformer un guide national en article local) :\n" + donnees_h1 + "\n")
 
     consigne_compteur_str = consigne_disambiguation_compteur(brief.get('sous_silo', ''))
     consigne_pro_str = consigne_cible_professionnelle(brief.get('sous_silo', ''))
