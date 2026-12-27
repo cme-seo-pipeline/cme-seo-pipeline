@@ -1,0 +1,51 @@
+name: CME - Collecte Pilote B2C Rhone-Alpes (Bras B - 30/j)
+
+on:
+  # Planification 7j/7 a 03h30 CET geree par cron o2switch (~/cme_scheduler/trigger_gh.sh)
+  workflow_dispatch:
+    inputs:
+      country:
+        description: 'Code pays du marche cible (FR pour CEE France, ES pour CAEs Espagne)'
+        required: false
+        default: 'FR'
+      target_contacts:
+        description: 'Nombre de particuliers proprietaires de maisons a livrer'
+        required: false
+        default: '30'
+      prefetch_buffer:
+        description: 'Reserve tampon pre-qualifiee maintenue en avance'
+        required: false
+        default: '15'
+      max_credits:
+        description: 'Plafond maximal de credits SearchAPI pour ce run'
+        required: false
+        default: '35'
+
+jobs:
+  collecter_b2c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Configurer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Installer requests, pypdf et dnspython (verification DNS MX reelle)
+        run: pip install requests==2.32.3 pypdf==5.1.0 dnspython==2.7.0
+
+      - name: Lancer la collecte industrielle B2C Multi-Pays (v11)
+        working-directory: pipeline
+        env:
+          CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
+          CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
+          SEARCH_API_KEY_RA: ${{ secrets.SEARCH_API_KEY_RA }}
+          MARKET_COUNTRY: ${{ github.event.inputs.country || 'FR' }}
+          TARGET_CONTACTS: ${{ github.event.inputs.target_contacts || '30' }}
+          PREFETCH_BUFFER: ${{ github.event.inputs.prefetch_buffer || '15' }}
+          MAX_CREDITS: ${{ github.event.inputs.max_credits || '35' }}
+          PYTHONUNBUFFERED: '1'
+        run: python collecter_contacts_b2c_ra_action.py
