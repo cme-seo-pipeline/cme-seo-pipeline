@@ -2,7 +2,90 @@ import os
 import re
 import time
 import math
-import requests
+import time as _bridge_time
+import requests as _raw_requests
+
+
+class _ResilientBridgeRequests:
+    """Recycle les sockets Keep-Alive inactifs et reessaie les coupures / reponses vides Passenger."""
+
+    def __init__(self):
+        self._sess = _raw_requests.Session()
+        self._last_used = 0.0
+        self.headers = {}
+
+    def _reset(self):
+        try:
+            self._sess.close()
+        except Exception:
+            pass
+        self._sess = _raw_requests.Session()
+        self._last_used = 0.0
+
+    def Session(self):
+        return _ResilientBridgeRequests()
+
+    def close(self):
+        self._reset()
+
+    def request(self, method, url, **kwargs):
+        max_attempts = 5
+        timeout = kwargs.pop("timeout", 55)
+        eff_timeout = (15, timeout) if isinstance(timeout, (int, float)) else timeout
+        call_headers = dict(self.headers)
+        if kwargs.get("headers"):
+            call_headers.update(kwargs["headers"])
+        last_err = None
+
+        for attempt in range(1, max_attempts + 1):
+            if self._last_used and (_bridge_time.monotonic() - self._last_used) > 3.0:
+                self._reset()
+            req_headers = dict(call_headers)
+            if attempt > 1:
+                req_headers["Connection"] = "close"
+            kwargs["headers"] = req_headers
+            try:
+                resp = self._sess.request(method, url, timeout=eff_timeout, **kwargs)
+                self._last_used = _bridge_time.monotonic()
+                ctype = resp.headers.get("Content-Type", "").lower()
+                body_stripped = (resp.text or "").strip()
+                is_non_json_bridge = (
+                    "/api/db/" in str(url)
+                    and (not body_stripped or ("application/json" not in ctype and body_stripped.startswith("<")))
+                )
+                is_transient_http = resp.status_code in (408, 429, 502, 503, 504)
+                if (is_transient_http or is_non_json_bridge) and attempt < max_attempts:
+                    wait_s = min(15.0, 1.5 * (2 ** (attempt - 1)))
+                    print(f"  [BRIDGE-RETRY {attempt}/{max_attempts}] HTTP {resp.status_code} -> pause {wait_s:.1f}s")
+                    self._reset()
+                    _bridge_time.sleep(wait_s)
+                    continue
+                return resp
+            except (
+                _raw_requests.exceptions.ConnectionError,
+                _raw_requests.exceptions.Timeout,
+                _raw_requests.exceptions.ChunkedEncodingError,
+            ) as exc:
+                last_err = exc
+                self._reset()
+                if attempt >= max_attempts:
+                    raise
+                wait_s = min(15.0, 1.5 * (2 ** (attempt - 1)))
+                print(f"  [BRIDGE-RETRY {attempt}/{max_attempts}] {type(exc).__name__} -> reconnexion dans {wait_s:.1f}s")
+                _bridge_time.sleep(wait_s)
+        raise last_err
+
+    def get(self, url, **kwargs):
+        return self.request("GET", url, **kwargs)
+
+    def post(self, url, **kwargs):
+        return self.request("POST", url, **kwargs)
+
+    def __getattr__(self, name):
+        return getattr(_raw_requests, name)
+
+
+requests = _ResilientBridgeRequests()
 import pandas as pd
 
 
