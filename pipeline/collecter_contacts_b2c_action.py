@@ -132,6 +132,39 @@ def _post_db_resilient(url, headers=None, json=None, timeout=55, max_attempts=5,
     raise last_err
 
 
+import time as _sapi_time
+
+_SEARCHAPI_DISABLED_REASON = None
+
+
+def _call_searchapi_safe(sess, params=None, timeout=25):
+    """Interroge SearchAPI avec 2 essais reseau et bascule sans planter si le quota est epuise (402/429)."""
+    global _SEARCHAPI_DISABLED_REASON
+    if _SEARCHAPI_DISABLED_REASON:
+        return None
+    for attempt in range(1, 3):
+        try:
+            resp = sess.get("https://www.searchapi.io/api/v1/search", params=params, timeout=timeout)
+            if resp.status_code == 200:
+                return resp
+            if resp.status_code in (401, 402, 403, 429):
+                _SEARCHAPI_DISABLED_REASON = f"HTTP {resp.status_code}: {(resp.text or '')[:140]}"
+                print(f"  [SEARCHAPI-STOP] Quota/acces bloque ({_SEARCHAPI_DISABLED_REASON}) -> cloture sur S7 + tampon.")
+                return None
+            if resp.status_code >= 500 and attempt == 1:
+                _sapi_time.sleep(3.0)
+                continue
+            print(f"  [SEARCHAPI-WARN] HTTP {resp.status_code} ignore (requete conservee en file).")
+            return None
+        except Exception as exc:
+            if attempt == 1:
+                _sapi_time.sleep(3.0)
+                continue
+            print(f"  [SEARCHAPI-WARN] {type(exc).__name__} ignore (requete conservee en file).")
+            return None
+    return None
+
+
 def db_query(sql, params=None):
     payload = {"sql": sql}
     if params is not None:
@@ -1175,11 +1208,15 @@ def main():
             page_num = 2 if raw_q.endswith("||PAGE2") else 1
             clean_q = raw_q.replace("||PAGE2", "").strip()
 
-            r_serp = HTTP_SESS.get(
-                "https://www.searchapi.io/api/v1/search",
+            r_serp = _call_searchapi_safe(
+                HTTP_SESS,
                 params={"engine": "google", "q": clean_q, "gl": cfg["gl"], "hl": cfg["hl"], "num": 10, "page": page_num, "api_key": SEARCH_KEY},
                 timeout=25,
             )
+            if r_serp is None:
+                if _SEARCHAPI_DISABLED_REASON:
+                    break
+                continue
             credits_used += 1
             found_for_req = 0
             allow_sub = q_row["canal"] != "S3_sites_perso"
@@ -1284,11 +1321,15 @@ def main():
             else:
                 q_gm = f'"chambres d\'hôtes" OR "gîte rural" {cp}'
 
-            r_gm = HTTP_SESS.get(
-                "https://www.searchapi.io/api/v1/search",
+            r_gm = _call_searchapi_safe(
+                HTTP_SESS,
                 params={"engine": "google_maps", "q": q_gm, "hl": cfg["hl"], "gl": cfg["gl"], "api_key": SEARCH_KEY},
                 timeout=25,
             )
+            if r_gm is None:
+                if _SEARCHAPI_DISABLED_REASON:
+                    break
+                continue
             credits_used += 1
             found_cp = 0
 
