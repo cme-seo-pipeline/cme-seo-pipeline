@@ -76,12 +76,68 @@ HTTP_SESS.mount("https://", _adapter)
 HTTP_SESS.mount("http://", _adapter)
 
 
+import time as _db_time
+import requests as _db_requests
+
+_DB_SESS = _db_requests.Session()
+_DB_LAST_USED = 0.0
+
+
+def _reset_db_sess():
+    global _DB_SESS, _DB_LAST_USED
+    try:
+        _DB_SESS.close()
+    except Exception:
+        pass
+    _DB_SESS = _db_requests.Session()
+    _DB_LAST_USED = 0.0
+
+
+def _post_db_resilient(url, headers=None, json=None, timeout=55, max_attempts=5, **kwargs):
+    global _DB_LAST_USED
+    last_err = None
+    eff_timeout = (15, timeout) if isinstance(timeout, (int, float)) else timeout
+    for attempt in range(1, max_attempts + 1):
+        # Recycle tout socket Keep-Alive inactif > 3s avant le POST (evite le FIN/RST Apache)
+        if _DB_LAST_USED and (_db_time.monotonic() - _DB_LAST_USED) > 3.0:
+            _reset_db_sess()
+        req_headers = dict(headers or {})
+        if attempt > 1:
+            req_headers["Connection"] = "close"
+        try:
+            resp = _DB_SESS.post(url, headers=req_headers, json=json, timeout=eff_timeout, **kwargs)
+            _DB_LAST_USED = _db_time.monotonic()
+            is_transient_http = resp.status_code in (408, 429, 502, 503, 504) or (
+                resp.status_code == 500 and "application/json" not in resp.headers.get("Content-Type", "").lower()
+            )
+            if is_transient_http and attempt < max_attempts:
+                wait_s = min(15.0, 1.5 * (2 ** (attempt - 1)))
+                print(f"  [DB-RETRY {attempt}/{max_attempts}] HTTP {resp.status_code} sur api-cme -> pause {wait_s:.1f}s")
+                _reset_db_sess()
+                _db_time.sleep(wait_s)
+                continue
+            return resp
+        except (
+            _db_requests.exceptions.ConnectionError,
+            _db_requests.exceptions.Timeout,
+            _db_requests.exceptions.ChunkedEncodingError,
+        ) as exc:
+            last_err = exc
+            _reset_db_sess()
+            if attempt >= max_attempts:
+                raise
+            wait_s = min(15.0, 1.5 * (2 ** (attempt - 1)))
+            print(f"  [DB-RETRY {attempt}/{max_attempts}] {type(exc).__name__} sur api-cme -> reconnexion dans {wait_s:.1f}s")
+            _db_time.sleep(wait_s)
+    raise last_err
+
+
 def db_query(sql, params=None):
     payload = {"sql": sql}
     if params is not None:
         payload["params"] = params
     for attempt in range(3):
-        r = HTTP_SESS.post(f"{BASE_URL}/api/db/query", headers=HEADERS_DB, json=payload, timeout=55)
+        r = _post_db_resilient(f"{BASE_URL}/api/db/query", headers=HEADERS_DB, json=payload, timeout=55)
         if r.status_code >= 500 and attempt < 2:
             time.sleep(2 * (attempt + 1))
             continue
