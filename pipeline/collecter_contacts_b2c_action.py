@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-CME Habitat B2C — Collecteur Exclusif v12-RA (Rhone-Alpes Proprietaires Maisons Individuelles)
-Perimetre : 8 departements Rhone-Alpes (01, 07, 26, 38, 42, 69, 73, 74)
-Cible     : PARTICULIER_PUR (0 gite / 0 maison d'hotes / 0 tourisme / 0 collectif / 0 SIRET / 0 syndicat-asso)
-Plafond   : 100 credits SearchAPI max par session quotidienne
+CME Habitat B2C — Collecteur v12-RA (Rhone-Alpes Proprietaires Maisons Individuelles)
+Departements : 01, 07, 26, 38, 42, 69, 73, 74
+Objectif     : 100 contacts/jour PARTICULIER_PUR (hors gites/maisons d'hotes/tourisme/collectif/SIRET/syndicats)
+Plafond      : 100 credits SearchAPI maximum par journee
 """
 
 import argparse
@@ -48,6 +48,7 @@ RA_SET = set(RA_DEPTS)
 DEFAULT_MAX_CREDITS = 100
 TARGET_DAILY_LOT = 100
 BUFFER_COMFORT_STOP = 80
+SOFT_RUNTIME_LIMIT_SEC = 1320
 
 SEARCHAPI_URL = "https://www.searchapi.io/api/v1/search"
 BAN_URL = "https://api-adresse.data.gouv.fr/search/"
@@ -203,6 +204,10 @@ def strip_accents(s):
     return "".join(c for c in unicodedata.normalize("NFKD", str(s or "")) if not unicodedata.combining(c))
 
 
+def norm_commune_key(s):
+    return re.sub(r"[^a-z0-9]+", "", strip_accents(s).lower())
+
+
 def norm_phone(raw):
     s = re.sub(r"\(\s*0\s*\)", "", str(raw or ""))
     d = re.sub(r"\D+", "", s)
@@ -243,9 +248,10 @@ class CollectorRA:
         self.ademe_geo_fmt = "lon_lat_colon"
 
         self.cp_info = {}
+        self.commune_info = {}
         self.pmc_cols = set()
         self.jcq_cols = set()
-        self.phone_index = {}  # e164 -> dict(lot_date, statut_cible, nom_trouve, tel_sec, mail_sec, email)
+        self.phone_index = {}
 
     def db_q(self, sql_text, params=None):
         payload = {"sql": sql_text}
@@ -277,49 +283,80 @@ class CollectorRA:
             )
         }
 
-        rows_cp = self.db_q(
+        comm_rows = self.db_q(
             """
             SELECT
                 z.code_dept,
                 z.code_postal,
+                z.nom_commune,
+                COALESCE(z.population, 0) AS pop,
+                COALESCE(z.nb_dpe_maisons, 0) AS maisons,
+                COALESCE(z.nb_dpe_efg, 0) AS efg,
                 COALESCE(r.zone_climatique, CASE WHEN z.code_dept IN ('07','26') THEN 'H2' ELSE 'H1' END) AS zone_clim,
-                COALESCE(r.offre_prioritaire, CASE WHEN z.code_dept IN ('07','26') THEN 'SOLAIRE_ET_PAC_H2' ELSE 'PAC_ET_SSC_H1' END) AS offre_prio,
-                (ARRAY_AGG(z.nom_commune ORDER BY z.population DESC))[1] AS main_commune,
-                MAX(z.population) AS max_pop,
-                SUM(z.population) AS sum_pop,
-                SUM(z.nb_dpe_maisons) AS maisons,
-                SUM(z.nb_dpe_efg) AS efg,
-                ROUND((SUM(z.nb_dpe_efg) * 100.0 / NULLIF(SUM(z.nb_dpe_maisons), 0))::numeric, 1) AS pct_efg,
-                ROUND((SUM(z.nb_dpe_maisons)::numeric / NULLIF(SUM(z.population), 0)), 3) AS ratio_m
+                COALESCE(r.offre_prioritaire, CASE WHEN z.code_dept IN ('07','26') THEN 'SOLAIRE_ET_PAC_H2' ELSE 'PAC_ET_SSC_H1' END) AS offre_prio
             FROM "06_habitat_b2c"."zones_scoring_communes" z
             LEFT JOIN "06_habitat_b2c"."ref_departements_france" r ON r.code_dept = z.code_dept
             WHERE z.code_dept IN ('01','07','26','38','42','69','73','74')
-              AND z.code_postal IS NOT NULL
-            GROUP BY z.code_dept, z.code_postal, 3, 4
-            ORDER BY SUM(z.nb_dpe_efg) DESC;
+              AND z.code_postal IS NOT NULL;
             """
         )
-        for r in rows_cp:
+
+        by_cp = {}
+        for r in comm_rows:
             cp = str(r["code_postal"]).strip()
-            max_p = int(r["max_pop"] or 0)
+            cn = str(r["nom_commune"] or "").strip()
+            pop = int(r["pop"] or 0)
             maisons = int(r["maisons"] or 0)
-            ratio = float(r["ratio_m"] or 0.0)
-            is_pav = (cp not in EXCLUDED_METRO_CPS) and (max_p < 25000) and (ratio >= 0.09 or maisons >= 220)
-            self.cp_info[cp] = {
+            efg = int(r["efg"] or 0)
+            ratio_c = (maisons / pop) if pop > 0 else 0.0
+            pct_c = round((efg * 100.0 / maisons), 1) if maisons > 0 else 0.0
+            is_c_pav = (cp not in EXCLUDED_METRO_CPS) and (pop < 26000) and (ratio_c >= 0.08 or maisons >= 150)
+
+            self.commune_info[(cp, norm_commune_key(cn))] = {
+                "nom": cn,
+                "pop": pop,
+                "maisons": maisons,
+                "pct_efg": pct_c,
+                "is_pav": is_c_pav,
+            }
+
+            agg = by_cp.setdefault(cp, {
                 "dept": str(r["code_dept"]).strip(),
                 "zone": str(r["zone_clim"] or "H1"),
                 "offre": str(r["offre_prio"] or "PAC_ET_SSC_H1"),
-                "main_commune": str(r["main_commune"] or "").strip(),
-                "max_pop": max_p,
-                "maisons": maisons,
-                "pct_efg": float(r["pct_efg"] or 0.0),
-                "is_pav": is_pav,
+                "communes": [],
+                "sum_pop": 0,
+                "sum_maisons": 0,
+                "sum_efg": 0,
+                "any_pav_commune": False,
+                "max_pop": 0,
+            })
+            agg["communes"].append((pop, cn, is_c_pav))
+            agg["sum_pop"] += pop
+            agg["sum_maisons"] += maisons
+            agg["sum_efg"] += efg
+            agg["max_pop"] = max(agg["max_pop"], pop)
+            if is_c_pav:
+                agg["any_pav_commune"] = True
+
+        for cp, agg in by_cp.items():
+            agg["communes"].sort(reverse=True)
+            pav_comms = [c[1] for c in agg["communes"] if c[2]]
+            default_comm = pav_comms[0] if pav_comms else (agg["communes"][0][1] if agg["communes"] else "")
+            pct_efg = round((agg["sum_efg"] * 100.0 / agg["sum_maisons"]), 1) if agg["sum_maisons"] > 0 else 0.0
+            self.cp_info[cp] = {
+                "dept": agg["dept"],
+                "zone": agg["zone"],
+                "offre": agg["offre"],
+                "main_commune": default_comm,
+                "max_pop": agg["max_pop"],
+                "pct_efg": pct_efg,
+                "is_pav": (cp not in EXCLUDED_METRO_CPS) and agg["any_pav_commune"],
             }
 
         for r in self.db_q(
             """
-            SELECT telephone_e164, lot_date::text AS lot_date, COALESCE(statut_cible,'') AS st,
-                   COALESCE(nom_trouve,'') AS nm, COALESCE(email_trouve,'') AS em
+            SELECT telephone_e164, lot_date::text AS lot_date, COALESCE(statut_cible,'') AS st
             FROM "06_habitat_b2c"."poc_matching_contacts"
             WHERE telephone_e164 IS NOT NULL;
             """
@@ -338,39 +375,30 @@ class CollectorRA:
         self.ensure_ra_queue_replenished()
 
     def ensure_ra_queue_replenished(self):
-        rem = self.db_q(
-            """
-            SELECT COUNT(*) AS nb
-            FROM "06_habitat_b2c"."file_queries_ra_proprio"
-            WHERE statut = 'PENDING';
-            """
-        )
-        pending_nb = int((rem[0]["nb"] if rem else 0) or 0)
-        if pending_nb >= 110:
+        rem = self.db_q("SELECT COUNT(*) AS nb FROM \"06_habitat_b2c\".\"file_queries_ra_proprio\" WHERE statut = 'PENDING';")
+        if int((rem[0]["nb"] if rem else 0) or 0) >= 110:
             return
 
-        # Rechargement automatique Vague 2 par noms de communes pavillonnaires RA + emails perso
         communes = self.db_q(
             """
             SELECT code_dept, code_postal, nom_commune
             FROM "06_habitat_b2c"."zones_scoring_communes"
             WHERE code_dept IN ('01','07','26','38','42','69','73','74')
-              AND population BETWEEN 1500 AND 18000
-              AND (nb_dpe_maisons::float / NULLIF(population, 0)) >= 0.11
+              AND population BETWEEN 1200 AND 18000
+              AND (nb_dpe_maisons::float / NULLIF(population, 0)) >= 0.10
             ORDER BY nb_dpe_efg DESC
             LIMIT 320;
             """
         )
         new_q = []
-        ord_base = 5000
         for idx, c in enumerate(communes):
             cn = str(c["nom_commune"]).strip()
             cp = str(c["code_postal"] or "").strip()
             dp = str(c["code_dept"]).strip()
             if not cn or cp in EXCLUDED_METRO_CPS:
                 continue
-            q_txt = f'("{cn}" "{cp}") ("@orange.fr" OR "@wanadoo.fr" OR "@free.fr" OR "@gmail.com") ("chemin" OR "impasse" OR "route" OR "lotissement") -gite -hotes -tourisme'
-            new_q.append((ord_base + idx, "R6_commune_fai_voirie", dp, q_txt, 0))
+            q_txt = f'("{cn}" "{cp}") ("@orange.fr" OR "@wanadoo.fr" OR "@free.fr" OR "@gmail.com") ("06" OR "07" OR "04") ("chemin" OR "impasse" OR "route" OR "rue") -gite -hotes'
+            new_q.append((6000 + idx, "R5_commune_fai_voirie", dp, q_txt, 0))
 
         for i in range(0, len(new_q), 80):
             chk = new_q[i : i + 80]
@@ -385,6 +413,17 @@ class CollectorRA:
                 """,
                 flat,
             )
+
+    def is_commune_pavillonnaire(self, cp, city_name):
+        if cp in EXCLUDED_METRO_CPS:
+            return False, 0.0
+        c_hit = self.commune_info.get((cp, norm_commune_key(city_name or "")))
+        if c_hit is not None:
+            return c_hit["is_pav"], c_hit["pct_efg"]
+        cp_hit = self.cp_info.get(cp)
+        if cp_hit is not None:
+            return (cp_hit["max_pop"] < 26000 and cp_hit["is_pav"]), cp_hit["pct_efg"]
+        return False, 0.0
 
     def check_mx(self, email):
         dom = email.split("@")[-1].lower().strip()
@@ -436,11 +475,11 @@ class CollectorRA:
         return is_pro
 
     def geocode_ban(self, street_txt, cp, commune_hint):
-        q = f"{street_txt} {cp} {commune_hint}".strip() if street_txt else f"{cp} {commune_hint}".strip()
+        q = f"{street_txt} {cp}".strip() if street_txt else f"{cp} {commune_hint}".strip()
         try:
             r = self.http.get(BAN_URL, params={"q": q, "postcode": cp, "limit": 1}, timeout=6)
             feats = (r.json().get("features") or []) if r.status_code == 200 else []
-            if not feats and street_txt:
+            if not feats and street_txt and commune_hint:
                 r2 = self.http.get(BAN_URL, params={"q": f"{street_txt} {commune_hint}", "limit": 1}, timeout=6)
                 feats = (r2.json().get("features") or []) if r2.status_code == 200 else []
             if feats:
@@ -449,7 +488,7 @@ class CollectorRA:
                 coords = (f.get("geometry") or {}).get("coordinates") or [None, None]
                 res_cp = str(p.get("postcode") or "")
                 score = float(p.get("score") or 0.0)
-                if res_cp[:2] in RA_SET and score >= (0.58 if street_txt else 0.75):
+                if res_cp[:2] in RA_SET and score >= (0.56 if street_txt else 0.75):
                     return {
                         "id_ban": str(p.get("id") or ""),
                         "label": str(p.get("label") or ""),
@@ -530,7 +569,6 @@ class CollectorRA:
             if words and not any(w in BAD_NAME_WORDS for w in words):
                 return raw_n[:60], raw_n
 
-        # Recherche Prenom NOM / NOM Prenom hors texte de la rue et de la commune
         cleaned_for_pair = blk_text
         if street_str:
             cleaned_for_pair = cleaned_for_pair.replace(street_str, " ")
@@ -592,23 +630,21 @@ class CollectorRA:
             return blocks
 
         head_bytes = raw_bytes.lstrip()[:8]
-        is_real_pdf = head_bytes.startswith(b"%PDF-")
         row_candidates = []
         full_text = ""
 
-        if is_real_pdf:
+        if head_bytes.startswith(b"%PDF-"):
             try:
                 reader = pypdf.PdfReader(io.BytesIO(raw_bytes), strict=False)
                 lines_all = []
-                for pg in reader.pages[:16]:
+                for pg in reader.pages[:15]:
                     t = pg.extract_text() or ""
                     if t:
                         lines_all.extend(ln.strip() for ln in t.splitlines() if ln.strip())
                 full_text = "\n".join(lines_all)
                 for idx_l, ln in enumerate(lines_all):
                     if PHONE_RE.search(ln):
-                        win_l = " | ".join(lines_all[max(0, idx_l - 1) : min(len(lines_all), idx_l + 2)])
-                        row_candidates.append(win_l[:480])
+                        row_candidates.append(" | ".join(lines_all[max(0, idx_l - 1) : min(len(lines_all), idx_l + 2)])[:480])
             except Exception:
                 return blocks
         elif ("html" in ctype or "text" in ctype or not ctype) and not head_bytes.startswith(b"\x89PNG"):
@@ -626,7 +662,6 @@ class CollectorRA:
         else:
             return blocks
 
-        # Calculer le CP dominant de la page AVANT d'assembler les lignes tr/li/pdf
         doc_default_cp = ""
         all_cps = [c for c in RA_CP_RE.findall(full_text[:25000]) if c in self.cp_info and self.cp_info[c]["is_pav"]]
         if all_cps:
@@ -695,10 +730,8 @@ class CollectorRA:
             "notes_audit": owner["notes_audit"],
         }
         use_cols = [k for k in insert_map.keys() if k in self.pmc_cols]
-        col_sql = ", ".join(f'"{c}"' for c in use_cols)
-        ph_sql = ", ".join(["%s"] * len(use_cols))
         self.db_q(
-            f'INSERT INTO "06_habitat_b2c"."poc_matching_contacts" ({col_sql}) VALUES ({ph_sql});',
+            f'INSERT INTO "06_habitat_b2c"."poc_matching_contacts" ({", ".join(chr(34)+c+chr(34) for c in use_cols)}) VALUES ({", ".join(["%s"]*len(use_cols))});',
             [insert_map[c] for c in use_cols],
         )
         self.phone_index[tel_e164] = {"lot_date": None, "st": "PARTICULIER_PUR"}
@@ -711,7 +744,7 @@ class CollectorRA:
         if need > 0:
             buf_rows = self.db_q(
                 """
-                SELECT telephone_e164, code_dept, nom_trouve, type_telephone, email_trouve, score_confiance
+                SELECT telephone_e164, code_dept
                 FROM "06_habitat_b2c"."poc_matching_contacts"
                 WHERE lot_date IS NULL
                   AND code_dept IN ('01','07','26','38','42','69','73','74')
@@ -724,7 +757,6 @@ class CollectorRA:
                   score_confiance DESC;
                 """
             )
-            # Allocation equilibree inter-departements Rhone-Alpes (round-robin par departement)
             by_d = {d: [] for d in RA_DEPTS}
             for r in buf_rows:
                 d = str(r.get("code_dept") or "")
@@ -740,15 +772,10 @@ class CollectorRA:
             if chosen:
                 ph = ", ".join(["%s"] * len(chosen))
                 self.db_q(
-                    f"""
-                    UPDATE "06_habitat_b2c"."poc_matching_contacts"
-                    SET lot_date = %s::date
-                    WHERE telephone_e164 IN ({ph}) AND lot_date IS NULL;
-                    """,
+                    f'UPDATE "06_habitat_b2c"."poc_matching_contacts" SET lot_date = %s::date WHERE telephone_e164 IN ({ph}) AND lot_date IS NULL;',
                     [today_str] + chosen,
                 )
 
-        # Calcul des metriques finales du jour pour journal_collecte_quotidienne
         st_rows = self.db_q(
             """
             SELECT
@@ -780,9 +807,7 @@ class CollectorRA:
         _, tampon_after = self.count_today_and_buffer(today_str)
         rem_q = self.db_q("SELECT COUNT(*) AS nb FROM \"06_habitat_b2c\".\"file_queries_ra_proprio\" WHERE statut = 'PENDING';")
         restant_web = int((rem_q[0]["nb"] if rem_q else 0) or 0)
-
-        rep_parts = [f"{r['canal'] or 'RA'}:{r['nb']}" for r in src_rows]
-        rep_str = ", ".join(rep_parts) + f" | DeptsRA:{st.get('nb_depts', 0)} | TamponRA:{tampon_after}"
+        rep_str = ", ".join(f"{r['canal'] or 'RA'}:{r['nb']}" for r in src_rows) + f" | DeptsRA:{st.get('nb_depts', 0)} | TamponRA:{tampon_after}"
         duree = round(time.time() - t_start, 1)
 
         if not self.dry_run and "run_date" in self.jcq_cols:
@@ -828,6 +853,18 @@ class CollectorRA:
         today_str = datetime.datetime.now(PARIS_TZ).strftime("%Y-%m-%d")
         self.bootstrap()
 
+        spent_rows = self.db_q(
+            'SELECT COALESCE(credits_searchapi, 0) AS cr FROM "06_habitat_b2c"."journal_collecte_quotidienne" WHERE run_date = %s::date;',
+            [today_str],
+        )
+        already_spent = int((spent_rows[0]["cr"] if spent_rows else 0) or 0)
+        if not self.dry_run and already_spent >= self.max_credits:
+            print(f"[SKIP_PLAFOND_QUOTIDIEN] {already_spent}/{self.max_credits} credits deja consommes le {today_str}.")
+            self.allocate_daily_lot_and_log(today_str, 0, t_start)
+            return
+        if not self.dry_run:
+            self.max_credits = max(1, self.max_credits - already_spent)
+
         lot_init, buf_init = self.count_today_and_buffer(today_str)
         pending = self.db_q(
             """
@@ -841,12 +878,13 @@ class CollectorRA:
         )
         print(
             f"[INIT V12-RA] Date={today_str} | CP_RA={len(self.cp_info)} (pav={sum(1 for v in self.cp_info.values() if v['is_pav'])}) | "
-            f"Lot_Actuel={lot_init} | Tampon_RA={buf_init} | Requetes_pretes={len(pending)} | Max_Credits={self.max_credits} | DryRun={self.dry_run}"
+            f"Communes_RA={len(self.commune_info)} | Lot_Actuel={lot_init} | Tampon_RA={buf_init} | "
+            f"Requetes_pretes={len(pending)} | Max_Credits={self.max_credits} | DryRun={self.dry_run}"
         )
 
         if self.dry_run:
             for q in pending[:5]:
-                print(f"  [DRY-RUN APERCU FILE] [{q['code_dept']}|{q['canal']}] {q['query_text']}")
+                print(f"  [DRY-RUN APERCU] [{q['code_dept']}|{q['canal']}] {q['query_text']}")
             return
 
         credits_used = 0
@@ -855,8 +893,11 @@ class CollectorRA:
         q_idx = 0
 
         while q_idx < len(pending) and credits_used < self.max_credits:
+            if (time.time() - t_start) > SOFT_RUNTIME_LIMIT_SEC:
+                print("  [STOP TEMPS] Garde-fou duree atteint, allocation immediate du lot.")
+                break
             if (lot_init + buf_init + new_owners_total) >= (TARGET_DAILY_LOT + BUFFER_COMFORT_STOP):
-                print("  [STOP CONFORT] Lot quotidien 100 + reserve tampon 80 atteints avant plafond credits.")
+                print("  [STOP CONFORT] Lot 100 + reserve 80 atteints avant plafond credits.")
                 break
 
             q_item = pending[q_idx]
@@ -973,10 +1014,14 @@ class CollectorRA:
                     if cp in EXCLUDED_METRO_CPS:
                         continue
 
+                    commune_final = (ban["city"] if ban and ban["city"] else c_meta["main_commune"]) or "Rhône-Alpes"
+                    is_comm_pav, comm_pct_efg = self.is_commune_pavillonnaire(cp, commune_final)
+                    pct_efg_final = comm_pct_efg if comm_pct_efg > 0 else c_meta["pct_efg"]
+
                     ademe = self.check_ademe_maison(ban)
                     if ademe["mode"] == "collectif_exclu":
                         continue
-                    if not c_meta["is_pav"] and ademe["mode"] != "exact_ban":
+                    if not is_comm_pav and ademe["mode"] != "exact_ban":
                         continue
 
                     if street_str and self.check_sirene_pro(street_str, cp):
@@ -984,7 +1029,6 @@ class CollectorRA:
                     if sirene_name_q and self.check_sirene_pro(sirene_name_q, cp):
                         continue
 
-                    commune_final = (ban["city"] if ban and ban["city"] else c_meta["main_commune"]) or "Rhône-Alpes"
                     nom_final = disp_name or f"Propriétaire — {commune_final}"
                     addr_final = ban["label"] if ban else f"{cp} {commune_final}"
                     real_ban = ban["id_ban"] if ban else ""
@@ -1007,7 +1051,7 @@ class CollectorRA:
                     else:
                         ademe_str = "ADEME=pas_de_dpe"
 
-                    notes_audit = f"BAN={real_ban or 'NA'} | {ademe_str} | {commune_final} ({c_meta['pct_efg']}%) | {lnk[:220]}"
+                    notes_audit = f"BAN={real_ban or 'NA'} | {ademe_str} | {commune_final} ({pct_efg_final}%) | {lnk[:220]}"
 
                     saved = self.save_owner({
                         "unique_ban_key": f"{real_ban or ('RA_' + cp)}#{main_ph['digits'][-6:]}",
@@ -1031,16 +1075,12 @@ class CollectorRA:
                         q_retained += 1
                         new_owners_total += 1
 
-            self.db_q(
-                """
-                UPDATE "06_habitat_b2c"."file_queries_ra_proprio"
-                SET statut = 'DONE', nb_retenus = %s, tested_at = CURRENT_TIMESTAMP
-                WHERE id = %s;
-                """,
-                [q_retained, q_id],
-            )
+            if q_id > 0:
+                self.db_q(
+                    "UPDATE \"06_habitat_b2c\".\"file_queries_ra_proprio\" SET statut='DONE', nb_retenus=%s, tested_at=CURRENT_TIMESTAMP WHERE id=%s;",
+                    [q_retained, q_id],
+                )
 
-            # Si la page 1 Google est tres riche (>= 2 proprietaires), programmer immediatement la page 2 (start=20)
             if start_off == 0 and q_retained >= 2:
                 self.db_q(
                     """

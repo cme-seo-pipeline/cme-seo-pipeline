@@ -23,7 +23,7 @@ on:
 
 jobs:
   collecter_b2c:
-    if: ${{ false }} # PAUSE_OPERATEUR_20261228
+    if: ${{ false }} # PAUSE_AUTRE_SCRAPING_20261228
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
