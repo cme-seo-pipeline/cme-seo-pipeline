@@ -113,7 +113,7 @@ BLOCK_VETO_RE = re.compile(
     r"appartements?|apparts?|appts?|studios?|duplex|triplex|lofts?|[tf][123]\b|immeubles?|copropri[ée]t[ée]s?|"
     r"1er\s+[ée]tage|2[eè]me\s+[ée]tage|3[eè]me\s+[ée]tage|[ée]tage\s+\d|rez[-\s]de[-\s]chauss[ée]e|\brdc\b|"
     r"b[âa]timent\s+[a-z0-9]|escalier\s+[a-z0-9]|hlm|opac|"
-    r"si[èe]ge\s+social|si[èe]ge\s*:|\bpdt\b|pr[ée]sident(?:\(e\))?\s*:|vice[-\s]pr[ée]sident|tr[ée]sorier|"
+    r"si[èe]ge\s+social|si[èe]ge\s*:|\bpdte?\b|pr[ée]sident(?:e|s|\(e\))?\b|vice[-\s]pr[ée]sident|tr[ée]sorier|"
     r"association\s+loi\s+1901|amicale\s+|comit[ée]\s+des\s+f[êe]tes|comit[ée]\s+bouliste|cotisation|adh[ée]sion|"
     r"entra[îi]nement|b[ée]n[ée]vole|p[ée]tanque|twirling|aviron|chorale|fanfare|secourisme|ssuap|"
     r"secr[ée]tariat\s+de\s+mairie|horaires\s+d['’]ouverture|h[ôo]tel\s+de\s+ville|t[ée]l\.?\s*mairie|"
@@ -141,7 +141,7 @@ ORG_EMAIL_SUBSTR_RE = re.compile(
     r"president|bureau|tresorier|secretaire|syndic|agence|cabinet|ccas|ecole|service|support|"
     r"boutique|atelier|ferme|chalet|gite|hotes?|taxi|vtc|immo|auto|moto|deco|photo|coach|yoga|spa|te|mel|tel)(?:$|[._\-\d])|"
     r"(mairie|ville-|agglo|tourisme|gite|chambrehote|maisonhote|chalet|camping|hotel|auberge|cabane|roulotte|"
-    r"fermede|laferme|fromagerie|miellerie|elevage|vigneron|traiteur|boulanger|patisser|resto|pizza|snack|"
+    r"fermede|laferme|fromag|mieller|rucher|verger|brebi|chevr|maraich|biopilat|bioferme|elevage|vigneron|traiteur|boulanger|patisser|resto|pizza|snack|"
     r"alpitaxi|taxi|vtc|ambulance|transport|garage|carross|depann|artisan|plomberie|menuiserie|maconnerie|"
     r"electric|chauffag|renov|paysag|elagage|nettoyage|coiff|esthet|beaute|massage|therap|sophro|hypno|naturo|"
     r"osteo|kine|infirm|clinique|veterin|avocat|notaire|architect|consult|ethique|rythme|"
@@ -153,10 +153,12 @@ ORG_EMAIL_SUBSTR_RE = re.compile(
 )
 
 ROLE_OR_PRO_NAME_RE = re.compile(
-    r"\b(Pdt|Si[èe]ge|Pr[ée]sident|Tr[ée]sorier|Secr[ée]taire|Contact|Mairie|Association|Club|"
+    r"(\b(Pdte?|Si[èe]ge|Pr[ée]sident(?:e|s|es)?|Pr[ée]sid\w*|Tr[ée]sori(?:er|[èe]re)|Secr[ée]taire|Contact|Mairie|Association|Club|"
     r"SARL|SAS|SASU|EURL|SCI|GAEC|EARL|ETS|[ÉE]tablissements?|Cabinet|Clinique|Docteur|Dr\.?|"
     r"Atelier|Garage|Restaurant|Boulangerie|Boucherie|Pharmacie|Ferme|Domaine|Ch[âa]teau|G[îi]te|Chalet|"
-    r"Taxi|VTC|Transport|Secours|A\s+la\s+|Aux\s+|Chez\s+la\s+|Boutique|Salon|Agence|Syndic|Notaire|Avocat|Artisan)\b",
+    r"Taxi|VTC|Transport|Secours|Auratec|A\s+la\s+|Aux\s+|Chez\s+la\s+|Boutique|Salon|Agence|Syndic|Notaire|Avocat|Artisan)\b|"
+    r"\s+(?:Pr|Pd|Pdt|Pdte|Pr[ée]s\w*)$|"
+    r"\b[A-Za-zÀ-ÿ]{3,}(?:tech|elec|immo|renov|telecom|services|concept|systeme?s?|assur|compta|transports)\b)",
     re.I,
 )
 
