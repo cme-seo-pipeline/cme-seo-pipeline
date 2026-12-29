@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-CME Habitat B2C — Collecteur Industriel v13.1-RA (Rhone-Alpes Proprietaires Maisons Individuelles)
+CME Habitat B2C — Collecteur Industriel v13.2-RA (Rhone-Alpes Proprietaires Maisons Individuelles)
 Departements : 01, 07, 26, 38, 42, 69, 73, 74 (hors villes-centres denses)
-Architecture : curl_cffi (TLS Chrome) + selectolax + PyMuPDF geometrique + SIRENE/RNA V13 + ADEME 45m
-Compatibilite: PostgreSQL SUBSTR universel + format notes_audit 100% aligne Google Sheets Apps Script
+Architecture : File rotative gratuite 118000.fr (patronymes regionaux RA) + SearchAPI FAI residentiel
+Qualite      : SIRENE/RNA V13 + ADEME 45m + Verrou Identite Humaine Webmail (anti micro-pro ND)
 """
 
 import argparse
@@ -48,8 +48,9 @@ RA_SET = set(RA_DEPTS)
 
 DEFAULT_MAX_CREDITS = 100
 TARGET_DAILY_LOT = 100
-BUFFER_COMFORT_STOP = 80
+BUFFER_COMFORT_STOP = 90
 SOFT_RUNTIME_LIMIT_SEC = 1320
+BATCH_118000_PER_RUN = 150
 
 SEARCHAPI_URL = "https://www.searchapi.io/api/v1/search"
 BAN_URL = "https://api-adresse.data.gouv.fr/search/"
@@ -82,7 +83,6 @@ SKIP_DOMAINS = (
     "legifrance.gouv.fr", "service-public.fr", "data.gouv.fr", "wikipedia.org",
 )
 
-# Rejet amont sur segments d'URL resolue (ancrage par separateurs pour ne pas bloquer 'pelussin' ou 'transport')
 URL_VETO_RE = re.compile(
     r"(google\.com/goto|producloire|cbd\d+|bouliste|petanque|twirling|"
     r"(?:^|[/\-_.])(commerces?|entreprises?|artisans?|professionnels?|annuaire[-_]?pro|annuaire[-_]?econom\w*|"
@@ -90,7 +90,7 @@ URL_VETO_RE = re.compile(
     r"liste[-_]?asso\w*|clubs?|syndicats?|conseil[-_]?municipal|elus|mentions[-_]?legales|"
     r"politique[-_]?de[-_]?confidentialite|rgpd|cgv|cgu|gites?|chambres?[-_]?d?[-_]?hotes?|"
     r"maisons?[-_]?d?[-_]?hotes?|meubles?[-_]?de?[-_]?tourisme|office[-_]?de?[-_]?tourisme|"
-    r"campings?|hebergements?[-_]?touristiques?|locations?[-_]?saisonnieres?|vacances)(?:$|[/\-_.\d]))",
+    r"campings?|chalets?|hebergements?[-_]?touristiques?|locations?[-_]?saisonnieres?|vacances)(?:$|[/\-_.\d]))",
     re.I,
 )
 
@@ -101,21 +101,21 @@ PAGE_TITLE_VETO_RE = re.compile(
     r"annuaire\s+des\s+commer[çc]ants|commerces?\s+et\s+services|commerces?\s+et\s+artisans|"
     r"commerces?\s*,?\s*services?\s+et\s+entreprises|annuaire\s+des\s+entreprises|annuaire\s+[ée]conomique|"
     r"producteurs?\s+locaux|vente\s+directe\s+[àa]\s+la\s+ferme|conseil\s+municipal|mentions\s+l[ée]gales|"
-    r"comit[ée]\s+bouliste|clubs?\s+sportifs?)\b",
+    r"comit[ée]\s+bouliste|clubs?\s+sportifs?|taxis?\b)\b",
     re.I,
 )
 
 BLOCK_VETO_RE = re.compile(
     r"\b(g[îi]tes?|chambres?\s+d['’\s]h[ôo]tes?|maisons?\s+d['’\s]h[ôo]tes?|tables?\s+d['’\s]h[ôo]tes?|"
     r"meubl[ée]s?\s+de\s+tourisme|touristiques?|taxe\s+de\s+s[ée]jour|saisonni[èe]res?|vacances|nuit[ée]es?|"
-    r"b\s*&\s*b|airbnb|abritel|cl[ée]vacances|campings?|h[ôo]tels?|auberges?|roulottes?|cabanes?|yourtes?|"
-    r"spas?\s+privatif|jacuzzi|"
+    r"b\s*&\s*b|airbnb|abritel|cl[ée]vacances|campings?|h[ôo]tels?|auberges?|chalets?|roulottes?|cabanes?|yourtes?|"
+    r"spas?\s+privatif|jacuzzi|taxis?\b|vtc\b|"
     r"appartements?|apparts?|appts?|studios?|duplex|triplex|lofts?|[tf][123]\b|immeubles?|copropri[ée]t[ée]s?|"
     r"1er\s+[ée]tage|2[eè]me\s+[ée]tage|3[eè]me\s+[ée]tage|[ée]tage\s+\d|rez[-\s]de[-\s]chauss[ée]e|\brdc\b|"
     r"b[âa]timent\s+[a-z0-9]|escalier\s+[a-z0-9]|hlm|opac|"
     r"si[èe]ge\s+social|si[èe]ge\s*:|\bpdt\b|pr[ée]sident(?:\(e\))?\s*:|vice[-\s]pr[ée]sident|tr[ée]sorier|"
     r"association\s+loi\s+1901|amicale\s+|comit[ée]\s+des\s+f[êe]tes|comit[ée]\s+bouliste|cotisation|adh[ée]sion|"
-    r"entra[îi]nement|b[ée]n[ée]vole|p[ée]tanque|twirling|aviron|chorale|fanfare|"
+    r"entra[îi]nement|b[ée]n[ée]vole|p[ée]tanque|twirling|aviron|chorale|fanfare|secourisme|ssuap|"
     r"secr[ée]tariat\s+de\s+mairie|horaires\s+d['’]ouverture|h[ôo]tel\s+de\s+ville|t[ée]l\.?\s*mairie|"
     r"accueil\s+mairie|service\s+urbanisme|ccas|gendarmerie|police\s+municipale|maison\s+des\s+associations|"
     r"siret|siren|\brcs\b|\btva\s+intra|\bsarl\b|\bsasu?\b|\beurl\b|\bsci\b|\bgaec\b|\bearl\b|\bscea\b|\bscop\b|"
@@ -125,34 +125,95 @@ BLOCK_VETO_RE = re.compile(
     re.I,
 )
 
-PERSONAL_DOMAINS = {
+FAI_RESIDENTIAL_DOMAINS = {
     "orange.fr", "wanadoo.fr", "free.fr", "sfr.fr", "neuf.fr", "club-internet.fr",
     "laposte.net", "bbox.fr", "numericable.fr", "aliceadsl.fr", "cegetel.net",
+}
+GLOBAL_WEBMAIL_DOMAINS = {
     "gmail.com", "hotmail.fr", "hotmail.com", "outlook.fr", "outlook.com",
     "yahoo.fr", "yahoo.com", "live.fr", "icloud.com", "protonmail.com", "proton.me",
 }
+PERSONAL_DOMAINS = FAI_RESIDENTIAL_DOMAINS | GLOBAL_WEBMAIL_DOMAINS
 
-ORG_EMAIL_LOCAL_RE = re.compile(
-    r"(^(mairie|contact|accueil|secretariat|urbanisme|infos?|information|communication|webmaster|"
-    r"admin|dpo|rgpd|direction|reservation|syndic|agence|cabinet|etude|notaire|ccas|ecole|"
-    r"bibliotheque|police|technique|compta|commercial|service|support|president|bureau|tresorier|"
-    r"secretaire|boutique|atelier|ferme|domaine|garage|salon|clinique|te|mel|tel)$|"
-    r"(mairie|ville-|agglo|tourisme|gite|hote|bnb|vacance|camping|hotel|cfdt|cgt|unsa|fsu|fnsea|"
-    r"syndicat|ulrtt|asso|amicale|comite|club|twirling|nordique|aviron|potier|rayonvert|horizon|"
-    r"tennis|foot|rugby|basket|hand|volley|judo|karate|cyclo|petanque|boule|chasse|acca|peche|"
-    r"chorale|musique|harmonie|theatre|danse|paroisse|diocese|secours|rotary|lions|fcpe|apel|"
-    r"mjc|foyer|pompier|rando|ski|velo|gym|yoga|sport|festival|gaec|earl|sarl|sas|immo|"
-    r"artisan|plomberie|menuiserie|maconnerie|garage|boulangerie|traiteur|fromagerie|miellerie))",
+# Sous-chaines d'activite pro / asso / tourisme interdites dans la partie locale d'un email (sans collision patronymes)
+ORG_EMAIL_SUBSTR_RE = re.compile(
+    r"((?:^|[._\-])(pro|asso|assos|club|mairie|contact|accueil|secretariat|urbanisme|infos?|admin|"
+    r"president|bureau|tresorier|secretaire|syndic|agence|cabinet|ccas|ecole|service|support|"
+    r"boutique|atelier|ferme|chalet|gite|hotes?|taxi|vtc|immo|auto|moto|deco|photo|coach|yoga|spa|te|mel|tel)(?:$|[._\-\d])|"
+    r"(mairie|ville-|agglo|tourisme|gite|chambrehote|maisonhote|chalet|camping|hotel|auberge|cabane|roulotte|"
+    r"fermede|laferme|fromagerie|miellerie|elevage|vigneron|traiteur|boulanger|patisser|resto|pizza|snack|"
+    r"alpitaxi|taxi|vtc|ambulance|transport|garage|carross|depann|artisan|plomberie|menuiserie|maconnerie|"
+    r"electric|chauffag|renov|paysag|elagage|nettoyage|coiff|esthet|beaute|massage|therap|sophro|hypno|naturo|"
+    r"osteo|kine|infirm|clinique|veterin|avocat|notaire|architect|consult|ethique|rythme|"
+    r"cfdt|cgt|unsa|fsu|fnsea|syndicat|ulrtt|ssuap|secours|pompier|association|amicale|comite|"
+    r"twirling|nordique|aviron|potier|rayonvert|horizon|tennis|foot|rugby|basket|hand|volley|judo|karate|"
+    r"cyclo|petanque|bouliste|chasse|acca|peche|chorale|musique|harmonie|theatre|danse|paroisse|diocese|"
+    r"rotary|lions|fcpe|apel|soudesecoles|mjc|foyer|rando|velo|gym|sport|festival|gaec|earl|sarl|sasu?))",
     re.I,
 )
 
 ROLE_OR_PRO_NAME_RE = re.compile(
     r"\b(Pdt|Si[èe]ge|Pr[ée]sident|Tr[ée]sorier|Secr[ée]taire|Contact|Mairie|Association|Club|"
     r"SARL|SAS|SASU|EURL|SCI|GAEC|EARL|ETS|[ÉE]tablissements?|Cabinet|Clinique|Docteur|Dr\.?|"
-    r"Atelier|Garage|Restaurant|Boulangerie|Boucherie|Pharmacie|Ferme|Domaine|Ch[âa]teau|G[îi]te|"
-    r"A\s+la\s+|Aux\s+|Chez\s+la\s+|Boutique|Salon|Agence|Syndic|Notaire|Avocat|Artisan)\b",
+    r"Atelier|Garage|Restaurant|Boulangerie|Boucherie|Pharmacie|Ferme|Domaine|Ch[âa]teau|G[îi]te|Chalet|"
+    r"Taxi|VTC|Transport|Secours|A\s+la\s+|Aux\s+|Chez\s+la\s+|Boutique|Salon|Agence|Syndic|Notaire|Avocat|Artisan)\b",
     re.I,
 )
+
+# Prenoms humains francais courants (normalises sans accents) pour valider les webmails @gmail/@outlook/@yahoo
+HUMAN_FIRSTNAMES = {
+    "abel", "adeline", "adrien", "agathe", "agnes", "ahmed", "aimable", "aime", "alain", "albert",
+    "alex", "alexandra", "alexandre", "alexia", "alexis", "alice", "aline", "alix", "alphonse", "amandine",
+    "amelie", "amina", "anaelle", "anais", "andre", "andree", "ange", "angele", "angelique", "angie",
+    "anissa", "anita", "anna", "anne", "annemarie", "annette", "annie", "annick", "anthony", "antoine",
+    "antoinette", "antonin", "ariane", "armand", "armelle", "arnaud", "arthur", "astrid", "aubert", "aude",
+    "audrey", "augustin", "aurelie", "aurelien", "aurore", "axel", "axelle", "aymeric", "baptiste", "barbara",
+    "bastien", "beatrice", "bekkaye", "benedicte", "benjamin", "benoit", "bernadette", "bernard", "bertrand",
+    "blandine", "boris", "brigitte", "bruno", "camille", "carine", "carla", "carlos", "carole", "caroline",
+    "cassandra", "catherine", "cecile", "cedric", "celeste", "celia", "celine", "chafik", "chantal", "charles",
+    "charlotte", "chloe", "christel", "christelle", "christian", "christiane", "christine", "christophe",
+    "claire", "clara", "claude", "claudette", "claudine", "claudio", "clement", "clementine", "clothilde",
+    "colette", "coline", "constance", "coral", "coralie", "corentin", "corinne", "cyril", "cyrille", "damien",
+    "daniel", "danielle", "dany", "david", "delphine", "denis", "denise", "didier", "dimitri", "dominique",
+    "dorian", "dorothee", "eddy", "edith", "edmond", "edouard", "edwige", "eleonore", "eliane", "elie",
+    "elisabeth", "elise", "elodie", "eloise", "elsa", "emilie", "emilien", "emma", "emmanuel", "emmanuelle",
+    "enzo", "eric", "ernest", "estelle", "etienne", "eugene", "eva", "eve", "evelyne", "fabien", "fabienne",
+    "fabrice", "fanny", "farid", "fatima", "felix", "fernand", "flavie", "flavien", "flore", "florence",
+    "florian", "florianne", "francis", "franck", "francois", "francoise", "fred", "frederic", "frederique",
+    "gabriel", "gabrielle", "gael", "gaelle", "gaetan", "gaspard", "gaston", "gauthier", "genevieve",
+    "geoffrey", "georges", "georgette", "gerald", "geraldine", "gerard", "germain", "ghislain", "ghislaine",
+    "gilbert", "gilberte", "gilles", "ginette", "gisele", "gregoire", "gregory", "guillaume", "guy", "gwenael",
+    "gwenaelle", "gwendoline", "hakim", "hamid", "hassan", "helene", "henri", "henriette", "herve", "hicham",
+    "hubert", "hugo", "hugues", "ines", "ingrid", "irene", "iris", "isabelle", "ivan", "jacqueline", "jacques",
+    "jade", "jamal", "jean", "jeanclaude", "jeanfrancois", "jeanlouis", "jeanluc", "jeanmarc", "jeanmarie",
+    "jeanmichel", "jeanpaul", "jeanpierre", "jeanne", "jeannine", "jeremie", "jeremy", "jero", "jerome",
+    "jessica", "joachim", "jocelyne", "joel", "joelle", "johan", "johann", "johanna", "john", "jonathan",
+    "jordan", "jose", "joseph", "josephine", "josette", "josiane", "judith", "jules", "julia", "julie",
+    "julien", "juliette", "justin", "justine", "amel", "kamel", "karim", "karima", "karine", "kathia", "katia",
+    "kevin", "laetitia", "laura", "laure", "laurence", "laurent", "lea", "leila", "leo", "leon", "leonie",
+    "lilian", "liliane", "linda", "lionel", "lise", "loic", "lois", "lola", "louis", "louise", "luc", "lucas",
+    "lucette", "lucie", "lucien", "lucienne", "lucile", "ludovic", "lydie", "maeva", "magali", "magalie",
+    "malik", "malika", "manon", "manuel", "marc", "marcel", "marcelle", "margaux", "marguerite", "maria",
+    "mariam", "marianne", "marie", "mariechristine", "marieclaire", "mariefrance", "marielaure", "marietherese",
+    "marielle", "marina", "marine", "mario", "marion", "marius", "marlene", "marthe", "martial", "martin",
+    "martine", "maryline", "maryse", "maryvonne", "mateo", "mathias", "mathieu", "mathilde", "matthieu",
+    "maud", "maurice", "max", "maxence", "maxime", "medhi", "mehdi", "melanie", "melissa", "michael", "michel",
+    "michele", "micheline", "mickael", "milene", "mireille", "mohamed", "monique", "morgan", "morgane",
+    "mourad", "muriel", "murielle", "myriam", "abil", "nadege", "nadia", "nadine", "najat", "natalie",
+    "natacha", "nathalie", "nathan", "nelly", "nicolas", "nicole", "nina", "noel", "noelle", "noemie", "nora",
+    "norbert", "odette", "odile", "olivier", "ophelie", "pascal", "pascale", "patrice", "patricia", "patrick",
+    "paul", "paule", "paulette", "pauline", "peggy", "philippe", "pierre", "pierrealain", "pierrette",
+    "pierrick", "quentin", "rachid", "rachida", "rafael", "raphael", "raphaelle", "raymond", "raymonde",
+    "rebecca", "regine", "regis", "remi", "remy", "renaud", "rene", "renee", "richard", "robert", "robin",
+    "rodolphe", "roger", "roland", "romain", "romuald", "rosalie", "rose", "roselyne", "roxane", "sabine",
+    "sabrina", "said", "salima", "samia", "samir", "samuel", "sandra", "sandrine", "sara", "sarah", "sebastien",
+    "segolene", "serge", "severine", "simon", "simone", "sofiane", "solange", "solene", "sonia", "sophie",
+    "stanislas", "stephane", "stephanie", "suzanne", "sylvain", "sylvestre", "sylviane", "sylvie", "tanguy",
+    "tatiana", "theo", "therese", "thibaud", "thibault", "thibaut", "thierry", "thomas", "timothee", "tristan",
+    "valentin", "valentine", "valerie", "vanessa", "veronique", "victor", "victoria", "vincent", "violaine",
+    "virginie", "viviane", "william", "wilfried", "xavier", "yann", "yannick", "yasmina", "yasmine", "yohan",
+    "yolande", "youcef", "youssef", "yvan", "yves", "yvette", "yvonne", "zacharie", "zoe",
+}
 
 STREET_TYPES_STOP = {
     "rue", "chemin", "che", "route", "rte", "impasse", "imp", "allee", "all",
@@ -170,15 +231,83 @@ BAD_NAME_WORDS = {
     "service", "accueil", "secretariat", "urbanisme", "location", "vente", "particulier",
     "impasse", "chemin", "route", "avenue", "boulevard", "place", "allee", "saint", "sainte",
     "pdt", "siege", "contact", "president", "tresorier", "club", "amicale", "syndicat",
-    "sarl", "sas", "gaec", "earl", "ferme", "atelier", "garage", "domaine", "commerce",
+    "sarl", "sas", "gaec", "earl", "ferme", "atelier", "garage", "domaine", "commerce", "chalet", "taxi",
 }
 
-RA_TOP_SURNAMES_118000 = [
-    "Martin", "Bernard", "Thomas", "Petit", "Robert", "Richard", "Durand", "Dubois",
-    "Moreau", "Laurent", "Simon", "Michel", "Lefebvre", "Leroy", "Roux", "David",
-    "Bertrand", "Morel", "Fournier", "Girard", "Bonnet", "Dupont", "Lambert", "Fontaine",
-    "Rousseau", "Vincent", "Faure", "Blanc", "Guerin", "Boyer", "Garnier", "Chevalier",
-    "Gauthier", "Perrin", "Robin", "Rey", "Roche", "Brun", "Vial", "Chabert",
+# 320 Patronymes regionaux Rhone-Alpes (A -> Z) repartis sur les 8 departements (01, 07, 26, 38, 42, 69, 73, 74)
+REGIONAL_SURNAMES_RA = [
+    # 01 - Ain / Bresse / Bugey / Dombes
+    ("01", "Chanel"), ("01", "Convert"), ("01", "Janin"), ("01", "Goy"), ("01", "Prost"),
+    ("01", "Gonnet"), ("01", "Vercher"), ("01", "curtet"), ("01", "Perret"), ("01", "poncet"),
+    ("01", "Guichard"), ("01", "Joly"), ("01", "Picard"), ("01", "Colomb"), ("01", "Chapuis"),
+    ("01", "Mercier"), ("01", "Pelletier"), ("01", "Renaud"), ("01", "Vallet"), ("01", "Villard"),
+    ("01", "jaillet"), ("01", "gavand"), ("01", "berry"), ("01", "buisson"), ("01", "guillermin"),
+    ("01", "perdrix"), ("01", "charvet"), ("01", "morel"), ("01", " Tardy"), ("01", "roland"),
+    ("01", "billon"), ("01", "michaud"), ("01", "paccard"), ("01", "jacquet"), ("01", "guillon"),
+    ("01", "besson"), ("01", "carron"), ("01", "cotton"), ("01", "ecoiffier"), ("01", "humbert"),
+    # 07 - Ardeche / Vivarais
+    ("07", "Jouve"), ("07", "Eyraud"), ("07", "Liotard"), ("07", "Marcon"), ("07", "Therond"),
+    ("07", "Rostaing"), ("07", "Bancel"), ("07", "Fournel"), ("07", "Riou"), ("07", "Serre"),
+    ("07", "Chabert"), ("07", "Vernet"), ("07", "prat"), ("07", "Eldin"), ("07", "testud"),
+    ("07", "charre"), ("07", "blachere"), ("07", "chaze"), ("07", "leynaud"), ("07", "roche"),
+    ("07", "faure"), ("07", "moulin"), ("07", "vallon"), ("07", "vidal"), ("07", "vincent"),
+    ("07", "almeras"), ("07", "astier"), ("07", "boissin"), ("07", "bouvier"), ("07", "chalencon"),
+    ("07", "champetier"), ("07", "charbonnier"), ("07", "chevalier"), ("07", "clauzel"), ("07", "comte"),
+    ("07", "couderc"), ("07", "croze"), ("07", "duplan"), ("07", "fargier"), ("07", "garnier"),
+    # 26 - Drome / Valentinois / Baronnies
+    ("26", "Rouit"), ("26", "Reynaud"), ("26", "Combe"), ("26", "Rivier"), ("26", "Rousset"),
+    ("26", "Barnier"), ("26", "Boyer"), ("26", "Brun"), ("26", "Chaix"), ("26", "Clavel"),
+    ("26", "Courtois"), ("26", "Eynard"), ("26", "Favier"), ("26", "Ferrand"), ("26", "Giraud"),
+    ("26", "Grange"), ("26", "Jourdan"), ("26", "Lombard"), ("26", "Martel"), ("26", "Monier"),
+    ("26", "Morand"), ("26", "Ollivier"), ("26", "Pascal"), ("26", "Perrier"), ("26", "Perrin"),
+    ("26", "Pichon"), ("26", "Rambaud"), ("26", "Rey"), ("26", "Richaud"), ("26", "Roux"),
+    ("26", "Sauvage"), ("26", "Tournier"), ("26", "Vacher"), ("26", "Vignon"), ("26", "Vivier"),
+    ("26", "allard"), ("26", "arnaud"), ("26", "bellier"), ("26", "berard"), ("26", "bonnet"),
+    # 38 - Isere / Dauphine / Gresivaudan
+    ("38", "Rabilloud"), ("38", "Revol"), ("38", "Magnin"), ("38", "Guillot"), ("38", "Sibille"),
+    ("38", "Vial"), ("38", "veyret"), ("38", "Bally"), ("38", "Berthier"), ("38", "Blanc"),
+    ("38", "Bret"), ("38", "Carlin"), ("38", "Carrier"), ("38", "Chuzel"), ("38", "Cottin"),
+    ("38", "Drevet"), ("38", "Emery"), ("38", "Falcoz"), ("38", "Flandin"), ("38", "Gaillard"),
+    ("38", "Galland"), ("38", "Genin"), ("38", "Gerbier"), ("38", "Giroud"), ("38", "Guillet"),
+    ("38", "Jay"), ("38", "Jullien"), ("38", "Lacroix"), ("38", "Micolet"), ("38", "Mollard"),
+    ("38", "Monnet"), ("38", "nivelon"), ("38", "Perrot"), ("38", "Piot"), ("38", "Rajon"),
+    ("38", "Repellin"), ("38", "Rivat"), ("38", "Riviere"), ("38", "Rolland"), ("38", "Simiand"),
+    # 42 - Loire / Forez / Roannais
+    ("42", "Gagnaire"), ("42", "Crozet"), ("42", "Mazodier"), ("42", "Peyrard"), ("42", "Girerd"),
+    ("42", "Fanget"), ("42", "Duranton"), ("42", "Sabatier"), ("42", "Terrasse"), ("42", "Vray"),
+    ("42", "Badoil"), ("42", "Barou"), ("42", "Berlier"), ("42", "Bonnefoy"), ("42", "Bory"),
+    ("42", "Bruyas"), ("42", "cellier"), ("42", "Chambon"), ("42", "Chazelle"), ("42", "Chollet"),
+    ("42", "Delorme"), ("42", "Deschamps"), ("42", "Dumas"), ("42", "Dupuy"), ("42", "epalle"),
+    ("42", "Fayolle"), ("42", "Forez"), ("42", "fournier"), ("42", "Goutte"), ("42", "Grand"),
+    ("42", "Granger"), ("42", "Laval"), ("42", "Levet"), ("42", "Mathevet"), ("42", "Montagnier"),
+    ("42", "Montet"), ("42", "poyet"), ("42", "Plotton"), ("42", "Thizy"), ("42", "Verney"),
+    # 69 - Rhone / Beaujolais / Monts du Lyonnais
+    ("69", "Guigal"), ("69", "Dumoulin"), ("69", "Lapierre"), ("69", "Meunier"), ("69", "Poirier"),
+    ("69", "Benoit"), ("69", "Berger"), ("69", "Bertrand"), ("69", "Blanchard"), ("69", "Bouchard"),
+    ("69", "Bourgeois"), ("69", "Bretton"), ("69", "Chardigny"), ("69", "Chassagne"), ("69", "Chatelus"),
+    ("69", "Chazot"), ("69", "Coillard"), ("69", "Condemine"), ("69", "Coquard"), ("69", "Cornillon"),
+    ("69", "Dargaud"), ("69", "Debourg"), ("69", "Deville"), ("69", "Dufour"), ("69", "Dupuis"),
+    ("69", "duthel"), ("69", "Fontaine"), ("69", "Forest"), ("69", "Gauthier"), ("69", "Germain"),
+    ("69", "Girard"), ("69", "Guerin"), ("69", "Lacour"), ("69", "Lambert"), ("69", "Large"),
+    ("69", "Lassalle"), ("69", "Laurent"), ("69", "Lefebvre"), ("69", "Leroy"), ("69", "Masson"),
+    # 73 - Savoie / Maurienne / Tarentaise
+    ("73", "Hudry"), ("73", "Vuillermet"), ("73", "Mermet"), ("73", "Bozon"), ("73", "Mugnier"),
+    ("73", "Ravier"), ("73", "Exertier"), ("73", "Trupin"), ("73", "Tissot"), ("73", "Balmain"),
+    ("73", "Berard"), ("73", "Blanc-Gonnet"), ("73", "Bochet"), ("73", "Brunet"), ("73", "Burdin"),
+    ("73", "buttard"), ("73", "Carle"), ("73", "Chaboud"), ("73", "Chambre"), ("73", "Charvin"),
+    ("73", "Chevallier"), ("73", "Claraz"), ("73", "Collomb"), ("73", "Costerg"), ("73", "Dufreney"),
+    ("73", "Dunand"), ("73", "Favre"), ("73", "Gachet"), ("73", "Garin"), ("73", "Gay"),
+    ("73", "Gros"), ("73", "jorcin"), ("73", "Ligeon"), ("73", "Machet"), ("73", "Maitre"),
+    ("73", "Perrier-Gustin"), ("73", "quiblier"), ("73", "Rosset"), ("73", "Suiffet"), ("73", "Vibert"),
+    # 74 - Haute-Savoie / Genevois / Chablais / Faucigny
+    ("74", "Dubouloz"), ("74", "Burnier"), ("74", " Baud"), ("74", "anthoine"), ("74", "Bastian"),
+    ("74", "Bosson"), ("74", "Bouvard"), ("74", "Chappaz"), ("74", "Chatel"), ("74", "Cheneval"),
+    ("74", "contat"), ("74", "Croset"), ("74", "Dechamboux"), ("74", "Deluermoz"), ("74", "Desbiolles"),
+    ("74", "Duchosal"), ("74", "Ducret"), ("74", "Dupraz"), ("74", "Fillion"), ("74", "Fournier-Bidoz"),
+    ("74", "Gay-Perret"), ("74", "Gex"), ("74", "Grillet"), ("74", "Jacquier"), ("74", "Laffin"),
+    ("74", "Lamouille"), ("74", "Maniglier"), ("74", "Metral"), ("74", "Missillier"), ("74", "Mogenet"),
+    ("74", "Montfort"), ("74", "Morand"), ("74", "Mouthon"), ("74", "Pellarin"), ("74", "Perrillat"),
+    ("74", "Pinget"), ("74", "plantaz"), ("74", "Revillard"), ("74", "Rubin"), ("74", "Vulliez"),
 ]
 
 RA_CP_RE = re.compile(r"(?<!\d)((?:01|07|26|38|42|69|73|74)\d{3})(?!\d)")
@@ -221,7 +350,10 @@ def norm_phone(raw: str):
         d = "0" + d[2:]
     if len(d) != 10 or d[0] != "0" or d[1] not in ("4", "6", "7"):
         return None
-    if d in ("0600000000", "0700000000", "0400000000", "0612345678", "0412345678", "0123456789") or re.search(r"(\d)\1{5,}", d):
+    if d in ("0600000000", "0700000000", "0400000000", "0612345678", "0412345678", "0123456789"):
+        return None
+    # Rejeter les numeros mnemotechniques pros / taxis (ex: 07 44 44 11 11 -> <=2 chiffres distincts sur les 8 derniers)
+    if re.search(r"(\d)\1{4,}", d) or len(set(d[2:])) <= 2 or re.search(r"(\d)\1{3}.*(\d)\2{3}", d):
         return None
     return {
         "digits": d,
@@ -244,7 +376,28 @@ def parse_address_for_sirene(addr_full: str, cp: str):
     return num_s, words[:3]
 
 
-def validate_personal_email(email_raw: str):
+def match_concat_firstname(alpha_token: str):
+    """Detecte un prenom humain colle au nom (ex: christellebowe -> ('Christelle', 'BOWE'))."""
+    low = strip_accents(alpha_token).lower()
+    if len(low) < 7:
+        return None
+    # Tester du prenom le plus long au plus court (>= 4 lettres) en laissant >= 3 lettres pour le nom
+    for flen in range(min(13, len(low) - 3), 3, -1):
+        pref = low[:flen]
+        rem = low[flen:]
+        if pref in HUMAN_FIRSTNAMES and len(rem) >= 3 and rem not in BAD_NAME_WORDS:
+            return pref.capitalize(), rem.upper()
+    return None
+
+
+def validate_personal_email(email_raw: str, has_civility_in_block: bool = False):
+    """
+    Verrou V13.2 :
+    - Autorise uniquement les domaines personnels (FAI ou Webmail).
+    - Rejette tout mot-cle d'activite pro / asso / chalet / ferme / taxi / .pro.
+    - Sur les Webmails gratuits (@gmail, @outlook, @yahoo, @hotmail), exige une structure
+      humaine (prenom reconnu ou civilite M./Mme dans le bloc) et <= 2 segments.
+    """
     em = str(email_raw or "").lower().strip(".,;:<>()[] ")
     if not em or "@" not in em:
         return True, "", "empty"
@@ -253,8 +406,27 @@ def validate_personal_email(email_raw: str):
         return False, "", "email_tronque"
     if dom not in PERSONAL_DOMAINS:
         return False, "", "email_domaine_pro"
-    if ORG_EMAIL_LOCAL_RE.search(loc):
-        return False, "", "email_org_asso"
+    if ORG_EMAIL_SUBSTR_RE.search(loc):
+        return False, "", "email_activite_pro_asso"
+
+    loc_alpha = re.sub(r"\d+", "", loc).strip("._-")
+    segs = [strip_accents(p).lower() for p in re.split(r"[._\-]+", loc_alpha) if p]
+    if not segs:
+        return False, "", "email_pseudonyme"
+
+    if dom in GLOBAL_WEBMAIL_DOMAINS:
+        # 3+ segments sur @gmail/@outlook : autorise uniquement si prenom compose (ex: jean-luc.benoit)
+        if len(segs) >= 3:
+            compound = segs[0] + segs[1]
+            if compound not in HUMAN_FIRSTNAMES:
+                return False, "", "email_webmail_3segments_pro"
+        elif len(segs) == 2:
+            if not has_civility_in_block and segs[0] not in HUMAN_FIRSTNAMES and segs[1] not in HUMAN_FIRSTNAMES:
+                return False, "", "email_webmail_sans_prenom"
+        elif len(segs) == 1:
+            if not has_civility_in_block and not match_concat_firstname(segs[0]):
+                return False, "", "email_webmail_pseudonyme"
+
     return True, em, "ok"
 
 
@@ -270,36 +442,45 @@ def clean_person_name(blk_text: str, email_str: str):
     if email_str and "@" in email_str:
         loc, dom = email_str.split("@", 1)
         if dom in PERSONAL_DOMAINS:
-            loc_c = re.sub(r"\d+$", "", loc).strip("._-")
+            loc_c = re.sub(r"\d+", "", loc).strip("._-")
             if "." in loc_c:
-                p1, p2 = loc_c.split(".", 1)
-                p1 = re.sub(r"\d+", "", p1)
-                p2 = re.sub(r"\d+", "", p2.split(".")[0])
-                w_chk = [strip_accents(x).lower() for x in (p1, p2)]
-                if len(p1) >= 2 and len(p2) >= 2 and all(x.replace("-", "").isalpha() for x in (p1, p2)):
-                    if not any(w in BAD_NAME_WORDS for w in w_chk):
-                        first = "-".join(s.capitalize() for s in p1.split("-"))
+                parts = [p for p in loc_c.split(".") if p]
+                if len(parts) == 2 and all(x.replace("-", "").isalpha() for x in parts):
+                    p1, p2 = parts[0], parts[1]
+                    w_chk = [strip_accents(x).lower() for x in (p1, p2)]
+                    if len(p1) >= 2 and len(p2) >= 2 and not any(w in BAD_NAME_WORDS for w in w_chk):
+                        # Formater 'pierrealain' -> 'Pierre-Alain' si compose connu
+                        s1_low = strip_accents(p1).lower()
+                        if s1_low == "pierrealain":
+                            first = "Pierre-Alain"
+                        else:
+                            first = "-".join(s.capitalize() for s in p1.split("-"))
                         return f"{first} {p2.upper()}", f"{first} {p2}"
             elif "-" in loc_c:
                 p1, p2 = loc_c.split("-", 1)
                 if len(p1) == 1 and len(p2) >= 3 and p1.isalpha() and p2.isalpha():
                     if strip_accents(p2).lower() not in BAD_NAME_WORDS:
                         return f"{p1.upper()}. {p2.upper()}", p2
+            elif loc_c.isalpha():
+                sp = match_concat_firstname(loc_c)
+                if sp:
+                    return f"{sp[0]} {sp[1]}", f"{sp[0]} {sp[1]}"
     return "", ""
 
 
 class CollectorV13RA:
-    def __init__(self, api_base, db_token, search_key, max_credits=100, preview_run=False, dry_run=False, ignore_daily_spent=False):
+    def __init__(self, api_base, db_token, search_key, max_credits=100, preview_run=False, dry_run=False, ignore_daily_spent=False, only_118000=False):
         base = api_base.rstrip("/")
         if base.endswith("/api/db/query"):
             base = base[: -len("/api/db/query")]
         self.query_url = f"{base}/api/db/query"
         self.db_token = db_token
         self.search_key = search_key
-        self.max_credits = min(100, max(1, int(max_credits)))
+        self.max_credits = min(100, max(0, int(max_credits)))
         self.preview_run = preview_run
         self.dry_run = dry_run
         self.ignore_daily_spent = ignore_daily_spent
+        self.only_118000 = only_118000
 
         self.resolver = dns.asyncresolver.Resolver()
         self.resolver.nameservers = ["1.1.1.1", "8.8.8.8"]
@@ -441,47 +622,119 @@ class CollectorV13RA:
             except Exception:
                 pass
 
-        await self.ensure_v13_queue_ready()
+        await self.ensure_118000_queue_ready()
+        if not self.only_118000:
+            await self.ensure_v13_queue_ready()
+
+    async def ensure_118000_queue_ready(self):
+        """File rotative persistante 118000.fr (0 credit) : ne repete jamais les memes patronymes d'un jour a l'autre."""
+        await self.db_q(
+            """
+            CREATE TABLE IF NOT EXISTS "06_habitat_b2c"."file_118000_ra" (
+                id SERIAL PRIMARY KEY,
+                ordre_exec INTEGER NOT NULL,
+                dept_hint TEXT NOT NULL,
+                who_query TEXT NOT NULL UNIQUE,
+                statut TEXT NOT NULL DEFAULT 'PENDING',
+                nb_retenus INTEGER NOT NULL DEFAULT 0,
+                tested_at TIMESTAMPTZ
+            );
+            """
+        )
+        rem = await self.db_q("SELECT COUNT(*) AS nb FROM \"06_habitat_b2c\".\"file_118000_ra\" WHERE statut = 'PENDING';")
+        if int((rem[0]["nb"] if rem else 0) or 0) >= 180:
+            return
+
+        # 1. Charger les 320 patronymes regionaux entrelaces sur les 8 departements RA (01->07->26->38->42->69->73->74)
+        by_d = {d: [] for d in RA_DEPTS}
+        for dp, sn in REGIONAL_SURNAMES_RA:
+            s_clean = sn.strip().capitalize()
+            if s_clean and s_clean not in by_d[dp]:
+                by_d[dp].append(s_clean)
+
+        entries = []
+        ordre = 10
+        max_len = max(len(v) for v in by_d.values())
+        for idx in range(max_len):
+            for dp in RA_DEPTS:
+                if idx < len(by_d[dp]):
+                    entries.append((ordre, dp, by_d[dp][idx]))
+                    ordre += 1
+
+        # 2. Ajouter 640 combinaisons "Prenom + Patronyme regional" pour une autonomie de plusieurs semaines a 0 credit
+        top_prenoms = ["Jean", "Pierre", "Michel", "Alain", "Philippe", "Patrick", "Bernard", "Christian"]
+        for pr in top_prenoms:
+            for idx in range(min(10, max_len)):
+                for dp in RA_DEPTS:
+                    if idx < len(by_d[dp]):
+                        entries.append((ordre, dp, f"{pr} {by_d[dp][idx]}"))
+                        ordre += 1
+
+        for i in range(0, len(entries), 100):
+            chk = entries[i : i + 100]
+            ph = ", ".join(["(%s,%s,%s)"] * len(chk))
+            flat = [x for t in chk for x in t]
+            await self.db_q(
+                f'INSERT INTO "06_habitat_b2c"."file_118000_ra" (ordre_exec, dept_hint, who_query) VALUES {ph} ON CONFLICT (who_query) DO NOTHING;',
+                flat,
+            )
 
     async def ensure_v13_queue_ready(self):
         rem = await self.db_q(
-            "SELECT COUNT(*) AS nb FROM \"06_habitat_b2c\".\"file_queries_ra_proprio\" WHERE statut = 'PENDING' AND SUBSTR(COALESCE(canal, ''), 1, 4) = 'V13_';"
+            "SELECT COUNT(*) AS nb FROM \"06_habitat_b2c\".\"file_queries_ra_proprio\" WHERE statut = 'PENDING' AND SUBSTR(COALESCE(canal, ''), 1, 5) = 'V132_';"
         )
         if int((rem[0]["nb"] if rem else 0) or 0) >= 110:
             return
 
-        communes = await self.db_q(
+        cp_rows = await self.db_q(
             """
-            SELECT code_dept, code_postal, nom_commune
-            FROM "06_habitat_b2c"."zones_scoring_communes"
-            WHERE code_dept IN ('01','07','26','38','42','69','73','74')
-              AND population BETWEEN 1200 AND 15000
-              AND (nb_dpe_maisons::float / NULLIF(population, 0)) >= 0.11
-            ORDER BY nb_dpe_efg DESC
-            LIMIT 360;
+            SELECT z.code_dept, z.code_postal, MAX(z.population) AS max_p,
+                   SUM(z.nb_dpe_maisons) AS maisons, SUM(z.nb_dpe_efg) AS efg,
+                   ROUND((SUM(z.nb_dpe_maisons)::numeric / NULLIF(SUM(z.population), 0)), 3) AS ratio_m
+            FROM "06_habitat_b2c"."zones_scoring_communes" z
+            WHERE z.code_dept IN ('01','07','26','38','42','69','73','74')
+              AND z.code_postal IS NOT NULL
+            GROUP BY z.code_dept, z.code_postal
+            ORDER BY SUM(z.nb_dpe_efg) DESC;
             """
         )
-        new_q = []
-        for idx, c in enumerate(communes):
-            cn = str(c["nom_commune"]).strip()
-            cp = str(c["code_postal"] or "").strip()
-            dp = str(c["code_dept"]).strip()
-            if not cn or cp in EXCLUDED_URBAN_CPS:
+        cps_by_d = {d: [] for d in RA_DEPTS}
+        for r in cp_rows:
+            cp = str(r["code_postal"]).strip()
+            d = str(r["code_dept"]).strip()
+            if cp in EXCLUDED_URBAN_CPS:
                 continue
-            q_txt = f'("{cn}" "{cp}") ("@orange.fr" OR "@wanadoo.fr" OR "@free.fr") ("chemin" OR "impasse" OR "route" OR "lotissement") ("06" OR "07" OR "04") -gite -hotes -association -siret'
-            new_q.append((7000 + idx, "V13_F5_commune_pav", dp, q_txt, 0))
+            if int(r["max_p"] or 0) < 19000 and (float(r["ratio_m"] or 0) >= 0.09 or int(r["maisons"] or 0) >= 180):
+                cps_by_d[d].append(cp)
 
-        for i in range(0, len(new_q), 80):
-            chk = new_q[i : i + 80]
+        # Paquets de 6 codes postaux pavillonnaires + FAI residentiels historiques (hors @gmail.com micro-pro)
+        batches = {d: [cps_by_d[d][i:i+6] for i in range(0, len(cps_by_d[d]), 6) if cps_by_d[d][i:i+6]] for d in RA_DEPTS}
+        fams = [
+            ("V132_FAI_orange_free", lambda c: f'("@orange.fr" OR "@wanadoo.fr" OR "@free.fr") ("chemin" OR "impasse" OR "route" OR "lotissement") ("06" OR "07") ({c}) -gite -hotes -association'),
+            ("V132_FAI_sfr_laposte", lambda c: f'("@sfr.fr" OR "@laposte.net" OR "@neuf.fr") ("chemin" OR "impasse" OR "allée" OR "rue") ("06" OR "07") ({c}) -gite -hotes -association'),
+            ("V132_FAI_rue_allee",   lambda c: f'("@orange.fr" OR "@wanadoo.fr" OR "@free.fr") ("rue" OR "allée" OR "montée" OR "clos") ("06" OR "07") ({c}) -gite -hotes -association'),
+        ]
+
+        await self.db_q("DELETE FROM \"06_habitat_b2c\".\"file_queries_ra_proprio\" WHERE statut = 'PENDING';")
+        q_list, seen_q, ordre = [], set(), 10
+        max_b = max(len(v) for v in batches.values())
+        for fn, ffn in fams:
+            for bi in range(max_b):
+                for d in RA_DEPTS:
+                    if bi < len(batches[d]):
+                        cp_or = " OR ".join(f'"{x}"' for x in batches[d][bi])
+                        qt = ffn(cp_or)
+                        if qt not in seen_q:
+                            seen_q.add(qt)
+                            q_list.append((ordre, fn, d, qt, 0))
+                            ordre += 1
+
+        for i in range(0, len(q_list), 80):
+            chk = q_list[i:i+80]
             ph = ", ".join(["(%s,%s,%s,%s,%s)"] * len(chk))
-            flat = [x for tup in chk for x in tup]
+            flat = [x for t in chk for x in t]
             await self.db_q(
-                f"""
-                INSERT INTO "06_habitat_b2c"."file_queries_ra_proprio"
-                    (ordre_exec, canal, code_dept, query_text, start_offset)
-                VALUES {ph}
-                ON CONFLICT (query_text, start_offset) DO NOTHING;
-                """,
+                f'INSERT INTO "06_habitat_b2c"."file_queries_ra_proprio" (ordre_exec, canal, code_dept, query_text, start_offset) VALUES {ph} ON CONFLICT (query_text, start_offset) DO NOTHING;',
                 flat,
             )
 
@@ -540,7 +793,7 @@ class CollectorV13RA:
                                 et_adr = strip_accents(f"{et.get('libelle_voie') or ''} {et.get('adresse') or ''}").lower()
                                 if all(w in et_adr for w in core_words[:2]):
                                     if not num_s or not et_num or et_num == num_s:
-                                        res_pro = (True, f"ADR:{ent.get('nom_complet','')[:25]}({ent.get('activite_principale')})")
+                                        res_pro = (True, f"ADR:{ent.get('nom_complet','')[:25]}")
                                         break
                             if res_pro[0]:
                                 break
@@ -563,7 +816,7 @@ class CollectorV13RA:
                                     for d in (ent.get("dirigeants") or [])
                                 )
                                 if len(nm_toks) >= 2 and all(t in (hay_nom + " " + dirs) for t in nm_toks[:2]):
-                                    res_pro = (True, f"NOM:{ent.get('nom_complet','')[:25]}({ent.get('activite_principale')})")
+                                    res_pro = (True, f"NOM:{ent.get('nom_complet','')[:25]}")
                                     break
                                 if len(nm_toks) == 1 and len(surname) >= 4 and surname in hay_nom:
                                     if str(ent.get("nature_juridique") or "") == "1000" or ent.get("est_association"):
@@ -571,7 +824,7 @@ class CollectorV13RA:
                                         break
                     except Exception:
                         pass
-            await asyncio.sleep(0.13)
+            await asyncio.sleep(0.12)
 
         self.sirene_cache[cache_k] = res_pro
         return res_pro
@@ -631,7 +884,6 @@ class CollectorV13RA:
             except Exception:
                 pass
 
-        # Rayon physique strict de 45m (0 immeuble/appartement autorise), etiquette 'rayon_120m' conservee pour le parseur Apps Script Sheets
         lon, lat = ban_info.get("lon"), ban_info.get("lat")
         if lon is not None and lat is not None and b_type in ("housenumber", "street", "locality"):
             g_val = f"{lon}:{lat}:45m" if self.ademe_geo_fmt == "lon_lat_colon" else f"{lon},{lat},45m"
@@ -765,7 +1017,8 @@ class CollectorV13RA:
     async def qualify_and_save_candidate(
         self, session: AsyncSession, canal: str, main_ph: dict, sec_phones: str,
         prim_mail: str, sec_mails: str, street_str: str, cp: str,
-        disp_name: str, sirene_nm_q: str, final_url: str, require_housenumber: bool = False
+        disp_name: str, sirene_nm_q: str, final_url: str,
+        require_housenumber: bool = False, has_civility: bool = False
     ) -> bool:
         if main_ph["e164"] in self.phone_index:
             self.funnel["dej_en_base"] += 1
@@ -776,7 +1029,7 @@ class CollectorV13RA:
             return False
 
         if prim_mail:
-            ok_m, prim_mail, rsn_m = validate_personal_email(prim_mail)
+            ok_m, prim_mail, rsn_m = validate_personal_email(prim_mail, has_civility_in_block=has_civility)
             if not ok_m:
                 self.funnel[f"rej_{rsn_m}"] += 1
                 return False
@@ -860,24 +1113,39 @@ class CollectorV13RA:
             "final_url": final_url,
         })
         if saved:
-            self.funnel["retenus_v13"] += 1
+            self.funnel["retenus_v132"] += 1
         return saved
 
-    async def run_free_118000_booster(self, session: AsyncSession, limit_surnames: int = 35) -> int:
-        sem_118 = asyncio.Semaphore(5)
-        raw_hits = []
+    async def run_rotating_118000_booster(self, session: AsyncSession, batch_size: int = BATCH_118000_PER_RUN) -> int:
+        """Consomme un nouveau lot quotidien de patronymes regionaux Rhone-Alpes (A->Z) sur 118000.fr (0 credit)."""
+        todo = await self.db_q(
+            """
+            SELECT id, dept_hint, who_query
+            FROM "06_habitat_b2c"."file_118000_ra"
+            WHERE statut = 'PENDING'
+            ORDER BY ordre_exec ASC, id ASC
+            LIMIT %s;
+            """,
+            [batch_size],
+        )
+        if not todo:
+            return 0
 
-        async def _fetch_surname(sname: str):
+        sem_118 = asyncio.Semaphore(6)
+
+        async def _fetch_who(row_q):
+            qid = row_q["id"]
+            who_q = str(row_q["who_query"]).strip()
             async with sem_118:
                 try:
                     r = await session.get(
                         "https://www.118000.fr/search",
-                        params={"who": sname, "part": "1"},
+                        params={"who": who_q, "part": "1"},
                         timeout=8,
                         allow_redirects=True,
                     )
                     if r.status_code != 200:
-                        return []
+                        return qid, []
                     tr = LexborHTMLParser(r.text)
                     found = []
                     for sc in tr.css('script[type="application/ld+json"]'):
@@ -901,44 +1169,55 @@ class CollectorV13RA:
                                     tel = str(item.get("telephone") or "").strip()
                                     if st and tel and re.match(r"^\d{1,4}\s+", st):
                                         found.append((nm, tel, st, cp, str(item.get("@id") or "https://www.118000.fr")))
-                    await asyncio.sleep(0.22)
-                    return found
+                    await asyncio.sleep(0.18)
+                    return qid, found
                 except Exception:
-                    return []
+                    return qid, []
 
-        nested = await asyncio.gather(*[_fetch_surname(sn) for sn in RA_TOP_SURNAMES_118000[:limit_surnames]])
-        for lst in nested:
-            raw_hits.extend(lst)
+        fetched = await asyncio.gather(*[_fetch_who(rq) for rq in todo])
 
-        added = 0
+        added_total = 0
         seen_local = set()
-        for nm, tel, st, cp, ref_url in raw_hits:
-            np = norm_phone(tel)
-            if not np or np["e164"] in seen_local or np["e164"] in self.phone_index:
-                continue
-            seen_local.add(np["e164"])
-            if not nm or len(nm) < 3 or (re.match(r"^[A-Z]{4,}$", nm) and not re.search(r"[AEIOUY]", nm)):
-                continue
-            if ROLE_OR_PRO_NAME_RE.search(nm) or BLOCK_VETO_RE.search(nm + " " + st):
-                self.funnel["rej_118000_pro_nom"] += 1
-                continue
-            ok = await self.qualify_and_save_candidate(
-                session=session,
-                canal="V13_118000_particulier",
-                main_ph=np,
-                sec_phones="",
-                prim_mail="",
-                sec_mails="",
-                street_str=st,
-                cp=cp,
-                disp_name=nm[:55],
-                sirene_nm_q=nm,
-                final_url=ref_url,
-                require_housenumber=True,
+        done_ids = []
+        for qid, hits in fetched:
+            done_ids.append(qid)
+            for nm, tel, st, cp, ref_url in hits:
+                np = norm_phone(tel)
+                if not np or np["e164"] in seen_local or np["e164"] in self.phone_index:
+                    continue
+                seen_local.add(np["e164"])
+                if not nm or len(nm) < 3 or (re.match(r"^[A-Z]{4,}$", nm) and not re.search(r"[AEIOUY]", nm)):
+                    continue
+                if ROLE_OR_PRO_NAME_RE.search(nm) or BLOCK_VETO_RE.search(nm + " " + st):
+                    self.funnel["rej_118000_pro_nom"] += 1
+                    continue
+                # Formater proprement le nom tout en majuscules
+                nm_pretty = " ".join(w.capitalize() if len(w) > 2 else w.upper() for w in nm.split()) if nm.isupper() else nm
+                ok = await self.qualify_and_save_candidate(
+                    session=session,
+                    canal="V13_118000_particulier",
+                    main_ph=np,
+                    sec_phones="",
+                    prim_mail="",
+                    sec_mails="",
+                    street_str=st,
+                    cp=cp,
+                    disp_name=nm_pretty[:55],
+                    sirene_nm_q=nm,
+                    final_url=ref_url,
+                    require_housenumber=True,
+                    has_civility=True,
+                )
+                if ok:
+                    added_total += 1
+
+        if done_ids:
+            ph = ", ".join(["%s"] * len(done_ids))
+            await self.db_q(
+                f'UPDATE "06_habitat_b2c"."file_118000_ra" SET statut = \'DONE\', tested_at = CURRENT_TIMESTAMP WHERE id IN ({ph});',
+                done_ids,
             )
-            if ok:
-                added += 1
-        return added
+        return added_total
 
     async def count_today_and_buffer(self, today_str: str):
         rows = await self.db_q(
@@ -972,9 +1251,8 @@ class CollectorV13RA:
                   AND SUBSTR(COALESCE(source_matching, ''), 1, 8) = 'piste_b_'
                   AND telephone_e164 IS NOT NULL
                 ORDER BY
-                  CASE WHEN SUBSTR(COALESCE(source_matching, ''), 1, 12) = 'piste_b_v13_' THEN 0 ELSE 1 END,
-                  CASE WHEN SUBSTR(COALESCE(nom_trouve, ''), 1, 14) <> 'Propriétaire —' THEN 0 ELSE 1 END,
                   CASE WHEN type_telephone = 'mobile' THEN 0 ELSE 1 END,
+                  CASE WHEN SUBSTR(COALESCE(nom_trouve, ''), 1, 12) <> 'Propriétaire' THEN 0 ELSE 1 END,
                   score_confiance DESC;
                 """
             )
@@ -1064,11 +1342,11 @@ class CollectorV13RA:
             )
 
         print(
-            f"\n=== FIN COLLECTE V13.1-RA ({today_str}) : Lot_Jour={st.get('total_jour', 0)}/{TARGET_DAILY_LOT} | "
+            f"\n=== FIN COLLECTE V13.2-RA ({today_str}) : Lot_Jour={st.get('total_jour', 0)}/{TARGET_DAILY_LOT} | "
             f"Mobiles={st.get('nb_mobiles', 0)} | Emails={st.get('nb_emails', 0)} | DPE_EFG={st.get('nb_dpe_efg', 0)} | "
-            f"Tampon_RA={tampon_after} | Credits={credits_used}/{self.max_credits} | File={restant_web} | {duree}s ==="
+            f"Tampon_RA={tampon_after} | Credits_Run={credits_used} | File_SERP={restant_web} | {duree}s ==="
         )
-        print(f"  Entonnoir des filtres V13 : {dict(self.funnel)}")
+        print(f"  Entonnoir des filtres V13.2 : {dict(self.funnel)}")
 
     async def run(self):
         t_start = time.time()
@@ -1076,6 +1354,12 @@ class CollectorV13RA:
 
         async with AsyncSession(impersonate="chrome") as session:
             await self.bootstrap(session)
+
+            if self.only_118000:
+                added_118 = await self.run_rotating_118000_booster(session, batch_size=160)
+                print(f"  [0 cr | File rotative 118000.fr] +{added_118} proprietaires particuliers RA qualifies gratuitement")
+                await self.allocate_daily_lot_and_log(today_str, 0, t_start)
+                return
 
             if not self.dry_run and not self.preview_run and not self.ignore_daily_spent:
                 spent_rows = await self.db_q(
@@ -1096,25 +1380,24 @@ class CollectorV13RA:
                 FROM "06_habitat_b2c"."file_queries_ra_proprio"
                 WHERE statut = 'PENDING'
                 ORDER BY
-                  CASE WHEN SUBSTR(COALESCE(canal, ''), 1, 4) = 'V13_' THEN 0 ELSE 1 END,
+                  CASE WHEN SUBSTR(COALESCE(canal, ''), 1, 5) = 'V132_' THEN 0 ELSE 1 END,
                   ordre_exec ASC, id ASC
                 LIMIT %s;
                 """,
                 [self.max_credits + 20],
             )
-            mode_lbl = "PREVIEW_BUFFER" if self.preview_run else ("DRY_RUN" if self.dry_run else "PROD_QUOTIDIEN")
             print(
-                f"[INIT V13.1-RA | {mode_lbl}] Date={today_str} | CP_pav={sum(1 for v in self.cp_info.values() if v['is_pav'])} | "
-                f"Lot_Actuel={lot_init} | Tampon_RA={buf_init} | Requetes_pretes={len(pending)} | Max_Credits={self.max_credits}"
+                f"[INIT V13.2-RA] Date={today_str} | CP_pav={sum(1 for v in self.cp_info.values() if v['is_pav'])} | "
+                f"Lot_Actuel={lot_init} | Tampon_RA={buf_init} | Requetes_SERP={len(pending)} | Max_Credits={self.max_credits}"
             )
             if self.dry_run:
-                for q in pending[:5]:
-                    print(f"  [DRY-RUN OK] [{q['code_dept']}|{q['canal']}] {q['query_text']}")
                 return
 
-            added_118 = await self.run_free_118000_booster(session, limit_surnames=35)
-            print(f"  [0 cr | 118000.fr JSON-LD] +{added_118} proprietaires particuliers RA qualifies gratuitement")
+            # 1. File rotative gratuite 118000.fr (150 nouveaux patronymes regionaux RA a 0 credit)
+            added_118 = await self.run_rotating_118000_booster(session, batch_size=BATCH_118000_PER_RUN)
+            print(f"  [0 cr | File rotative 118000.fr] +{added_118} proprietaires particuliers RA qualifies gratuitement")
 
+            # 2. Passe SearchAPI FAI residentiels (jusqu'a max_credits)
             credits_used = 0
             visited_urls = set()
             fetch_sem = asyncio.Semaphore(12)
@@ -1125,7 +1408,7 @@ class CollectorV13RA:
                     print("  [STOP TEMPS] Garde-fou duree atteint.")
                     break
                 if not self.preview_run and (lot_init + buf_init + len(self.session_saved)) >= (TARGET_DAILY_LOT + BUFFER_COMFORT_STOP):
-                    print("  [STOP CONFORT] Lot 100 + reserve 80 atteints avant plafond credits.")
+                    print("  [STOP CONFORT] Lot 100 + reserve 90 atteints avant plafond credits.")
                     break
 
                 q_item = pending[q_idx]
@@ -1143,13 +1426,11 @@ class CollectorV13RA:
                     r_sa = await session.get(SEARCHAPI_URL, params=params_sa, timeout=25)
                     credits_used += 1
                     if r_sa.status_code != 200:
-                        print(f"  [!] SearchAPI HTTP {r_sa.status_code} : {r_sa.text[:120]}")
                         if r_sa.status_code in (401, 403):
                             break
                         continue
                     org = orjson.loads(r_sa.content).get("organic_results") or []
-                except Exception as e:
-                    print(f"  [!] SearchAPI err: {e}")
+                except Exception:
                     continue
 
                 async def _prep_and_fetch(item):
@@ -1227,12 +1508,13 @@ class CollectorV13RA:
                             self.funnel["rej_sans_rue"] += 1
                             continue
                         street_str = re.sub(r"\s+", " ", ((m_st.group(1) or "") + m_st.group(2)).strip(" ,.-"))[:68]
+                        has_civ = bool(CIV_NAME_RE.search(blk_clean))
 
                         raw_mails = EMAIL_RE.findall(blk_clean)
                         valid_mails = []
                         bad_block_mail = False
                         for em in raw_mails:
-                            ok_m, clean_m, rsn_m = validate_personal_email(em)
+                            ok_m, clean_m, rsn_m = validate_personal_email(em, has_civility_in_block=has_civ)
                             if not ok_m:
                                 self.funnel[f"rej_{rsn_m}"] += 1
                                 bad_block_mail = True
@@ -1257,6 +1539,7 @@ class CollectorV13RA:
                             sirene_nm_q=sirene_nm,
                             final_url=final_u,
                             require_housenumber=False,
+                            has_civility=has_civ,
                         )
                         if ok_save:
                             q_retained += 1
@@ -1279,19 +1562,17 @@ class CollectorV13RA:
                     pending.insert(q_idx, {"id": -1, "canal": canal, "code_dept": q_item["code_dept"], "query_text": q_txt, "start_offset": 20})
 
                 if credits_used % 10 == 0 or credits_used == self.max_credits:
-                    print(f"  [{credits_used:3d}/{self.max_credits} cr] +{len(self.session_saved)} proprietaires V13 qualifies (dont 118000={added_118})")
+                    print(f"  [{credits_used:3d}/{self.max_credits} cr] +{len(self.session_saved)} proprietaires V13.2 qualifies (dont 118000={added_118})")
 
-            if self.preview_run:
-                print(f"=== FIN PREVIEW : +{len(self.session_saved)} en tampon | Rejets={dict(self.funnel)} ===")
-            else:
-                await self.allocate_daily_lot_and_log(today_str, credits_used, t_start)
+            await self.allocate_daily_lot_and_log(today_str, credits_used, t_start)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Collecteur B2C v13.1-RA (Rhone-Alpes Proprietaires Maisons)")
+    parser = argparse.ArgumentParser(description="Collecteur B2C v13.2-RA (Rhone-Alpes Proprietaires Maisons)")
     parser.add_argument("--max-credits", type=int, default=None)
     parser.add_argument("--preview-run", action="store_true")
     parser.add_argument("--ignore-daily-spent", action="store_true")
+    parser.add_argument("--only-118000", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args, _ = parser.parse_known_args()
 
@@ -1300,11 +1581,11 @@ def main():
     sa_key = (os.environ.get("SEARCH_API_KEY") or os.environ.get("SEARCHAPI_API_KEY") or "").strip()
 
     max_cr = args.max_credits if args.max_credits is not None else int(os.environ.get("CME_RA_MAX_CREDITS") or DEFAULT_MAX_CREDITS)
-    max_cr = min(100, max(1, max_cr))
+    max_cr = min(100, max(0, max_cr))
 
     if not db_tok:
         raise SystemExit("CME_DB_API_TOKEN manquant.")
-    if not sa_key and not args.dry_run:
+    if not sa_key and not args.dry_run and not args.only_118000:
         raise SystemExit("SEARCH_API_KEY manquant.")
 
     col = CollectorV13RA(
@@ -1315,6 +1596,7 @@ def main():
         preview_run=args.preview_run,
         dry_run=args.dry_run,
         ignore_daily_spent=args.ignore_daily_spent,
+        only_118000=args.only_118000,
     )
     asyncio.run(col.run())
 
