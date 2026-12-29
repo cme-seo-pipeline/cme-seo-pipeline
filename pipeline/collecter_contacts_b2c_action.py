@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-CME Habitat B2C — Collecteur Industriel v14.0-RA (Rhone-Alpes Proprietaires Maisons Individuelles)
+CME Habitat B2C — Collecteur Industriel v14.1-RA (Rhone-Alpes Proprietaires Maisons Individuelles)
 Departements : 01, 07, 26, 38, 42, 69, 73, 74 (hors villes-centres denses)
 Nouveautes V14 (0 EUR) :
   - G1 : Qualification Telecom ARCEP (20 780 blocs MAJNUM -> operateur_statut + rejet VoIP B2B)
@@ -65,6 +65,26 @@ SEARCHAPI_URL = "https://www.searchapi.io/api/v1/search"
 BAN_URL = "https://api-adresse.data.gouv.fr/search/"
 ADEME_URL = "https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines"
 BDNB_BASE_URL = "https://api.bdnb.io/v1/bdnb/donnees"
+DPE_HIST_URL = "https://data.ademe.fr/data-fair/api/v1/datasets/dpe-france/lines"
+GEODVF_BASE_URL = "https://files.data.gouv.fr/geo-dvf/latest/csv"
+
+DEPT_WHERE_118000 = {
+    "01": "Ain",
+    "07": "Ardeche",
+    "26": "Drome",
+    "38": "Isere",
+    "42": "Montbrison",
+    "69": "Villefranche-sur-Saone",
+    "73": "Savoie",
+    "74": "Haute-Savoie",
+}
+
+SOCIAL_OR_CORP_OWNER_RE = re.compile(
+    r"\b(opac|hlm|habitat|habitation|logement|logis|dynacite|alliade|pluralis|halpades|sdh|"
+    r"foyer|sem\b|commune|ville\s+de|departement|region|etat\b|ccas|hopital|association|fondation|"
+    r"sarl|sas|sasu|eurl|sa\b|sci\b|gaec|earl|fonciere|immobilier|syndicat|sncf|edf)\b",
+    re.I,
+)
 SIRENE_URL = "https://recherche-entreprises.api.gouv.fr/search"
 ARCEP_DATASET_API = "https://www.data.gouv.fr/api/1/datasets/ressources-en-numerotation-telephonique/"
 
@@ -738,6 +758,8 @@ class CollectorV14RA:
         self.mx_cache = {}
         self.sirene_cache = {}
         self.bdnb_cache = {}
+        self.dpe_hist_cache = {}
+        self.dvf_commune_cache = {}
         self.sirene_sem = asyncio.Semaphore(4)
         self.bdnb_sem = asyncio.Semaphore(6)
         self.ademe_geo_fmt = "lon_lat_colon"
@@ -1016,7 +1038,8 @@ class CollectorV14RA:
         return ok
 
     # ==========================================================================
-    # MODULE G2 : BDNB (VERROU NB_LOG=1) + ADEME DPE ENRICHI (FACTURE EUR/AN)
+    # MODULE G2 + G5 + G6 : CASCADE THERMIQUE 4 ETAGES (ADEME 2021+ -> DPE-FRANCE
+    # PRE-2021 -> BDNB PROPRIETAIRE/SOLAIRE/SURFACE -> GEO-DVF JARDIN & MUTATION)
     # ==========================================================================
     async def fetch_bdnb_by_ban(self, session: AsyncSession, ban_id: str) -> dict:
         if not ban_id:
@@ -1045,7 +1068,14 @@ class CollectorV14RA:
                             if bgs:
                                 bg = bgs[0]
                                 nb_log = bg.get("ffo_bat_nb_log") or bg.get("nb_log")
-                                an_c = bg.get("ffo_bat_annee_construction") or bg.get("annee_construction")
+                                nb_rnc = bg.get("nb_log_rnc") or 0
+                                nb_tert = bg.get("nb_lot_tertiaire_rnc") or 0
+                                pdl_gaz_pro = bg.get("nb_pdl_pro_dle_gaz_2020") or 0
+                                conso_gaz_pro = bg.get("conso_pro_dle_gaz_2020") or 0
+                                pdl_gaz_res = bg.get("nb_pdl_res_dle_gaz_2020") or 0
+                                pm_owner = str(bg.get("l_denomination_proprietaire") or "").strip()
+
+                                an_c = bg.get("annee_construction_dpe") or bg.get("ffo_bat_annee_construction") or bg.get("annee_construction")
                                 mur = str(bg.get("ffo_bat_mat_mur_txt") or bg.get("mat_mur_txt") or "").strip()
                                 dpe_b = str(
                                     bg.get("dpe_mix_arrete_classe_bilan_dpe")
@@ -1059,71 +1089,192 @@ class CollectorV14RA:
                                     or bg.get("type_energie_chauffage")
                                     or ""
                                 ).strip()
+                                s_geom = bg.get("ffo_bat_s_hab") or bg.get("s_geom_groupe") or bg.get("surface_emprise_sol")
+                                sol_prod = bg.get("batenr_potentiel_prod_solaire_thermique_annuelle")
+
                                 info = {
                                     "nb_log": int(nb_log) if isinstance(nb_log, (int, float)) else None,
+                                    "nb_rnc": int(nb_rnc) if isinstance(nb_rnc, (int, float)) else 0,
+                                    "is_pro_or_tert": (
+                                        (isinstance(nb_tert, (int, float)) and nb_tert >= 1)
+                                        or (isinstance(pdl_gaz_pro, (int, float)) and pdl_gaz_pro >= 1)
+                                        or (isinstance(conso_gaz_pro, (int, float)) and conso_gaz_pro > 500)
+                                    ),
+                                    "is_social_or_pm": bool(pm_owner and SOCIAL_OR_CORP_OWNER_RE.search(pm_owner)),
+                                    "has_res_gas": bool(isinstance(pdl_gaz_res, (int, float)) and pdl_gaz_res >= 1),
                                     "annee": int(an_c) if isinstance(an_c, (int, float)) and 1000 < an_c < 2030 else None,
-                                    "mur": re.sub(r"[|%]+", " ", mur)[:22],
+                                    "mur": re.sub(r"[|%]+", " ", mur)[:20],
                                     "dpe": dpe_b,
                                     "nrj": re.sub(r"[|%]+", " ", nrj_b)[:22],
+                                    "surf_est": int(round(float(s_geom))) if isinstance(s_geom, (int, float)) and 30 <= s_geom <= 380 else None,
+                                    "solaire_mwh": round(float(sol_prod), 1) if isinstance(sol_prod, (int, float)) and sol_prod > 0 else None,
                                 }
             except Exception:
                 pass
         self.bdnb_cache[ban_id] = info
         return info
 
+    async def fetch_pre2021_dpe(self, session: AsyncSession, ban_label: str, cp: str) -> dict:
+        """G6A : Rattrapage dans les 10.7M de DPE historiques (2013-2021 'dpe-france')."""
+        if not ban_label or not cp:
+            return {}
+        adr_part = ban_label.split(cp)[0].strip(" ,;-")
+        cache_k = (strip_accents(adr_part).lower(), cp)
+        if cache_k in self.dpe_hist_cache:
+            return self.dpe_hist_cache[cache_k]
+
+        m_num = re.match(r"^(\d{1,4})\s*(.*)$", adr_part)
+        num_s = m_num.group(1) if m_num else ""
+        rest_s = m_num.group(2) if m_num else adr_part
+        words = [
+            w for w in re.split(r"\W+", strip_accents(rest_s).lower())
+            if len(w) >= 4 and w not in STREET_TYPES_STOP
+        ]
+        res_h = {}
+        if words:
+            q_str = f'"{cp}" "{words[0]}"' + (f' "{num_s}"' if num_s else "")
+            try:
+                rh = await session.get(DPE_HIST_URL, params={"size": 5, "q": q_str}, timeout=6)
+                if rh.status_code == 200:
+                    for hit in orjson.loads(rh.content).get("results", []):
+                        addr_hay = strip_accents(" ".join(
+                            str(v) for k, v in hit.items()
+                            if v is not None and not any(x in k.lower() for x in ("numero_dpe", "conso", "surface", "date", "coord", "score", "ges"))
+                        )).lower()
+                        if cp in addr_hay and words[0] in addr_hay and (not num_s or re.search(rf"(?<!\d){re.escape(num_s)}(?!\d)", addr_hay)):
+                            bat_t = str(hit.get("tr002_type_batiment_description") or "").lower()
+                            if "appartement" in bat_t or "immeuble" in bat_t or "collectif" in bat_t:
+                                res_h = {"collectif": True}
+                                break
+                            cl = str(hit.get("classe_consommation_energie") or "").strip().upper()
+                            sf = hit.get("surface_thermique_lot") or hit.get("surface_habitable")
+                            an = hit.get("annee_construction")
+                            if cl in ("A", "B", "C", "D", "E", "F", "G"):
+                                res_h = {
+                                    "dpe": cl,
+                                    "surf": int(round(float(sf))) if isinstance(sf, (int, float)) and 20 <= sf <= 600 else None,
+                                    "annee": int(an) if isinstance(an, (int, float)) and 1000 < an < 2025 else None,
+                                }
+                                break
+            except Exception:
+                pass
+        self.dpe_hist_cache[cache_k] = res_h
+        return res_h
+
+    async def fetch_geodvf_mutation(self, session: AsyncSession, ban_id: str, ban_label: str, cp: str) -> dict:
+        """G6B : Lecture legere en cache communal Geo-DVF (2023-2024) sur les seules maisons retenues."""
+        m_insee = re.match(r"^(\d{5})_", str(ban_id or ""))
+        if not m_insee or not ban_label or not cp:
+            return {}
+        insee_c = m_insee.group(1)
+        dept_c = insee_c[:2]
+        adr_part = ban_label.split(cp)[0].strip()
+        m_n = re.match(r"^(\d{1,4})", adr_part)
+        if not m_n:
+            return {}
+        target_num = m_n.group(1)
+        voie_words = [w for w in re.split(r"\W+", strip_accents(adr_part).lower()) if len(w) >= 4 and not w.isdigit() and w not in STREET_TYPES_STOP]
+        if not voie_words:
+            return {}
+
+        if insee_c not in self.dvf_commune_cache:
+            async def _get_yr(yr: str):
+                try:
+                    rc = await session.get(f"{GEODVF_BASE_URL}/{yr}/communes/{dept_c}/{insee_c}.csv", timeout=4)
+                    if rc.status_code == 200 and "id_mutation" in rc.text[:200]:
+                        return list(csv.DictReader(io.StringIO(rc.text)))
+                except Exception:
+                    pass
+                return []
+
+            y24, y23 = await asyncio.gather(_get_yr("2024"), _get_yr("2023"))
+            self.dvf_commune_cache[insee_c] = y24 + y23
+
+        for d_row in self.dvf_commune_cache[insee_c]:
+            if d_row.get("type_local") == "Maison" and str(d_row.get("adresse_numero") or "").strip() == target_num:
+                nom_voie = strip_accents(str(d_row.get("adresse_nom_voie") or "")).lower()
+                if any(w in nom_voie for w in voie_words):
+                    sb = d_row.get("surface_reelle_bati")
+                    st = d_row.get("surface_terrain")
+                    dt_m = str(d_row.get("date_mutation") or "")[:10]
+                    return {
+                        "date_vente": dt_m,
+                        "surf_bati": int(round(float(sb))) if sb and sb.replace(".", "").isdigit() and float(sb) >= 25 else None,
+                        "terrain_m2": int(round(float(st))) if st and st.replace(".", "").isdigit() and float(st) >= 50 else None,
+                    }
+        return {}
+
     async def check_thermal_cascade_v14(self, session: AsyncSession, ban_info: dict) -> dict:
-        """
-        Combine BDNB (controle strict nb_log=1 contre les collectifs caches) + ADEME dpe03existant
-        enrichi (cout_chauffage EUR/an + annee_construction), tout en respectant le format Sheets.
-        """
         if not ban_info:
-            return {"mode": "pas_de_dpe_post2021", "dpe": "", "chauff": "", "surf": None, "cout": None, "annee": None, "exact_1log": False}
+            return {"mode": "pas_de_dpe_post2021", "dpe": "", "chauff": "", "surf": None, "cout": None, "annee": None, "exact_1log": False, "recent_sale": False}
 
         b_id = ban_info.get("id_ban") or ""
         b_type = ban_info.get("type") or ""
+        b_label = ban_info.get("label") or ""
+        b_cp = ban_info.get("postcode") or ""
+
         bdnb = await self.fetch_bdnb_by_ban(session, b_id) if (b_id and b_type == "housenumber") else {}
 
-        # Verrou anti-collectif cache BDNB (ex: batiment de 7 logements sans DPE post-2021)
-        if bdnb.get("nb_log") is not None and bdnb["nb_log"] >= 2:
-            return {"mode": "bdnb_collectif_exclu", "dpe": "", "chauff": "", "surf": None, "cout": None, "annee": None, "exact_1log": False}
+        # Verrous G5 : Collectifs BDNB/RNC, Compteurs Gaz Pros/Tertiaire, Bailleurs sociaux HLM/OPAC
+        if (bdnb.get("nb_log") is not None and bdnb["nb_log"] >= 2) or bdnb.get("nb_rnc", 0) >= 2:
+            return {"mode": "bdnb_collectif_exclu", "dpe": "", "chauff": "", "surf": None, "cout": None, "annee": None, "exact_1log": False, "recent_sale": False}
+        if bdnb.get("is_pro_or_tert"):
+            return {"mode": "bdnb_pro_tertiaire_exclu", "dpe": "", "chauff": "", "surf": None, "cout": None, "annee": None, "exact_1log": False, "recent_sale": False}
+        if bdnb.get("is_social_or_pm"):
+            return {"mode": "bdnb_hlm_social_exclu", "dpe": "", "chauff": "", "surf": None, "cout": None, "annee": None, "exact_1log": False, "recent_sale": False}
 
         is_1log_bdnb = (bdnb.get("nb_log") == 1)
+        sol_tag = "Sol+" if (bdnb.get("solaire_mwh") and bdnb["solaire_mwh"] >= 10.0) else ""
+
         sel = (
             "identifiant_ban,type_batiment,etiquette_dpe,surface_habitable_logement,"
             "type_energie_principale_chauffage,cout_chauffage,annee_construction,periode_construction"
         )
 
-        def _format_ademe_hit(m: dict, mode_lbl: str):
-            dpe_l = str(m.get("etiquette_dpe") or "").strip().upper()
-            nrj = re.sub(r"[|%]+", " ", str(m.get("type_energie_principale_chauffage") or "?")).strip()[:26]
-            sf = m.get("surface_habitable_logement")
-            surf_i = int(round(float(sf))) if isinstance(sf, (int, float)) and sf > 15 else None
-            cout = m.get("cout_chauffage")
-            cout_i = int(round(float(cout))) if isinstance(cout, (int, float)) and 100 <= cout <= 25000 else None
-            an_raw = m.get("annee_construction") or bdnb.get("annee") or m.get("periode_construction") or ""
-            an_int = int(an_raw) if isinstance(an_raw, (int, float)) else None
+        async def _finalize_house(mode_lbl: str, dpe_l: str, nrj_txt: str, surf_val, cout_val, an_val, is_exact: bool):
+            # Verrou Eligibilite Travaux : exclure les logements deja DPE A ou B, ou neufs RT2012/RE2020 (>= 2013 sans DPE C..G)
+            if dpe_l in ("A", "B"):
+                return {"mode": "dpe_ab_performant_exclu", "dpe": dpe_l, "chauff": "", "surf": None, "cout": None, "annee": an_val, "exact_1log": False, "recent_sale": False}
+            if not dpe_l or dpe_l == "?":
+                if isinstance(an_val, int) and an_val >= 2013:
+                    return {"mode": "maison_neuve_rt2012_exclue", "dpe": "", "chauff": "", "surf": None, "cout": None, "annee": an_val, "exact_1log": False, "recent_sale": False}
+
+            # Post-enrichissement Geo-DVF (jardin m2 + date vente recente)
+            dvf = await self.fetch_geodvf_mutation(session, b_id, b_label, b_cp) if b_id else {}
+            final_surf = surf_val or dvf.get("surf_bati") or bdnb.get("surf_est")
+            recent_sale = bool(dvf.get("date_vente") and dvf["date_vente"] >= "2023-01-01")
 
             extras = []
-            if cout_i:
-                extras.append(f"~{cout_i} EUR/an")
-            if an_raw:
-                extras.append(str(int(an_raw) if isinstance(an_raw, float) else an_raw)[:11])
-            if is_1log_bdnb:
+            if cout_val:
+                extras.append(f"~{cout_val} EUR/an")
+            if an_val:
+                extras.append(str(an_val)[:11])
+            if dvf.get("terrain_m2"):
+                extras.append(f"Jardin {dvf['terrain_m2']}m2")
+            elif sol_tag:
+                extras.append(sol_tag)
+            if recent_sale:
+                extras.append(f"Vente {dvf['date_vente'][:4]}")
+            elif is_1log_bdnb:
                 extras.append("1log")
-            chauff_rich = f"{nrj} ({', '.join(extras)})" if extras else nrj
-            chauff_rich = re.sub(r"[|%]+", " ", chauff_rich)[:54]
+
+            base_nrj = nrj_txt or ("Gaz res." if bdnb.get("has_res_gas") else (bdnb.get("nrj") or "Maison 1log"))
+            base_nrj = re.sub(r"[|%]+", " ", base_nrj).strip()[:26]
+            chauff_rich = f"{base_nrj} ({', '.join(extras)})" if extras else base_nrj
+            chauff_rich = re.sub(r"[|%]+", " ", chauff_rich)[:56]
 
             return {
                 "mode": mode_lbl,
-                "dpe": dpe_l,
+                "dpe": dpe_l or "?",
                 "chauff": chauff_rich,
-                "surf": surf_i,
-                "cout": cout_i,
-                "annee": an_int,
-                "exact_1log": (mode_lbl == "exact_ban") or is_1log_bdnb,
+                "surf": final_surf,
+                "cout": cout_val,
+                "annee": an_val if isinstance(an_val, int) else None,
+                "exact_1log": is_exact or is_1log_bdnb,
+                "recent_sale": recent_sale,
             }
 
-        # 1. Recherche exact_ban dans ADEME post-2021
+        # ETAGE 1 : ADEME post-2021 exact_ban
         if b_id and b_type == "housenumber":
             try:
                 r = await session.get(ADEME_URL, params={"size": 8, "select": sel, "qs": f'identifiant_ban:"{b_id}"'}, timeout=6)
@@ -1132,35 +1283,38 @@ class CollectorV14RA:
                     if res:
                         types = {str(x.get("type_batiment") or "").lower() for x in res}
                         if "appartement" in types or "immeuble" in types:
-                            return {"mode": "collectif_exclu", "dpe": "", "chauff": "", "surf": None, "cout": None, "annee": None, "exact_1log": False}
-                        return _format_ademe_hit(res[0], "exact_ban")
+                            return {"mode": "collectif_exclu", "dpe": "", "chauff": "", "surf": None, "cout": None, "annee": None, "exact_1log": False, "recent_sale": False}
+                        m = res[0]
+                        dpe_l = str(m.get("etiquette_dpe") or "").strip().upper()
+                        nrj = str(m.get("type_energie_principale_chauffage") or "?")
+                        sf = m.get("surface_habitable_logement")
+                        surf_i = int(round(float(sf))) if isinstance(sf, (int, float)) and sf > 15 else None
+                        cout = m.get("cout_chauffage")
+                        cout_i = int(round(float(cout))) if isinstance(cout, (int, float)) and 100 <= cout <= 25000 else None
+                        an_raw = m.get("annee_construction") or bdnb.get("annee") or m.get("periode_construction")
+                        an_val = int(an_raw) if isinstance(an_raw, (int, float)) else an_raw
+                        return await _finalize_house("exact_ban", dpe_l, nrj, surf_i, cout_i, an_val, True)
             except Exception:
                 pass
 
-        # 2. Si pas de DPE post-2021 a l'adresse exacte, exploiter la fiche batiment BDNB (si presente)
-        if bdnb and (bdnb.get("dpe") or bdnb.get("annee") or is_1log_bdnb):
-            dpe_b = bdnb.get("dpe") or "?"
-            parts_b = []
-            if bdnb.get("nrj"):
-                parts_b.append(bdnb["nrj"])
-            if bdnb.get("annee"):
-                parts_b.append(f"Bati {bdnb['annee']}")
-            if bdnb.get("mur") and bdnb["mur"].upper() not in ("INDETERMINE", "AUTRES"):
-                parts_b.append(bdnb["mur"].title())
-            if is_1log_bdnb:
-                parts_b.append("1log BDNB")
-            ch_b = " - ".join(parts_b)[:52] if parts_b else "Maison 1log BDNB"
-            return {
-                "mode": "exact_ban",
-                "dpe": dpe_b,
-                "chauff": ch_b,
-                "surf": None,
-                "cout": None,
-                "annee": bdnb.get("annee"),
-                "exact_1log": is_1log_bdnb,
-            }
+        # ETAGE 2 : ADEME pre-2021 ('dpe-france' 2013-2021) AVANT fallback BDNB 'DPE ?'
+        if b_type == "housenumber" and b_label and b_cp:
+            hist = await self.fetch_pre2021_dpe(session, b_label, b_cp)
+            if hist.get("collectif"):
+                return {"mode": "collectif_exclu", "dpe": "", "chauff": "", "surf": None, "cout": None, "annee": None, "exact_1log": False, "recent_sale": False}
+            if hist.get("dpe"):
+                nrj_h = bdnb.get("nrj") or ("Gaz res." if bdnb.get("has_res_gas") else "DPE pre-2021")
+                an_h = hist.get("annee") or bdnb.get("annee")
+                return await _finalize_house("exact_ban", hist["dpe"], nrj_h, hist.get("surf"), None, an_h, True)
 
-        # 3. Fallback rayon physique strict de 45m (aucun collectif autorise dans le rayon)
+        # ETAGE 3 : BDNB (Maison 1 logement certifiee avec annee / surface / solaire / gaz)
+        if bdnb and (bdnb.get("dpe") or bdnb.get("annee") or is_1log_bdnb or bdnb.get("surf_est")):
+            nrj_b = bdnb.get("nrj") or ("Gaz res." if bdnb.get("has_res_gas") else "")
+            if not nrj_b and bdnb.get("mur") and bdnb["mur"].upper() not in ("INDETERMINE", "AUTRES"):
+                nrj_b = f"Murs {bdnb['mur'].title()}"
+            return await _finalize_house("exact_ban", bdnb.get("dpe") or "?", nrj_b, bdnb.get("surf_est"), None, bdnb.get("annee"), is_1log_bdnb)
+
+        # ETAGE 4 : Fallback ADEME rayon strict 45m (0 collectif dans les 45m)
         lon, lat = ban_info.get("lon"), ban_info.get("lat")
         if lon is not None and lat is not None and b_type in ("housenumber", "street", "locality"):
             g_val = f"{lon}:{lat}:45m" if self.ademe_geo_fmt == "lon_lat_colon" else f"{lon},{lat},45m"
@@ -1171,12 +1325,21 @@ class CollectorV14RA:
                     if res:
                         types = {str(x.get("type_batiment") or "").lower() for x in res}
                         if "appartement" in types or "immeuble" in types:
-                            return {"mode": "collectif_exclu", "dpe": "", "chauff": "", "surf": None, "cout": None, "annee": None, "exact_1log": False}
-                        return _format_ademe_hit(res[0], "rayon_120m")
+                            return {"mode": "collectif_exclu", "dpe": "", "chauff": "", "surf": None, "cout": None, "annee": None, "exact_1log": False, "recent_sale": False}
+                        m = res[0]
+                        dpe_l = str(m.get("etiquette_dpe") or "").strip().upper()
+                        nrj = str(m.get("type_energie_principale_chauffage") or "?")
+                        sf = m.get("surface_habitable_logement")
+                        surf_i = int(round(float(sf))) if isinstance(sf, (int, float)) and sf > 15 else None
+                        cout = m.get("cout_chauffage")
+                        cout_i = int(round(float(cout))) if isinstance(cout, (int, float)) and 100 <= cout <= 25000 else None
+                        an_raw = m.get("annee_construction") or m.get("periode_construction")
+                        an_val = int(an_raw) if isinstance(an_raw, (int, float)) else an_raw
+                        return await _finalize_house("rayon_120m", dpe_l, nrj, surf_i, cout_i, an_val, False)
             except Exception:
                 pass
 
-        return {"mode": "pas_de_dpe_post2021", "dpe": "", "chauff": "", "surf": None, "cout": None, "annee": None, "exact_1log": is_1log_bdnb}
+        return {"mode": "pas_de_dpe_post2021", "dpe": "", "chauff": "", "surf": None, "cout": None, "annee": None, "exact_1log": is_1log_bdnb, "recent_sale": False}
 
     async def check_sirene_v13_is_pro(self, session: AsyncSession, addr_full: str, cp: str, person_name: str = ""):
         num_s, core_words = parse_address_for_sirene(addr_full, cp)
@@ -1473,7 +1636,7 @@ class CollectorV14RA:
 
         # Verrou G2 : Cascade Thermique ADEME + BDNB (rejet nb_log >= 2 & immeubles)
         therm = await self.check_thermal_cascade_v14(session, ban)
-        if therm["mode"] in ("collectif_exclu", "bdnb_collectif_exclu"):
+        if therm["mode"].endswith("_exclu") or therm["mode"].endswith("_exclue"):
             self.funnel[f"rej_{therm['mode']}"] += 1
             return False
         if not is_pav_c and not therm["exact_1log"]:
@@ -1497,6 +1660,11 @@ class CollectorV14RA:
             annee_bati=therm["annee"],
             exact_1log=therm["exact_1log"],
         )
+        if therm.get("recent_sale"):
+            if main_ph["kind"] == "fixe_04" and not prim_mail:
+                score = max(25.0, round(score - 14.0, 1))
+            elif main_ph["kind"] == "mobile":
+                score = min(100.0, round(score + 5.0, 1))
 
         if therm["dpe"]:
             sf_s = f"{therm['surf']}m2" if therm["surf"] else "?m2"
@@ -1553,7 +1721,7 @@ class CollectorV14RA:
                 try:
                     r = await session.get(
                         "https://www.118000.fr/search",
-                        params={"who": who_q, "part": "1"},
+                        params={"who": who_q, "where": DEPT_WHERE_118000.get(str(row_q.get("dept_hint") or ""), "Isere"), "part": "1"},
                         timeout=8,
                         allow_redirects=True,
                     )
@@ -1592,9 +1760,13 @@ class CollectorV14RA:
         added_total = 0
         seen_local = set()
         done_ids = []
+        all_118_hits = []
         for qid, hits in fetched:
             done_ids.append(qid)
-            for nm, tel, st, cp, ref_url in hits:
+            all_118_hits.extend(hits)
+        # Prioriser les mobiles 06/07 avant les fixes 04
+        all_118_hits.sort(key=lambda x: 0 if str(x[1]).startswith(("+336", "+337", "06", "07")) else 1)
+        for nm, tel, st, cp, ref_url in all_118_hits:
                 np = norm_phone(tel)
                 if not np or np["e164"] in seen_local or np["e164"] in self.phone_index:
                     continue
@@ -1751,7 +1923,7 @@ class CollectorV14RA:
             )
 
         print(
-            f"\n=== FIN COLLECTE V14.0-RA ({today_str}) : Lot_Jour={st.get('total_jour', 0)}/{TARGET_DAILY_LOT} | "
+            f"\n=== FIN COLLECTE V14.1-RA ({today_str}) : Lot_Jour={st.get('total_jour', 0)}/{TARGET_DAILY_LOT} | "
             f"Mobiles={st.get('nb_mobiles', 0)} | Emails={st.get('nb_emails', 0)} | DPE_EFG={st.get('nb_dpe_efg', 0)} | "
             f"Tampon_RA={tampon_after} | Credits_Run={credits_used} | File_SERP={restant_web} | {duree}s ==="
         )
@@ -1794,7 +1966,7 @@ class CollectorV14RA:
                 [self.max_credits + 20],
             )
             print(
-                f"[INIT V14.0-RA] Date={today_str} | ARCEP={len(self.arcep.prefix_map)} blocs | OCR_Tesseract={self.has_tesseract} | "
+                f"[INIT V14.1-RA] Date={today_str} | ARCEP={len(self.arcep.prefix_map)} blocs | OCR_Tesseract={self.has_tesseract} | "
                 f"CP_pav={sum(1 for v in self.cp_info.values() if v['is_pav'])} | Lot={lot_init} | Tampon={buf_init} | Max_Cr={self.max_credits}"
             )
             if self.dry_run:
@@ -1974,7 +2146,7 @@ class CollectorV14RA:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Collecteur B2C v14.0-RA (Rhone-Alpes Proprietaires Maisons)")
+    parser = argparse.ArgumentParser(description="Collecteur B2C v14.1-RA (Rhone-Alpes Proprietaires Maisons)")
     parser.add_argument("--max-credits", type=int, default=None)
     parser.add_argument("--preview-run", action="store_true")
     parser.add_argument("--ignore-daily-spent", action="store_true")
