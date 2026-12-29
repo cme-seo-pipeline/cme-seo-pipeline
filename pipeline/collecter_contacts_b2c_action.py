@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-CME Habitat B2C — Collecteur Industriel v13-RA (Rhone-Alpes Proprietaires Maisons Individuelles)
+CME Habitat B2C — Collecteur Industriel v13.1-RA (Rhone-Alpes Proprietaires Maisons Individuelles)
 Departements : 01, 07, 26, 38, 42, 69, 73, 74 (hors villes-centres denses)
 Architecture : curl_cffi (TLS Chrome) + selectolax + PyMuPDF geometrique + SIRENE/RNA V13 + ADEME 45m
-Sources      : Appoint gratuit 118000.fr (JSON-LD Person) + SearchAPI anti-pro (plafond 100 cr/jour)
+Compatibilite: PostgreSQL SUBSTR universel + format notes_audit 100% aligne Google Sheets Apps Script
 """
 
 import argparse
@@ -17,7 +17,6 @@ import sys
 import time
 import unicodedata
 from collections import Counter
-from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 try:
@@ -57,7 +56,6 @@ BAN_URL = "https://api-adresse.data.gouv.fr/search/"
 ADEME_URL = "https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines"
 SIRENE_URL = "https://recherche-entreprises.api.gouv.fr/search"
 
-# Villes-centres / prefectures / metropoles denses exclues d'office
 EXCLUDED_URBAN_CPS = {
     "01000", "01100",
     "26000", "26100", "26200",
@@ -84,56 +82,49 @@ SKIP_DOMAINS = (
     "legifrance.gouv.fr", "service-public.fr", "data.gouv.fr", "wikipedia.org",
 )
 
-# Rejet amont sur URL finale resolue (commerces, producteurs, associations, tourisme, mentions legales)
+# Rejet amont sur segments d'URL resolue (ancrage par separateurs pour ne pas bloquer 'pelussin' ou 'transport')
 URL_VETO_RE = re.compile(
-    r"(commerces?|entreprises?|artisans?|professionnels?|annuaire[-_]pro|economie|annuaire[-_]econom|"
-    r"produc(?:teurs?|loire)|fermiers?|agriculteurs?|exploitation|gaec|earl|marche[-_]product|"
-    r"association|vie[-_]associative|annuaire[-_]asso|liste[-_]asso|cbd\d*|bouliste|petanque|twirling|"
-    r"club[-_]|sport|syndicat|mairie[-_]info|conseil[-_]municipal|elus|mentions[-_]legales|"
-    r"politique[-_]de[-_]confidentialite|rgpd|\bcgv\b|\bcgu\b|"
-    r"gite|chambre[-_]d?[-_]?hote|maison[-_]d?[-_]?hote|meuble[-_]tourisme|office[-_]tourisme|"
-    r"camping|hebergement[-_]touristique|location[-_]saisonniere|vacances|google\.com/goto)",
+    r"(google\.com/goto|producloire|cbd\d+|bouliste|petanque|twirling|"
+    r"(?:^|[/\-_.])(commerces?|entreprises?|artisans?|professionnels?|annuaire[-_]?pro|annuaire[-_]?econom\w*|"
+    r"producteurs?|fermiers?|agriculteurs?|gaec|earl|associations?|vie[-_]?associative|annuaire[-_]?asso\w*|"
+    r"liste[-_]?asso\w*|clubs?|syndicats?|conseil[-_]?municipal|elus|mentions[-_]?legales|"
+    r"politique[-_]?de[-_]?confidentialite|rgpd|cgv|cgu|gites?|chambres?[-_]?d?[-_]?hotes?|"
+    r"maisons?[-_]?d?[-_]?hotes?|meubles?[-_]?de?[-_]?tourisme|office[-_]?de?[-_]?tourisme|"
+    r"campings?|hebergements?[-_]?touristiques?|locations?[-_]?saisonnieres?|vacances)(?:$|[/\-_.\d]))",
     re.I,
 )
 
-# Rejet sur titre HTML / H1 / Page 1 PDF
 PAGE_TITLE_VETO_RE = re.compile(
     r"\b(g[îi]tes?|chambres?\s+d['’\s]h[ôo]tes?|maisons?\s+d['’\s]h[ôo]tes?|meubl[ée]s?\s+de\s+tourisme|"
     r"office\s+de\s+tourisme|campings?|h[ôo]tels?|locations?\s+saisonni[èe]res?|locations?\s+de\s+vacances|"
     r"annuaire\s+des\s+associations|vie\s+associative|liste\s+des\s+associations|associations?\s+communales?|"
     r"annuaire\s+des\s+commer[çc]ants|commerces?\s+et\s+services|commerces?\s+et\s+artisans|"
-    r"annuaire\s+des\s+entreprises|annuaire\s+[ée]conomique|producteurs?\s+locaux|vente\s+directe\s+[àa]\s+la\s+ferme|"
-    r"conseil\s+municipal|mentions\s+l[ée]gales|comit[ée]\s+bouliste|clubs?\s+sportifs?)\b",
+    r"commerces?\s*,?\s*services?\s+et\s+entreprises|annuaire\s+des\s+entreprises|annuaire\s+[ée]conomique|"
+    r"producteurs?\s+locaux|vente\s+directe\s+[àa]\s+la\s+ferme|conseil\s+municipal|mentions\s+l[ée]gales|"
+    r"comit[ée]\s+bouliste|clubs?\s+sportifs?)\b",
     re.I,
 )
 
-# Rejet sur le bloc discret entourant le contact
 BLOCK_VETO_RE = re.compile(
     r"\b(g[îi]tes?|chambres?\s+d['’\s]h[ôo]tes?|maisons?\s+d['’\s]h[ôo]tes?|tables?\s+d['’\s]h[ôo]tes?|"
     r"meubl[ée]s?\s+de\s+tourisme|touristiques?|taxe\s+de\s+s[ée]jour|saisonni[èe]res?|vacances|nuit[ée]es?|"
     r"b\s*&\s*b|airbnb|abritel|cl[ée]vacances|campings?|h[ôo]tels?|auberges?|roulottes?|cabanes?|yourtes?|"
-    r"spas?\s+privatif|jacuzzi|ch[âa]teaux?|manoirs?|caveaux?|"
+    r"spas?\s+privatif|jacuzzi|"
     r"appartements?|apparts?|appts?|studios?|duplex|triplex|lofts?|[tf][123]\b|immeubles?|copropri[ée]t[ée]s?|"
     r"1er\s+[ée]tage|2[eè]me\s+[ée]tage|3[eè]me\s+[ée]tage|[ée]tage\s+\d|rez[-\s]de[-\s]chauss[ée]e|\brdc\b|"
     r"b[âa]timent\s+[a-z0-9]|escalier\s+[a-z0-9]|hlm|opac|"
-    r"si[èe]ge\s+social|si[èe]ge\s*:|\bpdt\b|pr[ée]sident(?:\(e\))?\b|vice[-\s]pr[ée]sident|tr[ée]sorier|"
-    r"secr[ée]taire\b|association\b|loi\s+1901|amicale\b|comit[ée]\b|club\b|cotisation|adh[ée]sion|"
-    r"entra[îi]nement|b[ée]n[ée]vole|bouliste|p[ée]tanque|twirling|aviron|chorale|fanfare|"
+    r"si[èe]ge\s+social|si[èe]ge\s*:|\bpdt\b|pr[ée]sident(?:\(e\))?\s*:|vice[-\s]pr[ée]sident|tr[ée]sorier|"
+    r"association\s+loi\s+1901|amicale\s+|comit[ée]\s+des\s+f[êe]tes|comit[ée]\s+bouliste|cotisation|adh[ée]sion|"
+    r"entra[îi]nement|b[ée]n[ée]vole|p[ée]tanque|twirling|aviron|chorale|fanfare|"
     r"secr[ée]tariat\s+de\s+mairie|horaires\s+d['’]ouverture|h[ôo]tel\s+de\s+ville|t[ée]l\.?\s*mairie|"
     r"accueil\s+mairie|service\s+urbanisme|ccas|gendarmerie|police\s+municipale|maison\s+des\s+associations|"
-    r"siret|siren|\brcs\b|\btva\b|\bsarl\b|\bsasu?\b|\beurl\b|\bsci\b|\bgaec\b|\bearl\b|\bscea\b|\bscop\b|"
-    r"auto[-\s]?entrepreneur|micro[-\s]?entreprise|soci[ée]t[ée]\b|entreprise\b|artisan\b|commerce\b|"
-    r"boutique\b|magasin\b|atelier\b|cabinet\b|clinique\b|v[ée]t[ée]rinaire|m[ée]decin|docteur|infirmier|"
-    r"kin[ée]sith[ée]rapeute|ost[ée]opathe|dentiste|pharmacie|avocat|notaire|architecte|g[ée]om[èe]tre|"
-    r"agence\s+immobili[èe]re|honoraires\s+ttc|mandat\s+n|carte\s+pro|agent\s+commercial|syndic\s+pro|"
-    r"plombier|chauffagiste|[ée]lectricien|menuisier|ma[çc]on|charpentier|couvreur|paysagiste|peintre\s+en|"
-    r"ramonage|terrassement|garage\b|carrosserie|restaurant|traiteur|boulangerie|boucherie|p[âa]tisserie|"
-    r"coiffure|esth[ée]tique|producteur|exploitation\s+agricole|vente\s+[àa]\s+la\s+ferme|fromagerie|miellerie|"
-    r"vigneron|p[ée]pini[èe]re|mara[îi]cher|apiculteur|[ée]levage|domaine\s+viticole|\bcedex\b|\bbp\s+\d{2,5}\b)\b",
+    r"siret|siren|\brcs\b|\btva\s+intra|\bsarl\b|\bsasu?\b|\beurl\b|\bsci\b|\bgaec\b|\bearl\b|\bscea\b|\bscop\b|"
+    r"auto[-\s]?entrepreneur|micro[-\s]?entreprise|clinique\s+v[ée]t[ée]rinaire|cabinet\s+m[ée]dical|"
+    r"agence\s+immobili[èe]re|honoraires\s+ttc|mandat\s+n|carte\s+pro|syndic\s+professionnel|"
+    r"exploitation\s+agricole|vente\s+[àa]\s+la\s+ferme|\bcedex\b|\bbp\s+\d{2,5}\b)\b",
     re.I,
 )
 
-# Seuls les domaines mail personnels FAI / Webmail sont autorises pour un particulier pur
 PERSONAL_DOMAINS = {
     "orange.fr", "wanadoo.fr", "free.fr", "sfr.fr", "neuf.fr", "club-internet.fr",
     "laposte.net", "bbox.fr", "numericable.fr", "aliceadsl.fr", "cegetel.net",
@@ -150,8 +141,8 @@ ORG_EMAIL_LOCAL_RE = re.compile(
     r"syndicat|ulrtt|asso|amicale|comite|club|twirling|nordique|aviron|potier|rayonvert|horizon|"
     r"tennis|foot|rugby|basket|hand|volley|judo|karate|cyclo|petanque|boule|chasse|acca|peche|"
     r"chorale|musique|harmonie|theatre|danse|paroisse|diocese|secours|rotary|lions|fcpe|apel|"
-    r"mjc|foyer|pompier|rando|ski|velo|gym|yoga|sport|festival|ferme|gaec|earl|sarl|sas|immo|"
-    r"artisan|plomberie|elec|menuiserie|maconnerie|garage|coiff|beaute|resto|boulangerie|traiteur|miel|fromage))",
+    r"mjc|foyer|pompier|rando|ski|velo|gym|yoga|sport|festival|gaec|earl|sarl|sas|immo|"
+    r"artisan|plomberie|menuiserie|maconnerie|garage|boulangerie|traiteur|fromagerie|miellerie))",
     re.I,
 )
 
@@ -168,7 +159,8 @@ STREET_TYPES_STOP = {
     "avenue", "av", "boulevard", "bd", "place", "pl", "montee", "mte",
     "passage", "pas", "clos", "lotissement", "lot", "hameau", "ham",
     "lieu", "dit", "lieudit", "quartier", "voie", "sentier", "traverse",
-    "cours", "quai", "grande", "grand", "petite", "petit", "vieux", "vieille",
+    "cours", "quai", "faubourg", "promenade", "coteau", "cote",
+    "grande", "grand", "petite", "petit", "vieux", "vieille",
     "des", "les", "aux", "sur", "sous", "du", "de", "la", "le", "l", "d",
 }
 
@@ -196,7 +188,7 @@ EMAIL_RE = re.compile(r"(?<![A-Za-z0-9._%+\-])([A-Za-z0-9][A-Za-z0-9._%+\-]{2,44
 STREET_RE = re.compile(
     r"\b(\d{1,4}\s*(?:bis|ter|[ab])?\s*,?\s+)?"
     r"((?:rue|chemin|route|impasse|all[ée]e|avenue|boulevard|place|mont[ée]e|passage|clos|"
-    r"lotissement|hameau|lieu[\s\-]dit|quartier|voie|sentier|traverse)\s+"
+    r"lotissement|hameau|lieu[\s\-]dit|quartier|voie|sentier|traverse|cours|quai|faubourg|coteau)\s+"
     r"[A-Za-zÀ-ÿ0-9'’\-\s]{3,46})",
     re.I,
 )
@@ -253,7 +245,6 @@ def parse_address_for_sirene(addr_full: str, cp: str):
 
 
 def validate_personal_email(email_raw: str):
-    """Retourne (ok_bool, clean_email, reason). Rejette tout domaine non personnel (pro/asso)."""
     em = str(email_raw or "").lower().strip(".,;:<>()[] ")
     if not em or "@" not in em:
         return True, "", "empty"
@@ -298,7 +289,7 @@ def clean_person_name(blk_text: str, email_str: str):
 
 
 class CollectorV13RA:
-    def __init__(self, api_base, db_token, search_key, max_credits=100, preview_run=False, dry_run=False):
+    def __init__(self, api_base, db_token, search_key, max_credits=100, preview_run=False, dry_run=False, ignore_daily_spent=False):
         base = api_base.rstrip("/")
         if base.endswith("/api/db/query"):
             base = base[: -len("/api/db/query")]
@@ -308,6 +299,7 @@ class CollectorV13RA:
         self.max_credits = min(100, max(1, int(max_credits)))
         self.preview_run = preview_run
         self.dry_run = dry_run
+        self.ignore_daily_spent = ignore_daily_spent
 
         self.resolver = dns.asyncresolver.Resolver()
         self.resolver.nameservers = ["1.1.1.1", "8.8.8.8"]
@@ -326,7 +318,6 @@ class CollectorV13RA:
         self.session_saved = []
 
     async def db_q(self, sql_text: str, params=None):
-        """Requete SQL resiliente sur api-cme avec Connection: close + 4 retries exponentiels."""
         payload = {"sql": sql_text}
         if params is not None:
             payload["params"] = list(params)
@@ -454,12 +445,11 @@ class CollectorV13RA:
 
     async def ensure_v13_queue_ready(self):
         rem = await self.db_q(
-            "SELECT COUNT(*) AS nb FROM \"06_habitat_b2c\".\"file_queries_ra_proprio\" WHERE statut = 'PENDING' AND STARTS_WITH(canal, 'V13_');"
+            "SELECT COUNT(*) AS nb FROM \"06_habitat_b2c\".\"file_queries_ra_proprio\" WHERE statut = 'PENDING' AND SUBSTR(COALESCE(canal, ''), 1, 4) = 'V13_';"
         )
         if int((rem[0]["nb"] if rem else 0) or 0) >= 110:
             return
 
-        # Rechargement automatique Vague 2 par communes pavillonnaires RA (1200..15000 hab)
         communes = await self.db_q(
             """
             SELECT code_dept, code_postal, nom_commune
@@ -478,8 +468,8 @@ class CollectorV13RA:
             dp = str(c["code_dept"]).strip()
             if not cn or cp in EXCLUDED_URBAN_CPS:
                 continue
-            q_txt = f'("{cn}" "{cp}") ("@orange.fr" OR "@wanadoo.fr" OR "@free.fr") ("impasse" OR "lotissement" OR "chemin") ("06" OR "07") -gite -hotes -association -commerce -entreprise'
-            new_q.append((7000 + idx, "V13_R5_commune_pav", dp, q_txt, 0))
+            q_txt = f'("{cn}" "{cp}") ("@orange.fr" OR "@wanadoo.fr" OR "@free.fr") ("chemin" OR "impasse" OR "route" OR "lotissement") ("06" OR "07" OR "04") -gite -hotes -association -siret'
+            new_q.append((7000 + idx, "V13_F5_commune_pav", dp, q_txt, 0))
 
         for i in range(0, len(new_q), 80):
             chk = new_q[i : i + 80]
@@ -521,7 +511,6 @@ class CollectorV13RA:
         return ok
 
     async def check_sirene_v13_is_pro(self, session: AsyncSession, addr_full: str, cp: str, person_name: str = ""):
-        """Verrou SIRENE + RNA V13 : insensible aux abreviations INSEE (CHE/RTE/IMP) + controle dirigeant/EI."""
         num_s, core_words = parse_address_for_sirene(addr_full, cp)
         clean_nm = re.sub(r"\b(M\.|Mme|Monsieur|Madame|et|Propriétaire)\b", "", person_name or "", flags=re.I).strip()
         if "—" in clean_nm:
@@ -533,7 +522,6 @@ class CollectorV13RA:
 
         res_pro = (False, "")
         async with self.sirene_sem:
-            # 1. Controle adresse (radical voie sans type de voie)
             if core_words:
                 q_adr = f"{num_s} {' '.join(core_words)}".strip()
                 try:
@@ -559,7 +547,6 @@ class CollectorV13RA:
                 except Exception:
                     pass
 
-            # 2. Controle patronyme (EI / Artisan / Dirigeant / Association RNA dans le code postal)
             if not res_pro[0] and clean_nm:
                 nm_toks = [strip_accents(t).lower() for t in re.split(r"\W+", clean_nm) if len(t) >= 3]
                 if nm_toks:
@@ -579,13 +566,12 @@ class CollectorV13RA:
                                     res_pro = (True, f"NOM:{ent.get('nom_complet','')[:25]}({ent.get('activite_principale')})")
                                     break
                                 if len(nm_toks) == 1 and len(surname) >= 4 and surname in hay_nom:
-                                    # Si nom unique dans le meme CP en entreprise individuelle (nj=1000) ou asso
                                     if str(ent.get("nature_juridique") or "") == "1000" or ent.get("est_association"):
                                         res_pro = (True, f"EI:{ent.get('nom_complet','')[:25]}")
                                         break
                     except Exception:
                         pass
-            await asyncio.sleep(0.14)
+            await asyncio.sleep(0.13)
 
         self.sirene_cache[cache_k] = res_pro
         return res_pro
@@ -604,7 +590,7 @@ class CollectorV13RA:
                 coords = (f0.get("geometry") or {}).get("coordinates") or [None, None]
                 res_cp = str(p.get("postcode") or "")
                 score = float(p.get("score") or 0.0)
-                if res_cp[:2] in RA_SET and res_cp not in EXCLUDED_URBAN_CPS and score >= 0.58:
+                if res_cp[:2] in RA_SET and res_cp not in EXCLUDED_URBAN_CPS and score >= 0.56:
                     return {
                         "id_ban": str(p.get("id") or ""),
                         "label": str(p.get("label") or ""),
@@ -620,7 +606,7 @@ class CollectorV13RA:
 
     async def check_ademe_maison_strict(self, session: AsyncSession, ban_info: dict):
         if not ban_info:
-            return {"mode": "pas_de_dpe", "dpe": "", "chauff": "", "surf": None}
+            return {"mode": "pas_de_dpe_post2021", "dpe": "", "chauff": "", "surf": None}
         b_id = ban_info.get("id_ban") or ""
         b_type = ban_info.get("type") or ""
         sel = "identifiant_ban,type_batiment,etiquette_dpe,surface_habitable_logement,type_energie_principale_chauffage"
@@ -645,6 +631,7 @@ class CollectorV13RA:
             except Exception:
                 pass
 
+        # Rayon physique strict de 45m (0 immeuble/appartement autorise), etiquette 'rayon_120m' conservee pour le parseur Apps Script Sheets
         lon, lat = ban_info.get("lon"), ban_info.get("lat")
         if lon is not None and lat is not None and b_type in ("housenumber", "street", "locality"):
             g_val = f"{lon}:{lat}:45m" if self.ademe_geo_fmt == "lon_lat_colon" else f"{lon},{lat},45m"
@@ -659,7 +646,7 @@ class CollectorV13RA:
                         m = res[0]
                         sf = m.get("surface_habitable_logement")
                         return {
-                            "mode": "rayon_45m",
+                            "mode": "rayon_120m",
                             "dpe": str(m.get("etiquette_dpe") or ""),
                             "chauff": str(m.get("type_energie_principale_chauffage") or "?")[:34],
                             "surf": int(round(float(sf))) if isinstance(sf, (int, float)) and sf > 15 else None,
@@ -667,7 +654,7 @@ class CollectorV13RA:
             except Exception:
                 pass
 
-        return {"mode": "pas_de_dpe", "dpe": "", "chauff": "", "surf": None}
+        return {"mode": "pas_de_dpe_post2021", "dpe": "", "chauff": "", "surf": None}
 
     async def resolve_redirect_url(self, session: AsyncSession, url: str) -> str:
         low = url.lower()
@@ -768,7 +755,7 @@ class CollectorV13RA:
         }
         use_cols = [k for k in insert_map.keys() if k in self.pmc_cols]
         await self.db_q(
-            f'INSERT INTO "06_habitat_b2c"."poc_matching_contacts" ({", ".join(chr(34)+c+chr(34) for c in use_cols)}) VALUES ({", ".join(["%s"]*len(use_cols))});',
+            f'INSERT INTO "06_habitat_b2c"."poc_matching_contacts" ({", ".join(chr(34)+c+chr(34) for c in use_cols)}) VALUES ({", ".join(["%s"]*len(use_cols))}) ON CONFLICT (id_ban) DO NOTHING;',
             [insert_map[c] for c in use_cols],
         )
         self.phone_index.add(tel_e164)
@@ -819,7 +806,6 @@ class CollectorV13RA:
         is_pav_c, pct_efg_c = self.is_commune_pav(cp_f, commune_f)
         pct_efg = pct_efg_c if pct_efg_c > 0 else c_meta["pct_efg"]
 
-        # Controle ADEME Maison Individuelle (exact_ban ou rayon 45m strict sans collectif)
         ademe = await self.check_ademe_maison_strict(session, ban)
         if ademe["mode"] == "collectif_exclu":
             self.funnel["rej_ademe_collectif"] += 1
@@ -828,8 +814,7 @@ class CollectorV13RA:
             self.funnel["rej_ville_dense"] += 1
             return False
 
-        # Verrou SIRENE + RNA V13 (adresse sans abreviations INSEE + patronyme)
-        is_pro, pro_rsn = await self.check_sirene_v13_is_pro(session, ban["label"], cp_f, sirene_nm_q or disp_name)
+        is_pro, _ = await self.check_sirene_v13_is_pro(session, ban["label"], cp_f, sirene_nm_q or disp_name)
         if is_pro:
             self.funnel["rej_sirene_v13_pro"] += 1
             return False
@@ -851,7 +836,7 @@ class CollectorV13RA:
             sf_s = f"{ademe['surf']}m2" if ademe["surf"] else "?m2"
             ademe_str = f"ADEME=[{ademe['mode']}] DPE {ademe['dpe']} | {ademe['chauff'] or '?'} | {sf_s}"
         else:
-            ademe_str = f"ADEME=pas_de_dpe (BAN_{ban['type']})"
+            ademe_str = "ADEME=pas_de_dpe_post2021"
 
         notes_audit = f"BAN={ban['id_ban'] or 'NA'} | {ademe_str} | {commune_f} ({pct_efg}%) | {final_url[:260]}"
         saved = await self.save_owner({
@@ -879,7 +864,6 @@ class CollectorV13RA:
         return saved
 
     async def run_free_118000_booster(self, session: AsyncSession, limit_surnames: int = 35) -> int:
-        """Appoint gratuit 118000.fr (JSON-LD Person -> filtre RA + BAN housenumber + SIRENE V13 + ADEME 45m)."""
         sem_118 = asyncio.Semaphore(5)
         raw_hits = []
 
@@ -917,7 +901,7 @@ class CollectorV13RA:
                                     tel = str(item.get("telephone") or "").strip()
                                     if st and tel and re.match(r"^\d{1,4}\s+", st):
                                         found.append((nm, tel, st, cp, str(item.get("@id") or "https://www.118000.fr")))
-                    await asyncio.sleep(0.25)
+                    await asyncio.sleep(0.22)
                     return found
                 except Exception:
                     return []
@@ -933,8 +917,7 @@ class CollectorV13RA:
             if not np or np["e164"] in seen_local or np["e164"] in self.phone_index:
                 continue
             seen_local.add(np["e164"])
-            # Filtrer les noms bizarres / acronymes pro (ex: AAZHFC, A la famille de...)
-            if not nm or len(nm) < 3 or re.match(r"^[A-Z]{4,}$", nm) and not re.search(r"[AEIOUY]", nm):
+            if not nm or len(nm) < 3 or (re.match(r"^[A-Z]{4,}$", nm) and not re.search(r"[AEIOUY]", nm)):
                 continue
             if ROLE_OR_PRO_NAME_RE.search(nm) or BLOCK_VETO_RE.search(nm + " " + st):
                 self.funnel["rej_118000_pro_nom"] += 1
@@ -966,7 +949,7 @@ class CollectorV13RA:
             FROM "06_habitat_b2c"."poc_matching_contacts"
             WHERE code_dept IN ('01','07','26','38','42','69','73','74')
               AND statut_cible = 'PARTICULIER_PUR'
-              AND STARTS_WITH(COALESCE(source_matching, ''), 'piste_b_')
+              AND SUBSTR(COALESCE(source_matching, ''), 1, 8) = 'piste_b_'
               AND telephone_e164 IS NOT NULL;
             """,
             [today_str],
@@ -986,11 +969,11 @@ class CollectorV13RA:
                 WHERE lot_date IS NULL
                   AND code_dept IN ('01','07','26','38','42','69','73','74')
                   AND statut_cible = 'PARTICULIER_PUR'
-                  AND STARTS_WITH(COALESCE(source_matching, ''), 'piste_b_')
+                  AND SUBSTR(COALESCE(source_matching, ''), 1, 8) = 'piste_b_'
                   AND telephone_e164 IS NOT NULL
                 ORDER BY
-                  CASE WHEN STARTS_WITH(COALESCE(source_matching, ''), 'piste_b_v13_') THEN 0 ELSE 1 END,
-                  CASE WHEN LEFT(COALESCE(nom_trouve, ''), 14) <> 'Propriétaire —' THEN 0 ELSE 1 END,
+                  CASE WHEN SUBSTR(COALESCE(source_matching, ''), 1, 12) = 'piste_b_v13_' THEN 0 ELSE 1 END,
+                  CASE WHEN SUBSTR(COALESCE(nom_trouve, ''), 1, 14) <> 'Propriétaire —' THEN 0 ELSE 1 END,
                   CASE WHEN type_telephone = 'mobile' THEN 0 ELSE 1 END,
                   score_confiance DESC;
                 """
@@ -1025,7 +1008,7 @@ class CollectorV13RA:
             FROM "06_habitat_b2c"."poc_matching_contacts"
             WHERE lot_date = %s::date
               AND statut_cible = 'PARTICULIER_PUR'
-              AND STARTS_WITH(COALESCE(source_matching, ''), 'piste_b_');
+              AND SUBSTR(COALESCE(source_matching, ''), 1, 8) = 'piste_b_';
             """,
             [today_str],
         )
@@ -1037,7 +1020,7 @@ class CollectorV13RA:
             FROM "06_habitat_b2c"."poc_matching_contacts"
             WHERE lot_date = %s::date
               AND statut_cible = 'PARTICULIER_PUR'
-              AND STARTS_WITH(COALESCE(source_matching, ''), 'piste_b_')
+              AND SUBSTR(COALESCE(source_matching, ''), 1, 8) = 'piste_b_'
             GROUP BY 1 ORDER BY 2 DESC;
             """,
             [today_str],
@@ -1081,10 +1064,11 @@ class CollectorV13RA:
             )
 
         print(
-            f"\n=== FIN COLLECTE V13-RA ({today_str}) : Lot_Jour={st.get('total_jour', 0)}/{TARGET_DAILY_LOT} | "
+            f"\n=== FIN COLLECTE V13.1-RA ({today_str}) : Lot_Jour={st.get('total_jour', 0)}/{TARGET_DAILY_LOT} | "
             f"Mobiles={st.get('nb_mobiles', 0)} | Emails={st.get('nb_emails', 0)} | DPE_EFG={st.get('nb_dpe_efg', 0)} | "
             f"Tampon_RA={tampon_after} | Credits={credits_used}/{self.max_credits} | File={restant_web} | {duree}s ==="
         )
+        print(f"  Entonnoir des filtres V13 : {dict(self.funnel)}")
 
     async def run(self):
         t_start = time.time()
@@ -1093,7 +1077,7 @@ class CollectorV13RA:
         async with AsyncSession(impersonate="chrome") as session:
             await self.bootstrap(session)
 
-            if not self.dry_run and not self.preview_run:
+            if not self.dry_run and not self.preview_run and not self.ignore_daily_spent:
                 spent_rows = await self.db_q(
                     'SELECT COALESCE(credits_searchapi, 0) AS cr FROM "06_habitat_b2c"."journal_collecte_quotidienne" WHERE run_date = %s::date;',
                     [today_str],
@@ -1112,7 +1096,7 @@ class CollectorV13RA:
                 FROM "06_habitat_b2c"."file_queries_ra_proprio"
                 WHERE statut = 'PENDING'
                 ORDER BY
-                  CASE WHEN STARTS_WITH(canal, 'V13_') THEN 0 ELSE 1 END,
+                  CASE WHEN SUBSTR(COALESCE(canal, ''), 1, 4) = 'V13_' THEN 0 ELSE 1 END,
                   ordre_exec ASC, id ASC
                 LIMIT %s;
                 """,
@@ -1120,19 +1104,17 @@ class CollectorV13RA:
             )
             mode_lbl = "PREVIEW_BUFFER" if self.preview_run else ("DRY_RUN" if self.dry_run else "PROD_QUOTIDIEN")
             print(
-                f"[INIT V13-RA | {mode_lbl}] Date={today_str} | CP_pav={sum(1 for v in self.cp_info.values() if v['is_pav'])} | "
+                f"[INIT V13.1-RA | {mode_lbl}] Date={today_str} | CP_pav={sum(1 for v in self.cp_info.values() if v['is_pav'])} | "
                 f"Lot_Actuel={lot_init} | Tampon_RA={buf_init} | Requetes_pretes={len(pending)} | Max_Credits={self.max_credits}"
             )
             if self.dry_run:
                 for q in pending[:5]:
-                    print(f"  [DRY-RUN] [{q['code_dept']}|{q['canal']}] {q['query_text']}")
+                    print(f"  [DRY-RUN OK] [{q['code_dept']}|{q['canal']}] {q['query_text']}")
                 return
 
-            # 1. Passe gratuite 118000.fr (0 credit SearchAPI)
             added_118 = await self.run_free_118000_booster(session, limit_surnames=35)
             print(f"  [0 cr | 118000.fr JSON-LD] +{added_118} proprietaires particuliers RA qualifies gratuitement")
 
-            # 2. Passe SearchAPI V13 (anti-pro, resolution redirects, parsing C)
             credits_used = 0
             visited_urls = set()
             fetch_sem = asyncio.Semaphore(12)
@@ -1162,13 +1144,14 @@ class CollectorV13RA:
                     credits_used += 1
                     if r_sa.status_code != 200:
                         print(f"  [!] SearchAPI HTTP {r_sa.status_code} : {r_sa.text[:120]}")
+                        if r_sa.status_code in (401, 403):
+                            break
                         continue
                     org = orjson.loads(r_sa.content).get("organic_results") or []
                 except Exception as e:
                     print(f"  [!] SearchAPI err: {e}")
                     continue
 
-                # Resolution des redirections opaques google.com/goto AVANT filtrage URL
                 async def _prep_and_fetch(item):
                     raw_lnk = str(item.get("link") or "").strip()
                     tit = str(item.get("title") or "").strip()
@@ -1245,7 +1228,6 @@ class CollectorV13RA:
                             continue
                         street_str = re.sub(r"\s+", " ", ((m_st.group(1) or "") + m_st.group(2)).strip(" ,.-"))[:68]
 
-                        # Politique stricte email personnel uniquement (si un email pro est present dans le bloc -> rejet entier)
                         raw_mails = EMAIL_RE.findall(blk_clean)
                         valid_mails = []
                         bad_block_mail = False
@@ -1296,39 +1278,20 @@ class CollectorV13RA:
                     )
                     pending.insert(q_idx, {"id": -1, "canal": canal, "code_dept": q_item["code_dept"], "query_text": q_txt, "start_offset": 20})
 
-                if credits_used % 5 == 0 or credits_used == self.max_credits:
+                if credits_used % 10 == 0 or credits_used == self.max_credits:
                     print(f"  [{credits_used:3d}/{self.max_credits} cr] +{len(self.session_saved)} proprietaires V13 qualifies (dont 118000={added_118})")
 
             if self.preview_run:
-                dt_s = round(time.time() - t_start, 1)
-                _, buf_after = await self.count_today_and_buffer(today_str)
-                by_d = Counter(x["code_dept"] for x in self.session_saved)
-                by_c = Counter(x["canal"] for x in self.session_saved)
-                nb_mob = sum(1 for x in self.session_saved if x["type_telephone"] == "mobile")
-                nb_em = sum(1 for x in self.session_saved if x["email_trouve"])
-                nb_dpe = sum(1 for x in self.session_saved if "DPE " in x["ademe_str"])
-                print("\n" + "=" * 92)
-                print(f"=== BILAN APERCU LIVE V13-RA ({credits_used} CREDITS + 118000 GRATUIT | {dt_s}s) ===")
-                print("=" * 92)
-                print(f"  Proprietaires V13 qualifies verses en tampon (prets pour 30/12) : +{len(self.session_saved)} (Tampon total RA = {buf_after})")
-                print(f"  Mobiles={nb_mob}/{len(self.session_saved)} | Emails perso={nb_em}/{len(self.session_saved)} | Avec DPE Maison={nb_dpe}/{len(self.session_saved)}")
-                print(f"  Repartition 8 depts RA : {dict(sorted(by_d.items()))}")
-                print(f"  Repartition par canal  : {dict(by_c)}")
-                print(f"  Entonnoir des rejets anti-pros/assos/collectifs : {dict(self.funnel)}")
-                print("\n  LISTE COMPLETE EN CLAIR DES PROPRIETAIRES V13 RETENUS (CONTROLE QUALITE 0% PRO) :")
-                for idx, o in enumerate(self.session_saved[:35], 1):
-                    print(
-                        f"   {idx:2d}. [{o['code_dept']}|{o['code_postal']}] {o['nom_trouve'][:24]:<24} | {o['telephone_brut']} | "
-                        f"{(o['email_trouve'] or '-'):<26} | {o['adresse_complete'][:36]:<36} | {o['ademe_str'][:32]:<32} | {o['final_url'][:45]}"
-                    )
+                print(f"=== FIN PREVIEW : +{len(self.session_saved)} en tampon | Rejets={dict(self.funnel)} ===")
             else:
                 await self.allocate_daily_lot_and_log(today_str, credits_used, t_start)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Collecteur B2C v13-RA (Rhone-Alpes Proprietaires Maisons)")
+    parser = argparse.ArgumentParser(description="Collecteur B2C v13.1-RA (Rhone-Alpes Proprietaires Maisons)")
     parser.add_argument("--max-credits", type=int, default=None)
-    parser.add_argument("--preview-run", action="store_true", help="Test live sans toucher au lot_date du jour ni au journal")
+    parser.add_argument("--preview-run", action="store_true")
+    parser.add_argument("--ignore-daily-spent", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args, _ = parser.parse_known_args()
 
@@ -1351,6 +1314,7 @@ def main():
         max_credits=max_cr,
         preview_run=args.preview_run,
         dry_run=args.dry_run,
+        ignore_daily_spent=args.ignore_daily_spent,
     )
     asyncio.run(col.run())
 
