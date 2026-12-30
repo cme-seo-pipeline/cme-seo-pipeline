@@ -43,6 +43,7 @@ jobs:
           CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
           CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
           SEARCH_API_KEY: ${{ secrets.SEARCH_API_KEY }}
+          SEARCH_API_KEY_FALLBACK: ${{ secrets.SEARCH_API_KEY_RA }}
           MARKET_COUNTRY: ${{ github.event.inputs.country || 'FR' }}
           TARGET_CONTACTS: ${{ github.event.inputs.target_contacts || '100' }}
           PREFETCH_BUFFER: ${{ github.event.inputs.prefetch_buffer || '50' }}

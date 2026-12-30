@@ -1,52 +1,53 @@
-name: CME - Collecte Pilote B2C Rhone-Alpes (Bras B - 30/j)
+name: Collecte Quotidienne Habitat B2C — Full H1+H2 (v14.2)
 
 on:
-  # Planification 7j/7 a 03h30 CET geree par cron o2switch (~/cme_scheduler/trigger_gh.sh)
+  schedule:
+    - cron: '35 3 * * *'
   workflow_dispatch:
     inputs:
-      country:
-        description: 'Code pays du marche cible (FR pour CEE France, ES pour CAEs Espagne)'
-        required: false
-        default: 'FR'
-      target_contacts:
-        description: 'Nombre de particuliers proprietaires de maisons a livrer'
-        required: false
-        default: '30'
-      prefetch_buffer:
-        description: 'Reserve tampon pre-qualifiee maintenue en avance'
-        required: false
-        default: '15'
       max_credits:
-        description: 'Plafond maximal de credits SearchAPI pour ce run'
+        description: 'Plafond credits SearchAPI (0 a 100)'
         required: false
-        default: '35'
+        default: '100'
+      force_run:
+        description: 'Forcer meme si 100 contacts sont deja livres aujourd hui (true/false)'
+        required: false
+        default: 'false'
+
+concurrency:
+  group: collecte-b2c-full-h1h2
+  cancel-in-progress: false
 
 jobs:
-  collecter_b2c:
-    if: ${{ false }} # PAUSE_AUTRE_SCRAPING_20261228
+  collecte-full-h1h2:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 28
     steps:
-      - name: Recuperer le code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Configurer Python
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
 
-      - name: Installer requests, pypdf et dnspython (verification DNS MX reelle)
-        run: pip install requests==2.32.3 pypdf==5.1.0 dnspython==2.7.0
+      - name: Installer Tesseract OCR Francais & dependances C/Async
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-fra
+          python -m pip install --upgrade pip -q
+          pip install -q "curl_cffi>=0.7.0" "PyMuPDF>=1.24.0" "selectolax>=0.3.21" "orjson>=3.10.0" "dnspython>=2.6.0"
 
-      - name: Lancer la collecte industrielle B2C Multi-Pays (v11)
-        working-directory: pipeline
+      - name: Lancer la collecte industrielle B2C Full H1+H2 (v14.2)
         env:
           CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
           CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
-          SEARCH_API_KEY_RA: ${{ secrets.SEARCH_API_KEY_RA }}
-          MARKET_COUNTRY: ${{ github.event.inputs.country || 'FR' }}
-          TARGET_CONTACTS: ${{ github.event.inputs.target_contacts || '30' }}
-          PREFETCH_BUFFER: ${{ github.event.inputs.prefetch_buffer || '15' }}
-          MAX_CREDITS: ${{ github.event.inputs.max_credits || '35' }}
-          PYTHONUNBUFFERED: '1'
-        run: python collecter_contacts_b2c_ra_action.py
+          SEARCH_API_KEY: ${{ secrets.SEARCH_API_KEY_RA }}
+          SEARCH_API_KEY_FALLBACK: ${{ secrets.SEARCH_API_KEY }}
+          CME_H1H2_MAX_CREDITS: ${{ github.event.inputs.max_credits || '100' }}
+        run: |
+          EXTRA_ARGS=""
+          if [ "${{ github.event.inputs.force_run }}" = "true" ]; then
+            EXTRA_ARGS="--force-run"
+          fi
+          python pipeline/collecter_contacts_b2c_h1h2_action.py --max-credits "${CME_H1H2_MAX_CREDITS}" ${EXTRA_ARGS}
