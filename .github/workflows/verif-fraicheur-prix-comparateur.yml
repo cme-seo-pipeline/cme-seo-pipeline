@@ -31,7 +31,6 @@ on:
 
 jobs:
   verifier:
-    if: ${{ false }} # PAUSE_HORS_SESSION_20261228
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

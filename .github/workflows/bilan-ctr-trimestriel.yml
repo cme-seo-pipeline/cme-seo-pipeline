@@ -12,7 +12,6 @@ on:
 
 jobs:
   bilan:
-    if: ${{ false }} # PAUSE_HORS_SESSION_20261228
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
