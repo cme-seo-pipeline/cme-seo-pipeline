@@ -42,8 +42,7 @@ jobs:
         env:
           CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
           CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
-          SEARCH_API_KEY: ${{ secrets.SEARCH_API_KEY_RA }}
-          SEARCH_API_KEY_FALLBACK: ${{ secrets.SEARCH_API_KEY }}
+          SEARCH_API_KEY: ${{ secrets.SEARCH_API_KEY }}
           CME_H1H2_MAX_CREDITS: ${{ github.event.inputs.max_credits || '100' }}
         run: |
           EXTRA_ARGS=""

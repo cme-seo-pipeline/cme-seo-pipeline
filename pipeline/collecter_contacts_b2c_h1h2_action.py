@@ -1609,34 +1609,30 @@ class CollectorV142H1H2Lab:
         return round(time.perf_counter() - t0, 1)
 
     async def order_searchapi_keys(self, session: AsyncSession) -> list:
-        """Ne retient que les cles avec solde reel > 0 et sanctuarise 25 credits SEO sur la cle de secours."""
-        seo_primary_key = (os.environ.get("SEARCH_API_KEY_FALLBACK") or "").strip()
-        usable_keys = []
-        max_usable_total = 0
-        for idx, k in enumerate(self.candidate_keys, 1):
-            masked = f"...{k[-4:]}" if len(k) >= 6 else "cle"
-            reserve_floor = 25 if (seo_primary_key and k == seo_primary_key) else 0
-            try:
-                r = await session.get("https://www.searchapi.io/api/v1/me", params={"api_key": k}, timeout=8)
-                if r.status_code == 200:
-                    acc = (orjson.loads(r.content).get("account") or {})
-                    rem = int(acc.get("remaining_credits") or acc.get("remaining_searches") or 0)
-                    avail = max(0, rem - reserve_floor)
-                    print(f"  [SearchAPI] Cle #{idx} ({masked}) : solde={rem} | reserve_SEO={reserve_floor} -> utilisable_H1H2={avail}")
-                    if avail > 0:
-                        usable_keys.append(k)
-                        max_usable_total += avail
-                elif r.status_code not in (401, 403, 429):
-                    usable_keys.append(k)
-                    max_usable_total += self.max_credits
-            except Exception:
-                usable_keys.append(k)
-                max_usable_total += self.max_credits
-        if usable_keys:
-            self.max_credits = min(self.max_credits, max_usable_total)
-        else:
-            print("  [SearchAPI] Solde utilisable = 0 -> mode 100% Open Source 118000.fr (file SERP preservee).")
-        return usable_keys
+        """Verifie la cle unique SEARCH_API_KEY et sanctuarise un coussin de 25 credits pour le pipeline SEO."""
+        reserve_floor = 25
+        k = self.candidate_keys[0] if self.candidate_keys else ""
+        if not k:
+            print("  [SearchAPI] SEARCH_API_KEY absente -> mode Open Source 118000.fr.")
+            return []
+        masked = f"...{k[-4:]}" if len(k) >= 6 else "cle"
+        try:
+            r = await session.get("https://www.searchapi.io/api/v1/me", params={"api_key": k}, timeout=8)
+            if r.status_code == 200:
+                acc = (orjson.loads(r.content).get("account") or {})
+                rem = int(acc.get("remaining_credits") or acc.get("remaining_searches") or 0)
+                avail = max(0, rem - reserve_floor)
+                print(f"  [SearchAPI] Cle unique ({masked}) : solde={rem} | reserve_SEO={reserve_floor} -> utilisable_H1H2={avail}")
+                if avail > 0:
+                    self.max_credits = min(self.max_credits, avail)
+                    return [k]
+                print("  [SearchAPI] Solde <= reserve SEO (25 cr) -> mode Open Source 118000.fr (file SERP preservee).")
+                return []
+            if r.status_code in (401, 403, 429):
+                return []
+        except Exception:
+            pass
+        return [k]
 
     async def run_searchapi_prod_h1h2(self, session: AsyncSession, initial_pool: int) -> tuple:
         t0 = time.perf_counter()
@@ -2002,12 +1998,8 @@ def main():
 
     api_url = (os.environ.get("CME_DB_API_URL") or "https://api-cme.comprendre-mon-energie.fr").strip()
     db_tok = (os.environ.get("CME_DB_API_TOKEN") or "").strip()
-    cand_keys = [
-        (os.environ.get("SEARCH_API_KEY") or "").strip(),
-        (os.environ.get("SEARCH_API_KEY_FALLBACK") or "").strip(),
-        (os.environ.get("SEARCH_API_KEY_RA") or "").strip(),
-        (os.environ.get("SEARCHAPI_API_KEY") or "").strip(),
-    ]
+    sa_key = (os.environ.get("SEARCH_API_KEY") or os.environ.get("SEARCHAPI_API_KEY") or "").strip()
+    cand_keys = [sa_key] if sa_key else []
     max_cr = args.max_credits if args.max_credits is not None else int(os.environ.get("CME_H1H2_MAX_CREDITS") or 100)
 
     if not db_tok:

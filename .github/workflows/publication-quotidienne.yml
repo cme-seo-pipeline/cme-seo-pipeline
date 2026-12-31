@@ -54,7 +54,6 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
           SEARCH_API_KEY: ${{ secrets.SEARCH_API_KEY }}
-          SEARCH_API_KEY_FALLBACK: ${{ secrets.SEARCH_API_KEY_RA }}
           GH_TOKEN_READ: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO_SLUG: ${{ github.repository }}
           GITHUB_RUN_ID: ${{ github.run_id }}
@@ -66,7 +65,6 @@ jobs:
           rc=0; PREF="preflight_seo_action.py"; [ -f "$PREF" ] || PREF="pipeline/preflight_seo_action.py"
           python "$PREF" || rc=$?
           if [ "$rc" -eq 78 ]; then exit 0; elif [ "$rc" -ne 0 ]; then exit "$rc"; fi
-          if [ -s /tmp/cme_active_sa_key ]; then export SEARCH_API_KEY="$(cat /tmp/cme_active_sa_key)"; rm -f /tmp/cme_active_sa_key; fi
           if [ -f /tmp/cme_sa_exhausted ]; then export CME_SEARCHAPI_EXHAUSTED="1"; rm -f /tmp/cme_sa_exhausted; fi
           if [ "${{ github.event.inputs.force }}" = "true" ]; then
             python run_pipeline_action.py --force

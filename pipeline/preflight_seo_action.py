@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Pre-vol léger pour publication-quotidienne.yml :
-1. Anti-doublon nocturne (code retour 78) si un run 'publish' complet (>= 90s) a déjà réussi il y a < 120 min.
-2. Sélection automatique entre SEARCH_API_KEY et SEARCH_API_KEY_FALLBACK (SEARCH_API_KEY_RA) via /api/v1/me (0 crédit).
+Pre-vol léger pour publication-quotidienne.yml (clé unique SEARCH_API_KEY) :
+1. Anti-doublon nocturne (code retour 78) si un run 'publish' complet (>= 90s) a déjà réussi il y a moins de 120 min.
+2. Vérification du solde SEARCH_API_KEY via /api/v1/me (0 crédit) : si solde = 0, active directement le fallback SERP gratuit.
 """
 import datetime
 import json
@@ -48,50 +48,29 @@ def check_recent_publish_success() -> bool:
     return False
 
 
-def select_best_searchapi_key() -> None:
-    keys = []
-    for env_name in ("SEARCH_API_KEY", "SEARCH_API_KEY_FALLBACK", "SEARCH_API_KEY_RA"):
-        val = (os.environ.get(env_name) or "").strip()
-        if val and val not in keys:
-            keys.append(val)
-    if not keys:
+def verify_single_searchapi_key() -> None:
+    key = (os.environ.get("SEARCH_API_KEY") or "").strip()
+    if not key:
+        print("[Pre-vol SEO] SEARCH_API_KEY absente -> activation directe du fallback SERP gratuit.")
+        pathlib.Path("/tmp/cme_sa_exhausted").write_text("1", encoding="utf-8")
         return
 
-    chosen = ""
-    fallback_positive = ""
-    for idx, k in enumerate(keys, 1):
-        masked = f"...{k[-4:]}" if len(k) >= 6 else f"#{idx}"
-        try:
-            url = f"https://www.searchapi.io/api/v1/me?api_key={k}"
-            with urllib.request.urlopen(url, timeout=10) as resp:
-                acc = (json.loads(resp.read().decode("utf-8")).get("account") or {})
-            rem = int(acc.get("remaining_credits") or acc.get("remaining_searches") or 0)
-            print(f"[Pre-vol SEO] Cle SearchAPI #{idx} ({masked}) : {rem} credits disponibles.")
-            if rem >= 5 and not chosen:
-                chosen = k
-                break
-            if rem > 0 and not fallback_positive:
-                fallback_positive = k
-        except Exception as e:
-            print(f"[Pre-vol SEO] Test cle #{idx} ({masked}) ignore : {e}")
-            if not fallback_positive:
-                fallback_positive = k
-
-    final_key = chosen or fallback_positive
-    if final_key:
-        out_p = pathlib.Path("/tmp/cme_active_sa_key")
-        out_p.write_text(final_key, encoding="utf-8")
-        try:
-            os.chmod(out_p, 0o600)
-        except Exception:
-            pass
-    else:
-        print("[Pre-vol SEO] 0 credit SearchAPI sur les 2 cles -> activation du mode fallback SERP gratuit (CME_SEARCHAPI_EXHAUSTED=1).")
-        pathlib.Path("/tmp/cme_sa_exhausted").write_text("1", encoding="utf-8")
+    masked = f"...{key[-4:]}" if len(key) >= 6 else "cle"
+    try:
+        url = f"https://www.searchapi.io/api/v1/me?api_key={key}"
+        with urllib.request.urlopen(url, timeout=10) as resp:
+            acc = (json.loads(resp.read().decode("utf-8")).get("account") or {})
+        rem = int(acc.get("remaining_credits") or acc.get("remaining_searches") or 0)
+        print(f"[Pre-vol SEO] Cle unique SEARCH_API_KEY ({masked}) : {rem} credits disponibles.")
+        if rem <= 0:
+            print("[Pre-vol SEO] Quota SearchAPI a 0 -> activation directe du fallback SERP gratuit (0 credit).")
+            pathlib.Path("/tmp/cme_sa_exhausted").write_text("1", encoding="utf-8")
+    except Exception as e:
+        print(f"[Pre-vol SEO] Verification /api/v1/me ignoree ({e}) -> maintien de l'essai standard avec filet HTTP 429.")
 
 
 if __name__ == "__main__":
     if check_recent_publish_success():
         sys.exit(78)
-    select_best_searchapi_key()
+    verify_single_searchapi_key()
     sys.exit(0)

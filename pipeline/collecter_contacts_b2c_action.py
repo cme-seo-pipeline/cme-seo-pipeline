@@ -2005,13 +2005,6 @@ class CollectorV14RA:
                         await asyncio.sleep(2.0)
                         r_sa = await session.get(SEARCHAPI_URL, params=params_sa, timeout=25)
                     if r_sa.status_code in (401, 402, 403, 429):
-                        fb_k = (os.environ.get("SEARCH_API_KEY_FALLBACK") or os.environ.get("SEARCH_API_KEY_RA") or "").strip()
-                        if fb_k and fb_k != self.search_key:
-                            print("  [SearchAPI RA] Bascule automatique sur SEARCH_API_KEY_RA de secours...")
-                            self.search_key = fb_k
-                            q_idx -= 1
-                            await asyncio.sleep(1.0)
-                            continue
                         print(f"  [SearchAPI RA] Stop propre HTTP {r_sa.status_code} (file PENDING preservee).")
                         break
                     if r_sa.status_code != 200:

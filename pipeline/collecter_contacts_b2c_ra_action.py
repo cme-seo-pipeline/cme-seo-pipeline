@@ -33,7 +33,7 @@ except ImportError:
 
 BASE_URL = (os.environ.get("CME_DB_API_URL") or "https://api-cme.comprendre-mon-energie.fr").rstrip("/")
 DB_TOKEN = os.environ.get("CME_DB_API_TOKEN", "").strip()
-SEARCH_KEY = os.environ.get("SEARCH_API_KEY_RA", "").strip()
+SEARCH_KEY = os.environ.get("SEARCH_API_KEY", "").strip()
 
 HEADERS_DB = {"X-CME-Token": DB_TOKEN, "Content-Type": "application/json"}
 HEADERS_WEB = {
