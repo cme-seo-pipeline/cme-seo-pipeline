@@ -826,9 +826,77 @@ def _resoudre_urls_goto(organic_results, search_api_key):
     return organic_results
 
 
+def _cme_fallback_serp_gratuit(search_query: str) -> list:
+    """Fallback SERP 0 credit (Yahoo FR / DuckDuckGo HTML) quand le quota mensuel SearchAPI est a 0."""
+    import urllib.parse as _up
+    from bs4 import BeautifulSoup as _BS
+
+    hdrs = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Accept-Language": "fr-FR,fr;q=0.9",
+    }
+    results = []
+    seen_u = set()
+
+    # 1. Yahoo France Search HTML
+    try:
+        ry = requests.get(
+            "https://fr.search.yahoo.com/search",
+            params={"p": search_query, "ei": "UTF-8", "vl": "lang_fr"},
+            headers=hdrs,
+            timeout=12,
+        )
+        if ry.status_code == 200 and len(ry.text) > 2000:
+            soup = _BS(ry.text, "html.parser")
+            for a in soup.select("div.algo h3 a[href], div.dd.algo a[href]"):
+                href = str(a.get("href") or "").strip()
+                title = " ".join(a.get_text(" ", strip=True).split())
+                if "RU=" in href:
+                    m_ru = re.search(r"/RU=([^/]+)/RK=", href)
+                    if m_ru:
+                        href = _up.unquote(m_ru.group(1))
+                if href.startswith("http") and "yahoo." not in href and title and href not in seen_u:
+                    seen_u.add(href)
+                    results.append({"position": len(results) + 1, "title": title, "link": href})
+                    if len(results) >= 8:
+                        return results
+    except Exception:
+        pass
+
+    # 2. DuckDuckGo HTML en second rideau
+    if not results:
+        try:
+            rd = requests.post(
+                "https://html.duckduckgo.com/html/",
+                data={"q": search_query, "kl": "fr-fr"},
+                headers=hdrs,
+                timeout=12,
+            )
+            if rd.status_code == 200 and len(rd.text) > 1500:
+                soup = _BS(rd.text, "html.parser")
+                for a in soup.select("a.result__a[href]"):
+                    href = str(a.get("href") or "").strip()
+                    title = " ".join(a.get_text(" ", strip=True).split())
+                    if "uddg=" in href:
+                        qs = _up.parse_qs(_up.urlparse(href).query)
+                        href = (qs.get("uddg") or [href])[0]
+                    if href.startswith("http") and "duckduckgo." not in href and title and href not in seen_u:
+                        seen_u.add(href)
+                        results.append({"position": len(results) + 1, "title": title, "link": href})
+                        if len(results) >= 8:
+                            return results
+        except Exception:
+            pass
+
+    return results
+
+
 def scraper_concurrents(silos_a_traiter, search_api_key):
     all_market_data = []
     print("🚀 SCRAPING CONCURRENTS...")
+    sa_quota_epuise = (os.environ.get("CME_SEARCHAPI_EXHAUSTED", "").strip() == "1") or (not str(search_api_key or "").strip())
+    if sa_quota_epuise:
+        print("   ℹ️ Quota SearchAPI a 0 detecte au pre-vol — utilisation directe du fallback SERP gratuit (0 credit).")
     cache_requetes = {}   # une requete identique n'est payee qu'une fois par run
 
     for _, row in silos_a_traiter.iterrows():
@@ -852,7 +920,10 @@ def scraper_concurrents(silos_a_traiter, search_api_key):
         if deja_demandee:
             organic_results = cache_requetes[search_query]
             print("   ↩️ requete deja executee dans ce run, resultats reutilises")
-        for tentative in (range(3) if not deja_demandee else []):
+        if not deja_demandee and sa_quota_epuise:
+            organic_results = _cme_fallback_serp_gratuit(search_query)
+            cache_requetes[search_query] = organic_results
+        for tentative in (range(3) if (not deja_demandee and not sa_quota_epuise) else []):
             try:
                 response = requests.get(
                     "https://www.searchapi.io/api/v1/search",
@@ -875,7 +946,10 @@ def scraper_concurrents(silos_a_traiter, search_api_key):
                     print(f"❌ Scraping abandonné après 3 tentatives pour '{search_query}' : {e}")
 
         if erreur_service:
-            raise RuntimeError(f"SearchApi inutilisable (HTTP {erreur_service[0]}) : {erreur_service[1]}")
+            print(f"   ⚠️ SearchAPI indisponible (HTTP {erreur_service[0]}: {erreur_service[1]}) — bascule SERP gratuit (0 credit) sans interrompre la publication.")
+            sa_quota_epuise = True
+            organic_results = _cme_fallback_serp_gratuit(search_query)
+            cache_requetes[search_query] = organic_results
         if not deja_demandee and organic_results:
             cache_requetes[search_query] = organic_results
 

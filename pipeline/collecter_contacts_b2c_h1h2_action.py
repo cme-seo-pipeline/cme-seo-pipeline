@@ -1609,25 +1609,34 @@ class CollectorV142H1H2Lab:
         return round(time.perf_counter() - t0, 1)
 
     async def order_searchapi_keys(self, session: AsyncSession) -> list:
-        """Priorise les cles affichant un solde > 0 sur /api/v1/me, tout en gardant le secours actif."""
-        with_balance, unknown_or_zero = [], []
+        """Ne retient que les cles avec solde reel > 0 et sanctuarise 25 credits SEO sur la cle de secours."""
+        seo_primary_key = (os.environ.get("SEARCH_API_KEY_FALLBACK") or "").strip()
+        usable_keys = []
+        max_usable_total = 0
         for idx, k in enumerate(self.candidate_keys, 1):
             masked = f"...{k[-4:]}" if len(k) >= 6 else "cle"
+            reserve_floor = 25 if (seo_primary_key and k == seo_primary_key) else 0
             try:
                 r = await session.get("https://www.searchapi.io/api/v1/me", params={"api_key": k}, timeout=8)
                 if r.status_code == 200:
                     acc = (orjson.loads(r.content).get("account") or {})
                     rem = int(acc.get("remaining_credits") or acc.get("remaining_searches") or 0)
-                    print(f"  [SearchAPI] Verification Cle #{idx} ({masked}) : remaining_credits={rem}")
-                    if rem > 0:
-                        with_balance.append(k)
-                    else:
-                        unknown_or_zero.append(k)
-                elif r.status_code not in (401, 403):
-                    unknown_or_zero.append(k)
+                    avail = max(0, rem - reserve_floor)
+                    print(f"  [SearchAPI] Cle #{idx} ({masked}) : solde={rem} | reserve_SEO={reserve_floor} -> utilisable_H1H2={avail}")
+                    if avail > 0:
+                        usable_keys.append(k)
+                        max_usable_total += avail
+                elif r.status_code not in (401, 403, 429):
+                    usable_keys.append(k)
+                    max_usable_total += self.max_credits
             except Exception:
-                unknown_or_zero.append(k)
-        return with_balance + unknown_or_zero
+                usable_keys.append(k)
+                max_usable_total += self.max_credits
+        if usable_keys:
+            self.max_credits = min(self.max_credits, max_usable_total)
+        else:
+            print("  [SearchAPI] Solde utilisable = 0 -> mode 100% Open Source 118000.fr (file SERP preservee).")
+        return usable_keys
 
     async def run_searchapi_prod_h1h2(self, session: AsyncSession, initial_pool: int) -> tuple:
         t0 = time.perf_counter()
@@ -1967,10 +1976,18 @@ class CollectorV142H1H2Lab:
                 return
 
             dt_118 = await self.run_open_source_118000_h1h2(session)
-            print(f"  [0 cr | Open Source 118000.fr] +{len(self.saved_118000)} maisons 1-log en {dt_118}s")
+            print(f"  [0 cr | Open Source 118000.fr #1] +{len(self.saved_118000)} maisons 1-log en {dt_118}s")
 
             cr_used, _, _, dt_sa = await self.run_searchapi_prod_h1h2(session, lot_init + buf_init)
             print(f"  [{cr_used} cr | SearchAPI H1+H2] +{len(self.saved_searchapi)} maisons 1-log en {dt_sa}s")
+
+            # Si SearchAPI est a 0 credit et que le stock (lot + tampon) est sous 135, completer gratuitement via 118000.fr
+            extra_wave = 2
+            while cr_used == 0 and extra_wave <= 3 and (lot_init + buf_init + len(self.saved_118000) + len(self.saved_searchapi)) < 135:
+                before_n = len(self.saved_118000)
+                dt_w = await self.run_open_source_118000_h1h2(session)
+                print(f"  [0 cr | Open Source 118000.fr #{extra_wave}] +{len(self.saved_118000) - before_n} maisons 1-log en {dt_w}s")
+                extra_wave += 1
 
             await self.allocate_daily_lot_and_log(today_str, cr_used, t_start)
 

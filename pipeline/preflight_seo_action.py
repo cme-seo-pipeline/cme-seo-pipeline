@@ -85,6 +85,9 @@ def select_best_searchapi_key() -> None:
             os.chmod(out_p, 0o600)
         except Exception:
             pass
+    else:
+        print("[Pre-vol SEO] 0 credit SearchAPI sur les 2 cles -> activation du mode fallback SERP gratuit (CME_SEARCHAPI_EXHAUSTED=1).")
+        pathlib.Path("/tmp/cme_sa_exhausted").write_text("1", encoding="utf-8")
 
 
 if __name__ == "__main__":

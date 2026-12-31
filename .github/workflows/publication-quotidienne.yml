@@ -67,6 +67,7 @@ jobs:
           python "$PREF" || rc=$?
           if [ "$rc" -eq 78 ]; then exit 0; elif [ "$rc" -ne 0 ]; then exit "$rc"; fi
           if [ -s /tmp/cme_active_sa_key ]; then export SEARCH_API_KEY="$(cat /tmp/cme_active_sa_key)"; rm -f /tmp/cme_active_sa_key; fi
+          if [ -f /tmp/cme_sa_exhausted ]; then export CME_SEARCHAPI_EXHAUSTED="1"; rm -f /tmp/cme_sa_exhausted; fi
           if [ "${{ github.event.inputs.force }}" = "true" ]; then
             python run_pipeline_action.py --force
           else

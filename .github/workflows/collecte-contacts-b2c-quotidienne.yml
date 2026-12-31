@@ -23,6 +23,7 @@ on:
 
 jobs:
   collecter_b2c:
+    if: ${{ false }} # PAUSE_OPERATEUR_20261231_PRIORITE_SEO_ET_H1H2
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
