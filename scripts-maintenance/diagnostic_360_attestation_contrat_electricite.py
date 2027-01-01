@@ -139,7 +139,7 @@ def etape_3_gsc_tendance(client_bq):
         SELECT FORMAT_DATE('%Y-%m', date) AS mois,
                SUM(clics) AS clics,
                SUM(impressions) AS impressions,
-               ROUND(SAFE_DIVIDE(SUM(clics), SUM(impressions)) * 100, 2) AS ctr_pct,
+               ROUND(((SUM(clics))::double precision / NULLIF((SUM(impressions)), 0)) * 100, 2) AS ctr_pct,
                ROUND(AVG(position), 1) AS position_moyenne
         FROM `{PROJECT_ID}.01_raw.gsc_queries`
         WHERE page LIKE '{LIKE_PATTERN}'

@@ -118,7 +118,7 @@ def main():
                SUM(impressions) AS impressions,
                SUM(clics) AS clics,
                SAFE_DIVIDE(SUM(clics * 1.0), NULLIF(SUM(impressions), 0)) AS ctr,
-               SAFE_DIVIDE(SUM(position * impressions), NULLIF(SUM(impressions), 0)) AS position_moyenne
+               SAFE_DIVIDE(SUM("position" * impressions), NULLIF(SUM(impressions), 0)) AS position_moyenne
         FROM `{PROJECT_ID}.01_raw.gsc_queries`
         WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL {jours_gsc} DAY)
         GROUP BY silo, sous_silo

@@ -66,8 +66,8 @@ def main():
             COUNT(DISTINCT sous_silo) AS nb_sous_silos,
             SUM(clics) AS clics_totaux,
             SUM(impressions) AS impressions_totales,
-            SAFE_DIVIDE(SUM(clics), SUM(impressions)) AS ctr_moyen,
-            SAFE_DIVIDE(SUM(position * impressions), SUM(impressions)) AS position_moyenne_ponderee
+            ((SUM(clics))::double precision / NULLIF((SUM(impressions)), 0)) AS ctr_moyen,
+            ((SUM("position" * impressions))::double precision / NULLIF((SUM(impressions)), 0)) AS position_moyenne_ponderee
         FROM `{PROJECT_ID}.01_raw.gsc_queries`
         WHERE date >= DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL {mois - 1} MONTH)
           AND silo IS NOT NULL AND silo != ''
@@ -91,7 +91,7 @@ def main():
             DATE_TRUNC(date, MONTH) AS mois,
             SUM(clics) AS clics,
             SUM(impressions) AS impressions,
-            SAFE_DIVIDE(SUM(position * impressions), SUM(impressions)) AS position_moyenne
+            ((SUM("position" * impressions))::double precision / NULLIF((SUM(impressions)), 0)) AS position_moyenne
         FROM `{PROJECT_ID}.01_raw.gsc_queries`
         WHERE date >= DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL {mois - 1} MONTH)
           AND silo IS NOT NULL AND silo != ''

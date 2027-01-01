@@ -69,8 +69,41 @@ def verify_single_searchapi_key() -> None:
         print(f"[Pre-vol SEO] Verification /api/v1/me ignoree ({e}) -> maintien de l'essai standard avec filet HTTP 429.")
 
 
+def check_daily_pg_quota_reached() -> bool:
+    if (os.environ.get("WP_PUBLISH_STATUS") or "publish").strip().lower() != "publish":
+        return False
+    if (os.environ.get("CME_ALLOW_EXTRA_PUBLISH") or "").strip() == "1":
+        return False
+    api_url = (os.environ.get("CME_DB_API_URL") or "https://api-cme.comprendre-mon-energie.fr").rstrip("/")
+    db_tok = (os.environ.get("CME_DB_API_TOKEN") or "").strip()
+    if not db_tok:
+        return False
+    try:
+        sql = """
+            SELECT COUNT(*) AS nb_today
+            FROM "04_pipeline_seo"."historique_publications"
+            WHERE (date_publication AT TIME ZONE 'Europe/Paris')::date = (CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Paris')::date;
+        """
+        req = urllib.request.Request(
+            f"{api_url}/api/db/query",
+            data=json.dumps({"sql": sql}).encode("utf-8"),
+            headers={"X-CME-Token": db_tok, "Content-Type": "application/json", "User-Agent": "CME-Preflight-SEO/1.0"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            res = json.loads(resp.read().decode("utf-8"))
+        rows = res.get("rows") or []
+        nb_today = int((rows[0].get("nb_today") if rows else 0) or 0)
+        if nb_today >= 10:
+            print(f"[SKIP_IDEMPOTENT_SEO] Quota quotidien deja atteint en base ({nb_today} articles publies aujourd'hui) -> sortie propre.")
+            return True
+    except Exception as e:
+        print(f"[Pre-vol SEO] Info verif quota PostgreSQL ignoree : {e}")
+    return False
+
+
 if __name__ == "__main__":
-    if check_recent_publish_success():
+    if check_daily_pg_quota_reached() or check_recent_publish_success():
         sys.exit(78)
     verify_single_searchapi_key()
     sys.exit(0)

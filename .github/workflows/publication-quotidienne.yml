@@ -1,8 +1,7 @@
 name: CME - Publication quotidienne
 
 on:
-  schedule:
-    - cron: '17 0 * * *'
+  # Planification geree a la minute exacte par cron o2switch
   # Planification geree par cron o2switch (~/cme_scheduler/trigger_gh.sh)
   workflow_dispatch:
     inputs:
@@ -50,6 +49,7 @@ jobs:
         env:
           CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
           CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
+          PYTHONPATH: ${{ github.workspace }}/pipeline
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}

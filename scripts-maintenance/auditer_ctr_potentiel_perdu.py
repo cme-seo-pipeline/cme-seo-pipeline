@@ -44,6 +44,10 @@ utilise tel quel par le run recurrent `audit-ctr-hebdomadaire.yml`.
 import os
 import sys
 
+import os as _cme_os, sys as _cme_sys
+_CME_PIPELINE_DIR = _cme_os.path.join(_cme_os.path.dirname(_cme_os.path.dirname(_cme_os.path.abspath(__file__))), "pipeline")
+if _CME_PIPELINE_DIR not in _cme_sys.path:
+    _cme_sys.path.insert(0, _CME_PIPELINE_DIR)
 from db_adapter import CMEBridgeClient
 
 PROJECT_ID = "seo-data-hub-cme"
@@ -167,7 +171,7 @@ def main():
         WHERE "date" >= (CURRENT_DATE - INTERVAL '{jours} days')
           {filtre_sous_silo_sql}
         GROUP BY page
-        HAVING impressions >= {impressions_min}
+        HAVING SUM(impressions) >= {impressions_min}
     """
     try:
         df_pages = client.query(query_pages, params=query_params).to_dataframe()

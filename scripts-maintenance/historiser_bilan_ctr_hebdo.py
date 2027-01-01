@@ -70,6 +70,10 @@ import sys
 import os
 from datetime import date, datetime, timedelta, timezone
 
+import os as _cme_os, sys as _cme_sys
+_CME_PIPELINE_DIR = _cme_os.path.join(_cme_os.path.dirname(_cme_os.path.dirname(_cme_os.path.abspath(__file__))), "pipeline")
+if _CME_PIPELINE_DIR not in _cme_sys.path:
+    _cme_sys.path.insert(0, _CME_PIPELINE_DIR)
 from db_adapter import CMEBridgeClient
 
 # Meme repertoire (scripts-maintenance/) -- import direct, aucune
@@ -221,7 +225,7 @@ def main():
         FROM `{PROJECT_ID}.01_raw.gsc_queries`
         WHERE "date" BETWEEN %s::date AND %s::date
         GROUP BY page
-        HAVING impressions >= {impressions_min}
+        HAVING SUM(impressions) >= {impressions_min}
     """
     try:
         df_pages = client.query(query_pages, params=date_params).to_dataframe()

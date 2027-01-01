@@ -135,14 +135,14 @@ def recuperer_candidats(client, jours, position_max, impressions_min, top, sous_
             ANY_VALUE(sous_silo) AS sous_silo,
             SUM(clics) AS clics,
             SUM(impressions) AS impressions,
-            SAFE_DIVIDE(SUM(clics), SUM(impressions)) AS ctr_reel,
-            SAFE_DIVIDE(SUM(position * impressions), SUM(impressions)) AS position_moyenne,
+            ((SUM(clics))::double precision / NULLIF((SUM(impressions)), 0)) AS ctr_reel,
+            ((SUM("position" * impressions))::double precision / NULLIF((SUM(impressions)), 0)) AS position_moyenne,
             ARRAY_AGG(query ORDER BY impressions DESC LIMIT 1)[OFFSET(0)] AS requete_principale
         FROM `{PROJECT_ID}.01_raw.gsc_queries`
         WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL {jours} DAY)
           AND sous_silo IN UNNEST(@sous_silos)
         GROUP BY page
-        HAVING impressions >= {impressions_min}
+        HAVING SUM(impressions) >= {impressions_min}
     """
     job_config = bigquery.QueryJobConfig(
         query_parameters=[bigquery.ArrayQueryParameter("sous_silos", "STRING", sous_silos)]

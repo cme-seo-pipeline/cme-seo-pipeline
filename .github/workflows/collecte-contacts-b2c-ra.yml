@@ -1,8 +1,7 @@
 name: Collecte Quotidienne Habitat B2C — Full H1+H2 (v14.2)
 
 on:
-  schedule:
-    - cron: '35 3 * * *'
+  # Planification geree a la minute exacte par cron o2switch
   workflow_dispatch:
     inputs:
       max_credits:
@@ -42,6 +41,7 @@ jobs:
         env:
           CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
           CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
+          PYTHONPATH: ${{ github.workspace }}/pipeline
           SEARCH_API_KEY: ${{ secrets.SEARCH_API_KEY }}
           CME_H1H2_MAX_CREDITS: ${{ github.event.inputs.max_credits || '100' }}
         run: |

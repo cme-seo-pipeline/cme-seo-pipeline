@@ -135,7 +135,7 @@ def main():
         FROM `{PROJECT_ID}.01_raw.gsc_queries`
         WHERE date >= DATE_SUB((SELECT MAX(date) FROM `{PROJECT_ID}.01_raw.gsc_queries`), INTERVAL 30 DAY)
         GROUP BY query
-        HAVING impressions >= 50
+        HAVING SUM(impressions) >= 50
         ORDER BY ctr_pct ASC
         LIMIT 15
     """)

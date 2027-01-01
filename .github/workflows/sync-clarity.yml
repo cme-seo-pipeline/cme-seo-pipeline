@@ -25,6 +25,7 @@ jobs:
         env:
           CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
           CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
+          PYTHONPATH: ${{ github.workspace }}/pipeline
           CLARITY_API_TOKEN: ${{ secrets.CLARITY_API_TOKEN }}
           PYTHONUNBUFFERED: '1'
         run: python sync_clarity_action.py

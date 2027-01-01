@@ -140,7 +140,7 @@ def main():
           FROM `{PROJECT_ID}.01_raw.gsc_queries`
           WHERE date >= DATE_SUB((SELECT MAX(date) FROM `{PROJECT_ID}.01_raw.gsc_queries`), INTERVAL 30 DAY)
           GROUP BY silo, query
-          HAVING impressions >= 50 AND ctr_pct <= 2.0
+          HAVING SUM(impressions) >= 50 AND ctr_pct <= 2.0
         )
         WHERE rang <= 3
         ORDER BY silo, impressions DESC

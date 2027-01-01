@@ -108,7 +108,7 @@ def main():
             silo,
             SUM(clics) AS clics,
             SUM(impressions) AS impressions,
-            SAFE_DIVIDE(SUM(position * impressions), NULLIF(SUM(impressions), 0)) AS position_moyenne
+            SAFE_DIVIDE(SUM("position" * impressions), NULLIF(SUM(impressions), 0)) AS position_moyenne
         FROM labelled
         WHERE periode IS NOT NULL
         GROUP BY periode, silo

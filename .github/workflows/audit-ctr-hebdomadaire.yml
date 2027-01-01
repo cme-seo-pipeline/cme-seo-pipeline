@@ -50,6 +50,7 @@ jobs:
         env:
           CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
           CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
+          PYTHONPATH: ${{ github.workspace }}/pipeline
           PYTHONUNBUFFERED: '1'
         run: >
           python3 scripts-maintenance/auditer_ctr_potentiel_perdu.py
@@ -62,6 +63,7 @@ jobs:
         env:
           CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
           CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
+          PYTHONPATH: ${{ github.workspace }}/pipeline
           PYTHONUNBUFFERED: '1'
         run: >
           python3 scripts-maintenance/historiser_bilan_ctr_hebdo.py

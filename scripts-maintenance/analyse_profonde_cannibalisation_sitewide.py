@@ -58,6 +58,10 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 
+import os as _cme_os, sys as _cme_sys
+_CME_PIPELINE_DIR = _cme_os.path.join(_cme_os.path.dirname(_cme_os.path.dirname(_cme_os.path.abspath(__file__))), "pipeline")
+if _CME_PIPELINE_DIR not in _cme_sys.path:
+    _cme_sys.path.insert(0, _CME_PIPELINE_DIR)
 from db_adapter import CMEBridgeClient
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

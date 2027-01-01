@@ -43,6 +43,7 @@ jobs:
         env:
           CME_DB_API_URL: ${{ secrets.CME_DB_API_URL }}
           CME_DB_API_TOKEN: ${{ secrets.CME_DB_API_TOKEN }}
+          PYTHONPATH: ${{ github.workspace }}/pipeline
           SEARCH_API_KEY: ${{ secrets.SEARCH_API_KEY }}
           MARKET_COUNTRY: ${{ github.event.inputs.country || 'FR' }}
           TARGET_CONTACTS: ${{ github.event.inputs.target_contacts || '100' }}

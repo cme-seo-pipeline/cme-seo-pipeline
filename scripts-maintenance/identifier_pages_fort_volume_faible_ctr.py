@@ -63,7 +63,7 @@ def main():
                 ANY_VALUE(sous_silo) AS sous_silo,
                 SUM(impressions) AS impressions,
                 SUM(clics) AS clics,
-                SAFE_DIVIDE(SUM(clics), SUM(impressions)) AS ctr,
+                ((SUM(clics))::double precision / NULLIF((SUM(impressions)), 0)) AS ctr,
                 AVG(position) AS position_moyenne
             FROM `{PROJECT_ID}.01_raw.gsc_queries`
             WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL {jours} DAY)
