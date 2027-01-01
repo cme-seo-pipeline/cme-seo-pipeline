@@ -7336,6 +7336,11 @@ def run_pipeline(force=False):
     return len(df_publications)
 
 
+# ── GARDE-FOUS ANTI-DUPLICATION SEO (INTRA-RUN, SLUGS & QUOTA SOUS-SILO) ──
+import sys as _cme_sys_hook
+import anti_dup_seo as _cme_anti_dup_seo
+_cme_anti_dup_seo.install_hooks(_cme_sys_hook.modules[__name__])
+
 if __name__ == "__main__":
     import sys
     force = "--force" in sys.argv

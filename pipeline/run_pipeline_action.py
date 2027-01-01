@@ -1,5 +1,6 @@
-"""Point d'entree autonome pour GitHub Actions -- remplace l'endpoint Flask /run de server.py pour l'execution planifiee. Meme fonction sous-jacente (run_pipeline), execution synchrone directe (pas de thread, pas de serveur HTTP), adaptee a un job qui doit se terminer proprement et remonter un code d'erreur clair en cas d'echec."""
+"""Point d'entree autonome pour GitHub Actions -- remplace l'endpoint Flask /run de server.py pour l'execution planifiee."""
 import sys
+import anti_dup_seo
 from pipeline import run_pipeline
 
 if __name__ == "__main__":
@@ -10,5 +11,8 @@ if __name__ == "__main__":
         print(f"Erreur pipeline : {e}")
         sys.exit(1)
     if resultat == 0:
+        if getattr(anti_dup_seo, "QUOTA_ALREADY_MET", False):
+            print("Quota quotidien deja complet aujourd'hui : sortie propre (exit 0).")
+            sys.exit(0)
         print("Aucun article publie : run considere en echec")
         sys.exit(1)

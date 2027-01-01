@@ -82,7 +82,8 @@ def check_daily_pg_quota_reached() -> bool:
         sql = """
             SELECT COUNT(*) AS nb_today
             FROM "04_pipeline_seo"."historique_publications"
-            WHERE (date_publication AT TIME ZONE 'Europe/Paris')::date = (CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Paris')::date;
+            WHERE (date_publication AT TIME ZONE 'Europe/Paris')::date = (CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Paris')::date
+              AND COALESCE(type_publication, 'standard') != 'actualite';
         """
         req = urllib.request.Request(
             f"{api_url}/api/db/query",
